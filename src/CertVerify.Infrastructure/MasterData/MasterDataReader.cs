@@ -37,6 +37,12 @@ internal sealed class MasterDataReader(CertVerifyDbContext db) : IMasterDataRead
         return new PagedResult<InstitutionItem>(items, page, pageSize, total);
     }
 
+    public Task<InstitutionItem?> FindInstitutionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.Institutions.AsNoTracking()
+            .Where(i => i.Id == id)
+            .Select(i => new InstitutionItem(i.Id, i.Eiin, i.Name, i.District))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<bool> IsActiveInstitutionAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Institutions.AnyAsync(i => i.Id == id && i.IsActive, cancellationToken);
 

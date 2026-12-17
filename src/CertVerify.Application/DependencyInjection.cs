@@ -15,6 +15,8 @@ public static class DependencyInjection
         services.AddScoped<UpdateDraftHandler>();
         services.AddScoped<DeleteDraftHandler>();
         services.AddScoped<SubmitDraftHandler>();
+        services.AddScoped<ApproveCertificateHandler>();
+        services.AddScoped<RejectCertificateHandler>();
         return services;
     }
 }

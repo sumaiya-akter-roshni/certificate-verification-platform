@@ -73,6 +73,18 @@ public sealed class StaffApi(HttpClient http)
         return response.IsSuccessStatusCode ? SaveResult.Saved(id, null) : await FailureAsync(response, ct);
     }
 
+    public async Task<SaveResult> ApproveAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/v1/certificates/{id}/approve", null, ct);
+        return response.IsSuccessStatusCode ? SaveResult.Saved(id, null) : await FailureAsync(response, ct);
+    }
+
+    public async Task<SaveResult> RejectAsync(Guid id, string? reason, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsJsonAsync($"api/v1/certificates/{id}/reject", new { reason }, ct);
+        return response.IsSuccessStatusCode ? SaveResult.Saved(id, null) : await FailureAsync(response, ct);
+    }
+
     public const int PageSize = 20;
 
     private static async Task<SaveResult> FailureAsync(HttpResponseMessage response, CancellationToken ct)
@@ -146,12 +158,16 @@ public sealed record CertificateView(
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
     DateTimeOffset? SubmittedAt,
-    DateTimeOffset? IssuedAt)
+    DateTimeOffset? IssuedAt,
+    string? ApprovedByName,
+    string? KeyId)
 {
     /// <summary>Sent back in If-Match when saving an edit.</summary>
     public string? ETag { get; init; }
 
     public bool IsDraft => Status == "Draft";
+
+    public bool IsPending => Status == "PendingApproval";
 }
 
 public sealed record DraftRequest(

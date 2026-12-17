@@ -213,7 +213,7 @@ When a certificate is approved, the API builds this JSON:
 |---|---|
 | `v` | Format version. |
 | `no` … `iss` | The public fields. `inst` is the EIIN; `gpa` is a string with 2 decimals so no rounding can ever change it. |
-| `pd` | **Private digest**: base64url of SHA-256 over the canonical JSON of the private fields (`fatherName`, `motherName`, `dateOfBirth`, `registrationNo`) plus a 16-byte random salt stored with the certificate. |
+| `pd` | **Private digest**: base64url of SHA-256 over the canonical JSON of the private fields (`fatherName`, `motherName`, `dateOfBirth`, `registrationNo`) plus a 16-byte random salt stored with the certificate. Exactly: `{"dob":"yyyy-MM-dd","father":…,"mother":…,"reg":…,"salt":"<base64url of the salt>"}` in canonical form. |
 
 The `pd` field is how one signature protects both kinds of data. The phone can check the signature without seeing any private data. But if someone changes a private field in the database, the API recomputes `pd`, it no longer matches, and the result is Tampered.
 

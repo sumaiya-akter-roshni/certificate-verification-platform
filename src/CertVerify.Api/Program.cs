@@ -8,6 +8,7 @@ using CertVerify.Api.Services;
 using CertVerify.Api.Setup;
 using CertVerify.Application.Common;
 using CertVerify.Infrastructure;
+using CertVerify.Infrastructure.Signing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,4 +46,5 @@ app.MapMasterDataEndpoints();
 app.MapCertificateEndpoints();
 
 await app.SeedAdminAsync();
+await app.Services.RegisterSigningKeyAsync();
 app.Run();

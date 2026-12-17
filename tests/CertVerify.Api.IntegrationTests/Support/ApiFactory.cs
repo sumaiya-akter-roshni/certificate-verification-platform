@@ -15,6 +15,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string TestSigningKey = "test-only-signing-key-0123456789-abcdefghij";
     public const string Password = "Correct-Horse-42";
+    public const string CertificateKid = "deb-test-01";
+
+    /// <summary>The Board key the API signs certificates with in tests; its public half checks the signatures.</summary>
+    public static System.Security.Cryptography.ECDsa CertificateKey { get; } =
+        System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
     private int _userCounter;
@@ -38,6 +43,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:CertVerify", _postgres.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", TestSigningKey);
         builder.UseSetting("RateLimits:LoginPerMinute", "1000");
+        builder.UseSetting("Signing:Kid", CertificateKid);
+        builder.UseSetting("Signing:PrivateKeyPem", CertificateKey.ExportPkcs8PrivateKeyPem());
     }
 
     public HttpClient CreateHttpsClient(WebApplicationFactory<Program>? factory = null) =>
