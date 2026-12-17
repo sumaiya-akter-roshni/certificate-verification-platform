@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframes — Certificate Verification Platform</title>
+<style>
+  :root {
+    --ink: #222; --muted: #666; --line: #999; --soft: #e6e6e6; --paper: #fff; --bg: #f3f3f1;
+    --ok: #1e7b45; --ok-bg: #e3f3e8; --bad: #b3261e; --bad-bg: #fbe6e4;
+    --warn: #8a5a00; --warn-bg: #fdf0d5; --gray-bg: #ececec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header.doc { padding: 28px 32px 8px; max-width: 1200px; margin: 0 auto; }
+  header.doc h1 { margin: 0 0 4px; font-size: 24px; }
+  header.doc p { margin: 4px 0; color: var(--muted); }
+  nav.toc { max-width: 1200px; margin: 0 auto; padding: 8px 32px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  nav.toc a { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; background: var(--paper); }
+  main { max-width: 1200px; margin: 0 auto; padding: 8px 32px 60px; }
+  h2.group { margin: 40px 0 4px; font-size: 20px; border-bottom: 2px solid var(--ink); padding-bottom: 4px; }
+  p.group-note { margin: 6px 0 0; color: var(--muted); }
+
+  section.screen { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+  section.screen h3 { grid-column: 1 / -1; margin: 0; font-size: 16px; }
+  section.screen h3 small { font-weight: 400; color: var(--muted); margin-left: 8px; }
+  .notes { background: var(--paper); border: 1px dashed var(--line); border-radius: 6px; padding: 12px 14px; font-size: 13px; }
+  .notes b { display: block; margin-bottom: 4px; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { margin: 3px 0; }
+  @media (max-width: 900px) { section.screen { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) {
+    header.doc, nav.toc, main, footer.doc { padding-left: 12px; padding-right: 12px; }
+    .admin { grid-template-columns: 1fr; }
+    .side { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 0; }
+    .side div { white-space: nowrap; }
+    .side .on { border-left: 0; border-bottom: 3px solid var(--ink); padding-left: 16px; }
+    .side .sep { display: none; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .span2 { grid-column: auto; }
+  }
+
+  /* frames */
+  .browser { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .browser .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 2px solid var(--ink); background: var(--soft); }
+  .browser .bar i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); }
+  .browser .bar span { flex: 1; margin-left: 8px; padding: 2px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .phones { display: flex; flex-wrap: wrap; gap: 20px; }
+  .phone { width: 250px; background: var(--paper); border: 2px solid var(--ink); border-radius: 26px; padding: 14px 10px; }
+  .phone .notch { width: 70px; height: 6px; margin: 0 auto 10px; border-radius: 4px; background: var(--ink); }
+  .phone .screen-in { border: 1px solid var(--line); border-radius: 10px; min-height: 420px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .phone .cap { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* page parts */
+  .pad { padding: 18px; }
+  .topnav { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  .logo { width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .link { text-decoration: underline; color: var(--ink); font-size: 13px; }
+  .admin { display: grid; grid-template-columns: 170px 1fr; min-height: 380px; }
+  .side { border-right: 1px solid var(--line); padding: 12px 0; background: #fafafa; }
+  .side div { padding: 7px 16px; font-size: 13px; }
+  .side .on { background: var(--soft); font-weight: 700; border-left: 3px solid var(--ink); padding-left: 13px; }
+  .side .sep { border-top: 1px solid var(--soft); margin: 6px 0; padding: 0; }
+  .content { padding: 16px 18px; min-width: 0; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+  .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .span2 { grid-column: span 2; }
+  h4 { margin: 0; font-size: 17px; }
+  h5 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+  .field .in { height: 30px; border: 1.5px solid var(--line); border-radius: 4px; background: var(--paper); padding: 5px 8px; font-size: 13px; color: var(--muted); }
+  .field .in.sel::after { content: " ▾"; float: right; }
+  .field .in.err { border-color: var(--bad); }
+  .field .msg { color: var(--bad); font-size: 11px; }
+  .btn { display: inline-block; padding: 6px 14px; border: 1.5px solid var(--ink); border-radius: 4px; font-size: 13px; background: var(--paper); white-space: nowrap; }
+  .btn.pri { background: var(--ink); color: #fff; }
+  .btn.danger { border-color: var(--bad); color: var(--bad); }
+  .btn.danger.pri { background: var(--bad); color: #fff; }
+  .btn.sm { padding: 3px 8px; font-size: 12px; }
+  .btn.block { display: block; text-align: center; }
+  .tabs { display: flex; border-bottom: 1.5px solid var(--line); }
+  .tabs div { padding: 6px 14px; font-size: 13px; }
+  .tabs .on { border-bottom: 3px solid var(--ink); font-weight: 700; margin-bottom: -1.5px; }
+  .card { min-width: 0; border: 1.5px solid var(--line); border-radius: 6px; padding: 12px; background: var(--paper); }
+  .stat { font-size: 22px; font-weight: 700; }
+  .box { border: 1.5px dashed var(--line); border-radius: 6px; display: grid; place-items: center; color: var(--muted); font-size: 12px; text-align: center; padding: 10px; }
+  .qr { width: 96px; height: 96px; border: 2px solid var(--ink);
+        background: linear-gradient(45deg, transparent 48.5%, var(--line) 49%, var(--line) 51%, transparent 51.5%),
+                    linear-gradient(-45deg, transparent 48.5%, var(--line) 49%, var(--line) 51%, transparent 51.5%);
+        display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+  .qr.lg { width: 150px; height: 150px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--soft); white-space: nowrap; }
+  th { border-bottom: 1.5px solid var(--line); font-weight: 600; }
+  tr.bad td { background: var(--bad-bg); }
+  .tablewrap { overflow-x: auto; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; border: 1px solid; }
+  .b-draft { background: var(--gray-bg); border-color: var(--line); }
+  .b-pend { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+  .b-iss { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .b-rev { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .result { border-radius: 8px; padding: 14px 16px; border: 2px solid; }
+  .r-ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .r-rev { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .r-tam { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+  .r-inv { background: var(--gray-bg); border-color: var(--line); color: var(--ink); }
+  .result .big { font-size: 20px; font-weight: 800; }
+  .result p { margin: 4px 0 0; color: var(--ink); font-size: 13px; }
+  .alert { padding: 8px 12px; border-radius: 6px; font-size: 12px; border: 1px solid; }
+  .alert.ok { background: var(--ok-bg); border-color: var(--ok); }
+  .alert.bad { background: var(--bad-bg); border-color: var(--bad); }
+  .alert.warn { background: var(--warn-bg); border-color: var(--warn); }
+  dl.kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; margin: 0; font-size: 13px; }
+  dl.kv dt { color: var(--muted); }
+  dl.kv dd { margin: 0; }
+  .timeline { border-left: 2px solid var(--line); padding-left: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .timeline div::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); margin: 0 8px 1px -17px; }
+  .modal-bg { background: rgba(0,0,0,.25); padding: 30px; display: grid; place-items: center; min-height: 360px; }
+  .modal { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 18px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+  .textarea { height: 70px; border: 1.5px solid var(--line); border-radius: 4px; padding: 6px 8px; font-size: 12px; color: var(--muted); }
+  .check { font-size: 13px; }
+  .check::before { content: "☐ "; }
+  .check.on::before { content: "☑ "; }
+  .progress { height: 10px; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 64%; background: var(--line); }
+  .steps { display: flex; gap: 6px; font-size: 12px; }
+  .steps div { flex: 1; text-align: center; padding: 5px; border: 1.5px solid var(--line); border-radius: 4px; }
+  .steps .on { border-color: var(--ink); font-weight: 700; background: var(--soft); }
+  .viewfinder { flex: 1; min-height: 230px; border-radius: 8px; background: #555; display: grid; place-items: center; }
+  .viewfinder div { width: 150px; height: 150px; border: 3px solid #fff; border-radius: 10px; color: #fff; display: grid; place-items: center; font-size: 12px; text-align: center; }
+  footer.doc { max-width: 1200px; margin: 0 auto; padding: 0 32px 40px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header class="doc">
+  <h1>Wireframes</h1>
+  <p>Secure Digital Certificate Verification Platform · Document 04 · Low-fidelity screens (layout and content, not final colours or fonts)</p>
+  <p>Based on 01_SRS_and_User_Stories.docx and 03_System_Architecture.md. The only colours used are the four result colours, because they are part of the requirement (US-15).</p>
+</header>
+
+<nav class="toc">
+  <a href="#p1">P1 Verify home</a><a href="#p2">P2 Authentic</a><a href="#p3">P3 Other results</a><a href="#p4">P4 Ledger roots</a>
+  <a href="#a1">A1 Login + 2FA</a><a href="#a2">A2 Dashboard</a><a href="#a3">A3 Certificates</a><a href="#a4">A4 Draft form</a>
+  <a href="#a5">A5 Approval queue</a><a href="#a6">A6 Certificate detail</a><a href="#a7">A7 Reject / revoke</a><a href="#a8">A8 Bulk upload</a>
+  <a href="#a9">A9 Users</a><a href="#a10">A10 Audit log</a><a href="#a11">A11 Signing keys</a>
+  <a href="#m1">M1–M3 Mobile app</a>
+</nav>
+
+<main>
+
+<!-- ===================== PUBLIC PORTAL ===================== -->
+<h2 class="group">Public Verify Portal</h2>
+<p class="group-note">Anyone can use it. No login. Address: verify.example</p>
+
+<section class="screen" id="p1">
+  <h3>P1 · Verify home <small>US-15, US-16 · FR-VER-01, 02, 05</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://verify.example</span></div>
+    <div class="topnav"><div class="logo">DEB</div><div class="brand">Dhaka Education Board · Certificate Verification</div><div class="spacer"></div><span class="link">Ledger roots</span><span class="link">How it works</span></div>
+    <div class="pad col" style="max-width:640px;margin:0 auto">
+      <div style="text-align:center"><h4>Check if a certificate is genuine</h4><div class="muted">Free · no login · result in seconds</div></div>
+      <div class="tabs"><div class="on">Certificate number</div><div>Exam + roll</div><div>Upload QR image</div></div>
+      <div class="field">Certificate number<div class="in">DEB-2025-0001234</div></div>
+      <div class="muted">Exam + roll tab shows: Exam (SSC/HSC) ▾ · Year ▾ · Roll · Registration number</div>
+      <div class="row"><span class="btn pri">Verify</span><span class="muted">Scanning the QR with a phone camera opens the result directly.</span></div>
+      <div class="grid3">
+        <div class="card"><b>1. Scan or type</b><div class="muted">QR on the certificate, or its number</div></div>
+        <div class="card"><b>2. We check</b><div class="muted">Board's digital signature and status</div></div>
+        <div class="card"><b>3. See the result</b><div class="muted">Authentic, Revoked, Tampered or Invalid</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Wrong exam + roll combination returns <b>Invalid</b> and does not say which field was wrong (stops guessing).</li>
+    <li>Upload QR image tab: drag and drop a photo; the QR is read in the browser and the link is opened.</li>
+    <li>Over 30 requests a minute from one IP: "Too many checks, try again in a minute".</li>
+    <li>Mobile layout: tabs become a dropdown, the 3 cards stack.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="p2">
+  <h3>P2 · Result: Authentic <small>US-15, US-21 · FR-VER-03, 04, 07</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://verify.example/v/7Kx9qP2mZ4</span></div>
+    <div class="topnav"><div class="logo">DEB</div><div class="brand">Certificate Verification</div><div class="spacer"></div><span class="link">Verify another</span></div>
+    <div class="pad col" style="max-width:640px;margin:0 auto">
+      <div class="result r-ok"><div class="big">✔ AUTHENTIC</div><p>This certificate was issued by Dhaka Education Board and has not been changed.</p></div>
+      <div class="card"><dl class="kv">
+        <dt>Certificate no.</dt><dd>DEB-2025-0001234</dd>
+        <dt>Name</dt><dd>Student Full Name</dd>
+        <dt>Exam</dt><dd>SSC 2025 · Science</dd>
+        <dt>Institute</dt><dd>Example High School (EIIN 108xxx)</dd>
+        <dt>GPA</dt><dd>5.00</dd>
+        <dt>Issued on</dt><dd>12 Jul 2025</dd>
+        <dt>Checked at</dt><dd>17 Dec 2026, 10:42 (Dhaka time)</dd>
+      </dl></div>
+      <div class="row"><span class="btn">Download receipt (PDF)</span><span class="btn">Share link</span><span class="spacer"></span><span class="muted">Signed with key deb-2025-01</span></div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Only public fields. Date of birth and parents' names are never shown.</li>
+    <li>GPA shown only if the open question "is GPA public?" is answered yes.</li>
+    <li>Receipt (US-21, Could) has the result, number and time.</li>
+    <li>Page loads in under 1 second.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="p3">
+  <h3>P3 · Result: Revoked, Tampered, Invalid <small>US-17, US-18 · FR-VER-03</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://verify.example/v/…</span></div>
+    <div class="pad col">
+      <div class="result r-rev"><div class="big">✖ REVOKED</div><p>This certificate was cancelled by the Board on 03 Feb 2026. It is no longer valid.</p><p class="muted">Certificate no. DEB-2025-0001234 · Name · SSC 2025</p></div>
+      <div class="result r-tam"><div class="big">⚠ TAMPERED</div><p>The data does not match the Board's digital signature. Someone has changed this certificate. Do not accept it.</p></div>
+      <div class="result r-inv"><div class="big">? INVALID</div><p>No certificate was found with these details. Check what you typed, or the QR is not from this platform.</p></div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Exactly one result is shown. Check order: Invalid → Tampered → Revoked → Authentic.</li>
+    <li>Revoked shows the date but <b>not</b> the internal reason (US-18).</li>
+    <li>Tampered and Invalid show no student data.</li>
+    <li>Icon + word + colour, so colour-blind users can still tell them apart.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="p4">
+  <h3>P4 · Published ledger roots <small>US-26 · FR-LED-04 (Could)</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://verify.example/ledger</span></div>
+    <div class="pad col">
+      <h4>Daily ledger roots</h4>
+      <div class="muted">Each day's issue and revoke events are summarised in one hash. If the Board ever changed an old record, its day's hash would no longer match.</div>
+      <div class="tablewrap"><table>
+        <tr><th>Date</th><th>Events</th><th>Merkle root (SHA-256)</th></tr>
+        <tr><td>16 Dec 2026</td><td>1,204</td><td>9f2c…a71e</td></tr>
+        <tr><td>15 Dec 2026</td><td>988</td><td>41bd…07c3</td></tr>
+        <tr><td>14 Dec 2026</td><td>0</td><td>— (no events)</td></tr>
+      </table></div>
+      <div class="row"><span class="btn sm">Download all (CSV)</span><span class="btn sm">Public keys (JSON)</span></div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Read-only, public.</li>
+    <li>Public keys link is the same list the mobile app downloads (FR-SIGN-07).</li>
+  </ul></div>
+</section>
+
+<!-- ===================== ADMIN PORTAL ===================== -->
+<h2 class="group">Admin Portal</h2>
+<p class="group-note">Staff only. Address: admin.verify.example. The left menu shows only the items the user's role can use (see A2 notes).</p>
+
+<section class="screen" id="a1">
+  <h3>A1 · Login and 2FA <small>US-02 · FR-AUTH-01, 02, 05</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/login</span></div>
+    <div class="pad row" style="justify-content:center;gap:24px;align-items:stretch">
+      <div class="card col" style="width:280px">
+        <div class="row"><div class="logo">DEB</div><b>Staff sign in</b></div>
+        <div class="field">Email<div class="in">name@deb.gov.bd</div></div>
+        <div class="field">Password<div class="in">••••••••</div></div>
+        <span class="btn pri block">Sign in</span>
+        <span class="link muted">Forgot password?</span>
+      </div>
+      <div class="card col" style="width:280px">
+        <b>Two-step verification</b>
+        <div class="muted">Enter the 6-digit code from your authenticator app.</div>
+        <div class="field">Code<div class="in">_ _ _ _ _ _</div></div>
+        <span class="btn pri block">Verify</span>
+        <div class="alert bad">Wrong password 5 times: account locked for 15 minutes.</div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Step 2 appears after a correct password.</li>
+    <li>First login of a new user: set a new password, then scan the 2FA QR code.</li>
+    <li>Error message never says whether the email exists.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a2">
+  <h3>A2 · Dashboard <small>US-27, US-23 · FR-DASH-01–04</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example</span></div>
+    <div class="topnav"><div class="logo">DEB</div><div class="brand">Admin</div><div class="spacer"></div><span class="muted">Rahim Uddin · Approver</span><span class="link">Sign out</span></div>
+    <div class="admin">
+      <div class="side"><div class="on">Dashboard</div><div>Certificates</div><div>Approval queue (12)</div><div>Bulk upload</div><div class="sep"></div><div>Audit log</div><div>Users</div><div>Signing keys</div></div>
+      <div class="content col">
+        <div class="grid4">
+          <div class="card"><div class="muted">Draft</div><div class="stat">34</div></div>
+          <div class="card"><div class="muted">Pending approval</div><div class="stat">12</div></div>
+          <div class="card"><div class="muted">Issued</div><div class="stat">48,210</div></div>
+          <div class="card"><div class="muted">Revoked</div><div class="stat">17</div></div>
+        </div>
+        <div class="alert ok">● Ledger healthy · 48,227 entries · last checked today 02:00</div>
+        <div class="grid2">
+          <div class="card col"><h5>Verifications, last 7 days</h5><div class="box" style="height:110px">bar chart: Authentic / Revoked / Tampered / Invalid per day</div></div>
+          <div class="card col"><h5>Recent certificates</h5>
+            <div class="tablewrap"><table><tr><td>DEB-2025-0001234</td><td><span class="badge b-iss">Issued</span></td></tr><tr><td>(draft) Roll 104522</td><td><span class="badge b-pend">Pending</span></td></tr><tr><td>(draft) Roll 104523</td><td><span class="badge b-draft">Draft</span></td></tr></table></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Menu by role</b><ul>
+    <li><b>Issuer:</b> Dashboard, Certificates, Bulk upload.</li>
+    <li><b>Approver:</b> Dashboard, Certificates, Approval queue.</li>
+    <li><b>Auditor:</b> Dashboard, Certificates (read-only), Audit log.</li>
+    <li><b>Super Admin:</b> everything, plus Users and Signing keys.</li>
+    <li>If the ledger check fails, the green bar turns red: "Ledger broken at entry #N" (US-23).</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a3">
+  <h3>A3 · Certificate list <small>US-08 · FR-CERT-08</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/certificates</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div class="on">Certificates</div><div>Bulk upload</div></div>
+      <div class="content col">
+        <div class="row between"><h4>Certificates</h4><span class="btn pri">+ New draft</span></div>
+        <div class="row">
+          <div class="field" style="flex:2;min-width:180px"><div class="in">Search number, name, roll, registration…</div></div>
+          <div class="field"><div class="in sel">Status: All</div></div>
+          <div class="field"><div class="in sel">Exam: SSC</div></div>
+          <div class="field"><div class="in sel">Year: 2025</div></div>
+          <div class="field"><div class="in sel">Institute</div></div>
+        </div>
+        <div class="tablewrap"><table>
+          <tr><th>Certificate no.</th><th>Name</th><th>Exam</th><th>Roll</th><th>Institute</th><th>GPA</th><th>Status</th><th></th></tr>
+          <tr><td>DEB-2025-0001234</td><td>Student A</td><td>SSC 2025</td><td>104520</td><td>Example High School</td><td>5.00</td><td><span class="badge b-iss">Issued</span></td><td class="link">Open</td></tr>
+          <tr><td>—</td><td>Student B</td><td>SSC 2025</td><td>104522</td><td>Example High School</td><td>4.83</td><td><span class="badge b-pend">Pending</span></td><td class="link">Open</td></tr>
+          <tr><td>—</td><td>Student C</td><td>SSC 2025</td><td>104523</td><td>Model College</td><td>3.50</td><td><span class="badge b-draft">Draft</span></td><td class="link">Open</td></tr>
+          <tr><td>DEB-2025-0000987</td><td>Student D</td><td>SSC 2025</td><td>100341</td><td>Model College</td><td>4.17</td><td><span class="badge b-rev">Revoked</span></td><td class="link">Open</td></tr>
+        </table></div>
+        <div class="row between"><span class="muted">Showing 1–20 of 48,273</span><span class="row"><span class="btn sm">‹ Prev</span><span class="btn sm">Next ›</span></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>20 rows per page, results in under 1 second.</li>
+    <li>Drafts have no number yet; it is given on approval.</li>
+    <li>"+ New draft" shown to Issuers only.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a4">
+  <h3>A4 · Create / edit draft <small>US-03, US-04, US-05 · FR-CERT-01–05</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/certificates/new</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div class="on">Certificates</div><div>Bulk upload</div></div>
+      <div class="content col">
+        <div class="row between"><h4>New certificate draft</h4><span class="badge b-draft">Draft</span></div>
+        <div class="alert warn">Rejected by Approver: "GPA does not match the tabulation sheet." Fix and submit again.</div>
+        <h5>Exam</h5>
+        <div class="grid3">
+          <div class="field">Exam *<div class="in sel">SSC</div></div>
+          <div class="field">Passing year *<div class="in sel">2025</div></div>
+          <div class="field">Group *<div class="in sel">Science</div></div>
+          <div class="field">Roll *<div class="in err">104520</div><span class="msg">SSC 2025 roll 104520 already exists</span></div>
+          <div class="field">Registration no. *<div class="in">2122334455</div></div>
+          <div class="field">GPA *<div class="in">5.00</div></div>
+          <div class="field span2">Institute *<div class="in sel">Search by name or EIIN</div></div>
+        </div>
+        <h5>Student</h5>
+        <div class="grid3">
+          <div class="field">Student name *<div class="in"></div></div>
+          <div class="field">Father's name *<div class="in"></div></div>
+          <div class="field">Mother's name *<div class="in"></div></div>
+          <div class="field">Date of birth *<div class="in">dd / mm / yyyy</div></div>
+        </div>
+        <div class="row"><span class="btn">Save draft</span><span class="btn pri">Save and submit for approval</span><span class="spacer"></span><span class="btn danger sm">Delete draft</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Errors shown next to each field (US-03).</li>
+    <li>GPA 0.00–5.00; year not in the future.</li>
+    <li>The yellow rejection bar shows only if the draft was rejected (US-07).</li>
+    <li>Edit and delete only while Draft. Pending and Issued open read-only (A6).</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a5">
+  <h3>A5 · Approval queue <small>US-06, US-07, US-14 · FR-CERT-06, 07 · FR-BULK-07</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/approvals</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div>Certificates</div><div class="on">Approval queue (12)</div></div>
+      <div class="content col">
+        <h4>Waiting for approval</h4>
+        <div class="tabs"><div class="on">Single (4)</div><div>Batches (2 files, 8 rows)</div></div>
+        <div class="tablewrap"><table>
+          <tr><th>Submitted</th><th>Name</th><th>Exam</th><th>Roll</th><th>GPA</th><th>Created by</th><th></th></tr>
+          <tr><td>10:05</td><td>Student B</td><td>SSC 2025</td><td>104522</td><td>4.83</td><td>Karim (Issuer)</td><td><span class="btn sm">Review</span></td></tr>
+          <tr><td>09:40</td><td>Student E</td><td>HSC 2025</td><td>220018</td><td>4.25</td><td><b>You</b></td><td class="muted">You created this</td></tr>
+        </table></div>
+        <div class="card row between"><div><b>Batch: ssc2025_example_school.xlsx</b><div class="muted">6 drafts · uploaded by Karim · 16 Dec</div></div><span class="row"><span class="btn sm">View rows</span><span class="btn pri sm">Approve all 6</span></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Rows the current user created show "You created this" and no Review button (maker–checker).</li>
+    <li>"Review" opens A6 with Approve and Reject buttons.</li>
+    <li>Approve all: each certificate is still signed separately; rows created by this user are skipped and counted.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a6">
+  <h3>A6 · Certificate detail <small>US-09, US-10, US-06, US-22 · FR-CERT-09 · FR-SIGN-06</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/certificates/3f9a…</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div class="on">Certificates</div><div>Approval queue</div></div>
+      <div class="content col">
+        <div class="row between"><div><h4>DEB-2025-0001234</h4><span class="badge b-iss">Issued</span></div>
+          <span class="row"><span class="btn sm">Download QR (PNG)</span><span class="btn sm">Download PDF</span><span class="btn danger sm">Revoke…</span></span></div>
+        <div class="row" style="align-items:flex-start;gap:18px">
+          <div class="card" style="flex:1;min-width:260px"><dl class="kv">
+            <dt>Name</dt><dd>Student A</dd><dt>Father / Mother</dt><dd>Father Name / Mother Name</dd>
+            <dt>Date of birth</dt><dd>01 Jan 2009</dd><dt>Exam</dt><dd>SSC 2025 · Science</dd>
+            <dt>Roll / Reg.</dt><dd>104520 / 2122334455</dd><dt>Institute</dt><dd>Example High School</dd><dt>GPA</dt><dd>5.00</dd>
+          </dl></div>
+          <div class="col" style="align-items:center"><div class="qr lg">QR</div><div class="muted">Key ID deb-2025-01</div></div>
+        </div>
+        <div class="card col"><h5>History</h5><div class="timeline">
+          <div>16 Dec 10:12 · Created by Karim (Issuer)</div>
+          <div>16 Dec 10:30 · Submitted by Karim</div>
+          <div>16 Dec 11:02 · Rejected by Rahim: "GPA does not match"</div>
+          <div>16 Dec 11:20 · Edited and submitted by Karim</div>
+          <div>16 Dec 11:45 · Approved and signed by Rahim · ledger #48,210</div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Buttons by status</b><ul>
+    <li><b>Draft</b> (Issuer): Edit, Submit, Delete.</li>
+    <li><b>Pending</b> (Approver, not creator): Approve, Reject.</li>
+    <li><b>Issued:</b> Download QR, Download PDF; Approver also sees Revoke.</li>
+    <li><b>Revoked:</b> red banner with date, reason and who revoked; downloads disabled.</li>
+    <li>Approve asks "Issue and sign this certificate? It cannot be edited afterwards."</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a7">
+  <h3>A7 · Reject and revoke dialogs <small>US-07, US-22 · FR-CERT-06 · FR-REV-01, 02</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/certificates/3f9a…</span></div>
+    <div class="modal-bg">
+      <div class="row" style="gap:20px;align-items:stretch;justify-content:center;width:100%">
+        <div class="modal" style="max-width:320px"><b>Reject this draft?</b><div class="field">Reason (required, shown to the Issuer)<div class="textarea">e.g. GPA does not match tabulation sheet</div></div><div class="row" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn pri">Reject</span></div></div>
+        <div class="modal" style="max-width:340px"><b style="color:var(--bad)">Revoke DEB-2025-0001234?</b>
+          <div class="muted">Revocation cannot be undone. The certificate will show REVOKED everywhere. A corrected certificate must be issued as a new one.</div>
+          <div class="field">Reason (required, internal only)<div class="textarea">e.g. issued with wrong roll number</div></div>
+          <div class="field">Type the certificate number to confirm<div class="in">DEB-2025-0001234</div></div>
+          <div class="row" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn danger pri">Revoke</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Buttons stay disabled until the reason is filled.</li>
+    <li>Revoke also needs the number typed, so it is never clicked by mistake.</li>
+    <li>Revoke writes a ledger event and an audit log entry.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a8">
+  <h3>A8 · Bulk upload <small>US-11, US-12, US-13 · FR-BULK-01–06</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/bulk-upload</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div>Certificates</div><div class="on">Bulk upload</div></div>
+      <div class="content col">
+        <div class="row between"><h4>Bulk upload</h4><span class="btn sm">Download template (.xlsx)</span></div>
+        <div class="steps"><div>1. Upload</div><div class="on">2. Preview</div><div>3. Import</div><div>4. Summary</div></div>
+        <div class="box" style="height:60px">Drop .xlsx or .csv here, or click to choose (max 10 MB)</div>
+        <div class="row"><b>ssc2025_example_school.xlsx</b><span class="badge b-iss">482 valid</span><span class="badge b-rev">18 invalid</span><span class="spacer"></span><span class="check on">Show invalid only</span></div>
+        <div class="tablewrap"><table>
+          <tr><th>Row</th><th>Roll</th><th>Name</th><th>GPA</th><th>Problem</th></tr>
+          <tr class="bad"><td>14</td><td>104533</td><td>Student F</td><td>5.40</td><td>GPA must be 0.00–5.00</td></tr>
+          <tr class="bad"><td>27</td><td>104520</td><td>Student A</td><td>5.00</td><td>Roll already exists (SSC 2025)</td></tr>
+          <tr class="bad"><td>31</td><td>104541</td><td>Student G</td><td>4.50</td><td>Same roll as row 30 in this file</td></tr>
+        </table></div>
+        <div class="row"><span class="btn">Download error report</span><span class="spacer"></span><span class="btn">Cancel</span><span class="btn pri">Import 482 valid rows as drafts</span></div>
+        <div class="col"><div class="muted">Step 3: Importing… 310 / 482</div><div class="progress"><i></i></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>A missing column rejects the whole file and names the column.</li>
+    <li>Import runs in the background; the user can leave the page and come back.</li>
+    <li>Summary: imported, skipped, failed, plus the error report download.</li>
+    <li>Imported rows are <b>drafts</b>; they still need submit and approval.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a9">
+  <h3>A9 · Users <small>US-01 · FR-AUTH-06 · Super Admin only</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/users</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div>Audit log</div><div class="on">Users</div><div>Signing keys</div></div>
+      <div class="content col">
+        <div class="row between"><h4>Staff users</h4><span class="btn pri">+ Add user</span></div>
+        <div class="tablewrap"><table>
+          <tr><th>Name</th><th>Email</th><th>Role</th><th>2FA</th><th>Last login</th><th>Status</th><th></th></tr>
+          <tr><td>Karim</td><td>karim@deb.gov.bd</td><td>Issuer</td><td>On</td><td>Today 10:12</td><td>Active</td><td class="link">Edit</td></tr>
+          <tr><td>Rahim Uddin</td><td>rahim@deb.gov.bd</td><td>Approver</td><td>On</td><td>Today 11:45</td><td>Active</td><td class="link">Edit</td></tr>
+          <tr><td>New Staff</td><td>new@deb.gov.bd</td><td>Auditor</td><td>Not set</td><td>Never</td><td>Invited</td><td class="link">Edit</td></tr>
+        </table></div>
+        <div class="card grid3"><div class="field">Full name *<div class="in"></div></div><div class="field">Email *<div class="in"></div></div><div class="field">Role *<div class="in sel">Issuer</div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Add user sends a set-password email; the user sets up 2FA at first login.</li>
+    <li>Deactivate instead of delete, so history keeps the name.</li>
+    <li>A Super Admin cannot remove their own Super Admin role.</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a10">
+  <h3>A10 · Audit log <small>US-24 · FR-LED-05, 06 · Auditor, Super Admin</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/audit</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div>Certificates</div><div class="on">Audit log</div></div>
+      <div class="content col">
+        <div class="row between"><h4>Audit log</h4><span class="btn sm">Export CSV</span></div>
+        <div class="row"><div class="field"><div class="in sel">User: All</div></div><div class="field"><div class="in sel">Action: All</div></div><div class="field"><div class="in">From 01/12/2026</div></div><div class="field"><div class="in">To 17/12/2026</div></div><div class="field"><div class="in">Certificate no.</div></div></div>
+        <div class="tablewrap"><table>
+          <tr><th>Time</th><th>User</th><th>Action</th><th>Target</th><th>IP</th></tr>
+          <tr><td>17 Dec 10:12</td><td>Karim</td><td>Create</td><td>Draft 104520</td><td>10.0.4.21</td></tr>
+          <tr><td>17 Dec 09:58</td><td>Rahim Uddin</td><td>Revoke</td><td>DEB-2025-0000987</td><td>10.0.4.30</td></tr>
+          <tr><td>17 Dec 09:01</td><td>—</td><td>Login failed</td><td>unknown@deb.gov.bd</td><td>103.x.x.x</td></tr>
+        </table></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Read-only. No one can edit or delete log rows.</li>
+    <li>Click a row to see the details (old and new values).</li>
+  </ul></div>
+</section>
+
+<section class="screen" id="a11">
+  <h3>A11 · Signing keys <small>US-25 · FR-SIGN-07, 08 · Super Admin only</small></h3>
+  <div class="browser">
+    <div class="bar"><i></i><i></i><i></i><span>https://admin.verify.example/keys</span></div>
+    <div class="admin">
+      <div class="side"><div>Dashboard</div><div>Users</div><div class="on">Signing keys</div></div>
+      <div class="content col">
+        <div class="row between"><h4>Signing keys</h4><span class="btn pri">Rotate key…</span></div>
+        <div class="tablewrap"><table>
+          <tr><th>Key ID</th><th>Algorithm</th><th>Status</th><th>Created</th><th>Retired</th><th>Certificates signed</th></tr>
+          <tr><td>deb-2026-01</td><td>ES256</td><td><span class="badge b-iss">Active</span></td><td>01 Jan 2026</td><td>—</td><td>21,400</td></tr>
+          <tr><td>deb-2025-01</td><td>ES256</td><td><span class="badge b-draft">Retired</span></td><td>01 Jan 2025</td><td>01 Jan 2026</td><td>26,810</td></tr>
+        </table></div>
+        <div class="alert warn">The private key is stored in Key Vault and can never be shown or downloaded here.</div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><b>Behaviour</b><ul>
+    <li>Rotate creates a new key in Key Vault and makes it Active; the old one becomes Retired.</li>
+    <li>Retired keys still verify old certificates. "Compromised" is a separate, rare action that needs confirmation.</li>
+  </ul></div>
+</section>
+
+<!-- ===================== MOBILE ===================== -->
+<h2 class="group" id="m1">Mobile Verifier App (.NET MAUI)</h2>
+<p class="group-note">US-19, US-20 · FR-MOB-01–07. Works without internet for the signature check.</p>
+
+<section class="screen">
+  <h3>M1 · Scan &nbsp; M2 · Results &nbsp; M3 · Errors and manual entry</h3>
+  <div class="phones">
+    <div><div class="phone"><div class="notch"></div><div class="screen-in">
+      <div class="row between"><b>Verify certificate</b><span class="muted">⚙</span></div>
+      <div class="viewfinder"><div>Point the camera at the QR code</div></div>
+      <div class="alert warn" style="text-align:center">Offline · keys updated 2 days ago</div>
+      <span class="btn block">Type certificate number</span>
+      <span class="btn block">History</span>
+    </div></div><div class="cap">M1 · Scan</div></div>
+
+    <div><div class="phone"><div class="notch"></div><div class="screen-in">
+      <div class="result r-ok"><div class="big">✔ AUTHENTIC</div><p>Board signature is valid.</p></div>
+      <div class="alert warn">You are offline. <b>Revocation not checked.</b> Connect to the internet to check it.</div>
+      <dl class="kv" style="grid-template-columns:90px 1fr;font-size:12px"><dt>Number</dt><dd>DEB-2025-0001234</dd><dt>Name</dt><dd>Student A</dd><dt>Exam</dt><dd>SSC 2025</dd><dt>GPA</dt><dd>5.00</dd></dl>
+      <div class="spacer"></div>
+      <span class="btn block">Share result</span>
+      <span class="btn pri block">Scan another</span>
+    </div></div><div class="cap">M2 · Authentic, offline</div></div>
+
+    <div><div class="phone"><div class="notch"></div><div class="screen-in">
+      <div class="result r-ok"><div class="big">✔ AUTHENTIC</div><p>Signature valid · <b>not revoked</b> (checked online 10:42).</p></div>
+      <div class="result r-rev" style="padding:10px"><b>✖ REVOKED</b><p>Cancelled on 03 Feb 2026.</p></div>
+      <div class="result r-tam" style="padding:10px"><b>⚠ TAMPERED</b><p>QR data was changed.</p></div>
+      <div class="muted" style="text-align:center">Same 4 results and colours as the website</div>
+    </div></div><div class="cap">M2 · Online results</div></div>
+
+    <div><div class="phone"><div class="notch"></div><div class="screen-in">
+      <div class="alert bad"><b>Could not read the QR.</b> Hold steady, add light, try again.</div>
+      <div class="alert bad"><b>This QR is not from the Board's platform.</b></div>
+      <div class="alert bad"><b>QR is damaged or cut.</b> Use manual entry.</div>
+      <b>Manual entry</b>
+      <div class="field">Certificate number<div class="in">DEB-2025-…</div></div>
+      <span class="btn pri block">Verify (needs internet)</span>
+    </div></div><div class="cap">M3 · Errors + manual entry</div></div>
+  </div>
+</section>
+
+</main>
+<footer class="doc">Document 04 · Wireframes · Next: GitHub repository and project board.</footer>
+</body>
+</html>
