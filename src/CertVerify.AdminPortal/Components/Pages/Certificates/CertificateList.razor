@@ -1,0 +1,56 @@
+@page "/certificates"
+@using CertVerify.AdminPortal.Api
+@inject StaffApi Api
+
+<PageTitle>Certificates · DEB Admin</PageTitle>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">Certificates</h1>
+    <AuthorizeView Roles="@($"{StaffMenu.Issuer},{StaffMenu.SuperAdmin}")">
+        <a class="btn btn-primary" href="certificates/new">+ New certificate draft</a>
+    </AuthorizeView>
+</div>
+
+<ul class="nav nav-pills mb-3">
+    @foreach (var (value, label) in Filters)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(value == (Status ?? "") ? "active" : null)"
+               aria-current="@(value == (Status ?? "") ? "page" : null)"
+               href="@(value == "" ? "certificates" : $"certificates?status={value}")">@label</a>
+        </li>
+    }
+</ul>
+
+@if (rows is not null)
+{
+    <CertificateTable Rows="rows" PageLink="PageLink" EmptyText="No certificates with this status." />
+}
+
+@code {
+    private static readonly (string Value, string Label)[] Filters =
+        [("", "All"), ("Draft", "Draft"), ("PendingApproval", "Pending approval"), ("Issued", "Issued"), ("Revoked", "Revoked")];
+
+    private PagedList<CertificateRow>? rows;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    public string? Status { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? PageNumber { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Filters.Any(f => f.Value == (Status ?? "")))
+        {
+            Status = null;
+        }
+        rows = await Api.ListCertificatesAsync(Status, Math.Max(PageNumber ?? 1, 1), HttpContext.RequestAborted);
+    }
+
+    private string PageLink(int page) =>
+        string.IsNullOrEmpty(Status) ? $"certificates?page={page}" : $"certificates?status={Status}&page={page}";
+}

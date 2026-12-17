@@ -1,31 +1,136 @@
+using System.Globalization;
 using CertVerify.Api.Auth;
 using CertVerify.Application.Certificates;
+using CertVerify.Application.Common;
+using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Users;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CertVerify.Api.Certificates;
 
 /// <summary>Certificate endpoints (docs/05_API_Design.md section 2.4).</summary>
 internal static class CertificateEndpoints
 {
-    public sealed record CreatedResponse(Guid Id, string Status);
+    public sealed record StatusResponse(Guid Id, CertificateStatus Status);
 
     public static IEndpointRouteBuilder MapCertificateEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/certificates").WithTags("Certificates");
+        var group = app.MapGroup("/api/v1/certificates").WithTags("Certificates").RequireAuthorization();
 
+        group.MapGet("", ListAsync);
+        group.MapGet("/{id:guid}", GetAsync);
         group.MapPost("", CreateDraftAsync).RequireAuthorization(StaffRoles.Issuer);
+        group.MapPut("/{id:guid}", UpdateDraftAsync).RequireAuthorization(StaffRoles.Issuer);
+        group.MapDelete("/{id:guid}", DeleteDraftAsync).RequireAuthorization(StaffRoles.Issuer);
+        group.MapPost("/{id:guid}/submit", SubmitDraftAsync).RequireAuthorization(StaffRoles.Issuer);
 
         return app;
     }
 
-    private static async Task<IResult> CreateDraftAsync(CreateDraftCommand command, CreateDraftHandler handler, CancellationToken ct)
+    private static async Task<IResult> ListAsync(string? status, int? page, int? pageSize, ICertificateReader reader, CancellationToken ct)
     {
-        var result = await handler.HandleAsync(command, ct);
-        return result.Status switch
+        CertificateStatus? filter = null;
+        if (!string.IsNullOrEmpty(status))
         {
-            CreateDraftStatus.Created => TypedResults.Created($"/api/v1/certificates/{result.Id}", new CreatedResponse(result.Id!.Value, "Draft")),
-            CreateDraftStatus.DuplicateRoll => ApiProblems.DuplicateRoll(result.Message!),
-            _ => ApiProblems.Validation(result.Errors!),
-        };
+            if (!Enum.GetNames<CertificateStatus>().Contains(status, StringComparer.OrdinalIgnoreCase))
+            {
+                return ApiProblems.Validation(new Dictionary<string, string[]>
+                {
+                    ["status"] = ["Status must be Draft, PendingApproval, Issued or Revoked."],
+                });
+            }
+            filter = Enum.Parse<CertificateStatus>(status, ignoreCase: true);
+        }
+
+        var (p, size) = PagedResult<CertificateSummary>.Clamp(page, pageSize);
+        return TypedResults.Ok(await reader.ListAsync(filter, p, size, ct));
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, ICertificateReader reader, HttpContext http, CancellationToken ct)
+    {
+        var certificate = await reader.GetAsync(id, ct);
+        if (certificate is null)
+        {
+            return ApiProblems.NotFound(DraftResult.NotFound.Message!);
+        }
+
+        http.Response.Headers.ETag = ETag(certificate.Version);
+        return TypedResults.Ok(certificate);
+    }
+
+    private static async Task<IResult> CreateDraftAsync(DraftFields fields, CreateDraftHandler handler, HttpContext http, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(fields, ct);
+        if (result.Status != DraftStatus.Done)
+        {
+            return Failure(result);
+        }
+
+        http.Response.Headers.ETag = ETag(result.Version!.Value);
+        return TypedResults.Created($"/api/v1/certificates/{result.Id}", new StatusResponse(result.Id!.Value, CertificateStatus.Draft));
+    }
+
+    private static async Task<IResult> UpdateDraftAsync(
+        Guid id,
+        DraftFields fields,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        UpdateDraftHandler handler,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(ifMatch))
+        {
+            return ApiProblems.IfMatchRequired();
+        }
+        if (!TryReadETag(ifMatch, out var version))
+        {
+            return ApiProblems.VersionMismatch(DraftResult.VersionMismatch.Message!);
+        }
+
+        var result = await handler.HandleAsync(id, version, fields, ct);
+        if (result.Status != DraftStatus.Done)
+        {
+            return Failure(result);
+        }
+
+        http.Response.Headers.ETag = ETag(result.Version!.Value);
+        return TypedResults.Ok(new StatusResponse(id, CertificateStatus.Draft));
+    }
+
+    private static async Task<IResult> DeleteDraftAsync(Guid id, DeleteDraftHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.Status == DraftStatus.Done ? TypedResults.NoContent() : Failure(result);
+    }
+
+    private static async Task<IResult> SubmitDraftAsync(Guid id, SubmitDraftHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.Status == DraftStatus.Done
+            ? TypedResults.Ok(new StatusResponse(id, CertificateStatus.PendingApproval))
+            : Failure(result);
+    }
+
+    private static IResult Failure(DraftResult result) => result.Status switch
+    {
+        DraftStatus.Invalid => ApiProblems.Validation(result.Errors!),
+        DraftStatus.DuplicateRoll => ApiProblems.DuplicateRoll(result.Message!),
+        DraftStatus.NotFound => ApiProblems.NotFound(result.Message!),
+        DraftStatus.NotCreator => ApiProblems.NotCreator(result.Message!),
+        DraftStatus.WrongStatus => ApiProblems.InvalidStatus(result.Message!),
+        DraftStatus.VersionMismatch => ApiProblems.VersionMismatch(result.Message!),
+        _ => throw new InvalidOperationException($"No HTTP answer for {result.Status}."),
+    };
+
+    private static string ETag(uint version) => $"\"{version.ToString(CultureInfo.InvariantCulture)}\"";
+
+    private static bool TryReadETag(string header, out uint version)
+    {
+        var value = header.Trim();
+        if (value.StartsWith("W/", StringComparison.Ordinal))
+        {
+            value = value[2..];
+        }
+        return uint.TryParse(value.Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out version);
     }
 }

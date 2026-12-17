@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CertVerify.Api.IntegrationTests.Support;
+using static CertVerify.Api.IntegrationTests.Support.DraftData;
 using CertVerify.Application.Auditing;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Exams;
@@ -14,26 +15,6 @@ namespace CertVerify.Api.IntegrationTests.Certificates;
 /// <summary>US-03: create a certificate draft.</summary>
 public class CreateDraftTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    private static int _roll = 200000;
-    private static readonly Guid Ssc2025 = SeedData.Exams.Single(e => e.Type == ExamType.Ssc && e.Year == 2025).Id;
-    private static readonly Guid Institution = SeedData.Institutions[0].Id;
-
-    private static object Draft(string? rollNo = null, decimal gpa = 4.75m, Guid? examId = null) => new
-    {
-        examId = examId ?? Ssc2025,
-        institutionId = Institution,
-        rollNo = rollNo ?? NextRoll(),
-        registrationNo = "2122334455",
-        studentGroup = "Science",
-        gpa,
-        studentName = "Student A",
-        fatherName = "Father A",
-        motherName = "Mother A",
-        dateOfBirth = "2009-01-01",
-    };
-
-    private static string NextRoll() => Interlocked.Increment(ref _roll).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
     [Fact]
     public async Task Issuer_saves_a_draft()
     {

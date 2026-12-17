@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -14,7 +15,30 @@ public sealed class StaffApi(HttpClient http)
 
     /// <summary>The first 100 active institutes by name. Search as you type comes with the interactive form later.</summary>
     public async Task<IReadOnlyList<InstitutionOption>> GetInstitutionsAsync(CancellationToken ct = default) =>
-        (await http.GetFromJsonAsync<InstitutionPage>("api/v1/institutions?pageSize=100", ct))?.Items ?? [];
+        (await http.GetFromJsonAsync<PagedList<InstitutionOption>>("api/v1/institutions?pageSize=100", ct))?.Items ?? [];
+
+    public async Task<PagedList<CertificateRow>> ListCertificatesAsync(string? status, int page, CancellationToken ct = default)
+    {
+        var query = $"api/v1/certificates?page={page}&pageSize={PageSize}";
+        if (!string.IsNullOrEmpty(status))
+        {
+            query += "&status=" + Uri.EscapeDataString(status);
+        }
+        return await http.GetFromJsonAsync<PagedList<CertificateRow>>(query, ct) ?? new PagedList<CertificateRow>([], page, PageSize, 0);
+    }
+
+    /// <summary>Null when the certificate does not exist.</summary>
+    public async Task<CertificateView?> GetCertificateAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/v1/certificates/{id}", ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        response.EnsureSuccessStatusCode();
+        var certificate = await response.Content.ReadFromJsonAsync<CertificateView>(ct);
+        return certificate! with { ETag = response.Headers.ETag?.Tag };
+    }
 
     public async Task<SaveResult> CreateDraftAsync(DraftRequest draft, CancellationToken ct = default)
     {
@@ -22,11 +46,34 @@ public sealed class StaffApi(HttpClient http)
         if (response.StatusCode == HttpStatusCode.Created)
         {
             var created = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-            return SaveResult.Saved(created.GetProperty("id").GetGuid());
+            return SaveResult.Saved(created.GetProperty("id").GetGuid(), response.Headers.ETag?.Tag);
         }
-
         return await FailureAsync(response, ct);
     }
+
+    public async Task<SaveResult> UpdateDraftAsync(Guid id, string etag, DraftRequest draft, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"api/v1/certificates/{id}") { Content = JsonContent.Create(draft) };
+        request.Headers.IfMatch.Add(EntityTagHeaderValue.Parse(etag));
+        using var response = await http.SendAsync(request, ct);
+        return response.IsSuccessStatusCode
+            ? SaveResult.Saved(id, response.Headers.ETag?.Tag)
+            : await FailureAsync(response, ct);
+    }
+
+    public async Task<SaveResult> DeleteDraftAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/certificates/{id}", ct);
+        return response.IsSuccessStatusCode ? SaveResult.Saved(id, null) : await FailureAsync(response, ct);
+    }
+
+    public async Task<SaveResult> SubmitAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/v1/certificates/{id}/submit", null, ct);
+        return response.IsSuccessStatusCode ? SaveResult.Saved(id, null) : await FailureAsync(response, ct);
+    }
+
+    public const int PageSize = 20;
 
     private static async Task<SaveResult> FailureAsync(HttpResponseMessage response, CancellationToken ct)
     {
@@ -34,6 +81,7 @@ public sealed class StaffApi(HttpClient http)
         {
             var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
             var title = problem.TryGetProperty("title", out var t) ? t.GetString() ?? GenericError : GenericError;
+            var type = problem.TryGetProperty("type", out var ty) ? ty.GetString() : null;
             var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
             if (problem.TryGetProperty("errors", out var fields) && fields.ValueKind == JsonValueKind.Object)
             {
@@ -43,7 +91,7 @@ public sealed class StaffApi(HttpClient http)
                 }
             }
 
-            return new SaveResult(null, response.StatusCode, title, errors);
+            return new SaveResult(null, response.StatusCode, title, errors, ProblemType: type);
         }
         catch (JsonException)
         {
@@ -56,7 +104,55 @@ public sealed record ExamOption(Guid Id, string Type, short Year, string Display
 
 public sealed record InstitutionOption(Guid Id, string Eiin, string Name, string District);
 
-public sealed record InstitutionPage(List<InstitutionOption> Items, int Page, int PageSize, int TotalCount);
+public sealed record PagedList<T>(List<T> Items, int Page, int PageSize, int TotalCount)
+{
+    public int PageCount => Math.Max(1, (TotalCount + PageSize - 1) / PageSize);
+}
+
+public sealed record CertificateRow(
+    Guid Id,
+    string? CertificateNo,
+    string Status,
+    string ExamName,
+    string RollNo,
+    string StudentName,
+    string InstitutionName,
+    decimal Gpa,
+    Guid CreatedById,
+    string CreatedByName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? SubmittedAt);
+
+public sealed record CertificateView(
+    Guid Id,
+    string? CertificateNo,
+    string Status,
+    Guid ExamId,
+    string ExamName,
+    Guid InstitutionId,
+    string InstitutionName,
+    string Eiin,
+    string RollNo,
+    string RegistrationNo,
+    string StudentGroup,
+    decimal Gpa,
+    string StudentName,
+    string FatherName,
+    string MotherName,
+    DateOnly DateOfBirth,
+    string? RejectionReason,
+    Guid CreatedById,
+    string CreatedByName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? UpdatedAt,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? IssuedAt)
+{
+    /// <summary>Sent back in If-Match when saving an edit.</summary>
+    public string? ETag { get; init; }
+
+    public bool IsDraft => Status == "Draft";
+}
 
 public sealed record DraftRequest(
     Guid? ExamId,
@@ -71,9 +167,17 @@ public sealed record DraftRequest(
     DateOnly? DateOfBirth);
 
 /// <summary><see cref="FieldErrors"/> is keyed by the API's camelCase field name.</summary>
-public sealed record SaveResult(Guid? Id, HttpStatusCode Status, string? Message, IReadOnlyDictionary<string, string[]> FieldErrors)
+public sealed record SaveResult(
+    Guid? Id,
+    HttpStatusCode Status,
+    string? Message,
+    IReadOnlyDictionary<string, string[]> FieldErrors,
+    string? ETag = null,
+    string? ProblemType = null)
 {
-    public static SaveResult Saved(Guid id) => new(id, HttpStatusCode.Created, null, new Dictionary<string, string[]>());
+    public static SaveResult Saved(Guid id, string? etag) => new(id, HttpStatusCode.OK, null, new Dictionary<string, string[]>(), etag);
 
-    public bool IsDuplicateRoll => Status == HttpStatusCode.Conflict;
+    public bool Succeeded => Id is not null;
+
+    public bool IsDuplicateRoll => ProblemType?.EndsWith("/duplicate-roll", StringComparison.Ordinal) == true;
 }

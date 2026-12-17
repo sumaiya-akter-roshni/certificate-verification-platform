@@ -3,15 +3,15 @@ using FluentValidation;
 
 namespace CertVerify.Application.Certificates;
 
-/// <summary>Field rules for a draft (FR-CERT-02). Checks that need the database are in <see cref="CreateDraftHandler"/>.</summary>
-public sealed class CreateDraftValidator : AbstractValidator<CreateDraftCommand>
+/// <summary>Field rules for a draft (FR-CERT-02). Checks that need the database are in <see cref="DraftChecks"/>.</summary>
+public sealed class DraftFieldsValidator : AbstractValidator<DraftFields>
 {
     public const decimal MinGpa = 0.00m;
     public const decimal MaxGpa = 5.00m;
     public const int NameMaxLength = 150;
     private const int MinimumAgeAtExam = 10;
 
-    public CreateDraftValidator(TimeProvider clock)
+    public DraftFieldsValidator(TimeProvider clock)
     {
         // One message per field: stop at the first broken rule.
         RuleLevelCascadeMode = CascadeMode.Stop;
@@ -49,7 +49,7 @@ public sealed class CreateDraftValidator : AbstractValidator<CreateDraftCommand>
             .WithMessage($"Date of birth must be at least {MinimumAgeAtExam} years ago.");
     }
 
-    private void Name(System.Linq.Expressions.Expression<Func<CreateDraftCommand, string?>> field, string label) =>
+    private void Name(System.Linq.Expressions.Expression<Func<DraftFields, string?>> field, string label) =>
         RuleFor(field)
             .NotEmpty().WithMessage($"Enter the {label}.")
             .MaximumLength(NameMaxLength).WithMessage($"The {label} is longer than {NameMaxLength} characters.");

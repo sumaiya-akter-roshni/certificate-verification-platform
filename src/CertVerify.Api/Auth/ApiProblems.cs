@@ -28,6 +28,21 @@ internal static class ApiProblems
             type: TypeBase + "validation",
             statusCode: StatusCodes.Status422UnprocessableEntity);
 
-    private static IResult Problem(string type, string title, int status) =>
+    public static IResult NotFound(string title) =>
+        Problem("not-found", title, StatusCodes.Status404NotFound);
+
+    public static IResult NotCreator(string title) =>
+        Problem("not-creator", title, StatusCodes.Status403Forbidden);
+
+    public static IResult InvalidStatus(string title) =>
+        Problem("invalid-status", title, StatusCodes.Status409Conflict);
+
+    public static IResult VersionMismatch(string title) =>
+        Problem("version-mismatch", title, StatusCodes.Status412PreconditionFailed);
+
+    public static IResult IfMatchRequired() =>
+        Problem("if-match-required", "Send the ETag you received in an If-Match header.", StatusCodes.Status428PreconditionRequired);
+
+    public static IResult Problem(string type, string title, int status) =>
         TypedResults.Problem(type: TypeBase + type, title: title, statusCode: status);
 }

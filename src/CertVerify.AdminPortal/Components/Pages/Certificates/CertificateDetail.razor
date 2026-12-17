@@ -1,0 +1,201 @@
+@page "/certificates/{Id:guid}"
+@using System.Security.Claims
+@using CertVerify.AdminPortal.Api
+@inject StaffApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@Title · DEB Admin</PageTitle>
+
+@if (certificate is null)
+{
+    <h1 class="h3">Certificate not found</h1>
+    <p>It may have been deleted. <a href="certificates">Back to the list</a></p>
+    return;
+}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">@Title</h1>
+    <StatusBadge Status="@certificate.Status" />
+</div>
+
+@if (Done is not null && HttpMethods.IsGet(HttpContext.Request.Method))
+{
+    <div class="alert alert-success" role="status">@DoneMessage</div>
+}
+@if (error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+@if (certificate.IsDraft && certificate.RejectionReason is not null)
+{
+    <div class="alert alert-warning" role="status">
+        <strong>Rejected by the Approver:</strong> "@certificate.RejectionReason" Fix it and submit again.
+    </div>
+}
+
+@if (CanEdit)
+{
+    <EditForm EditContext="editContext" FormName="edit" OnSubmit="SaveAsync" method="post" class="draft-form mb-5">
+        <input type="hidden" name="Draft.Version" value="@Draft!.Version" />
+        <DraftFieldset Draft="Draft!" Exams="exams" Institutions="institutions" />
+    </EditForm>
+
+    <section class="border-top pt-3" aria-labelledby="delete-heading">
+        <h2 id="delete-heading" class="h6 text-danger">Delete this draft</h2>
+        @if (Delete?.Confirmed == true || confirmDelete)
+        {
+            <p>The draft is removed for good. The audit log keeps a record that it was deleted.</p>
+        }
+        <form method="post" @formname="delete" @onsubmit="DeleteAsync">
+            <AntiforgeryToken />
+            @if (confirmDelete)
+            {
+                <input type="hidden" name="Delete.Confirmed" value="true" />
+                <button type="submit" class="btn btn-danger">Yes, delete this draft</button>
+                <a class="btn btn-link" href="certificates/@Id">Cancel</a>
+            }
+            else
+            {
+                <button type="submit" class="btn btn-outline-danger">Delete draft</button>
+            }
+        </form>
+    </section>
+}
+else
+{
+    @if (certificate.IsDraft)
+    {
+        <p class="text-secondary">Only @certificate.CreatedByName, who created this draft, can change it.</p>
+    }
+    else if (certificate.Status == "PendingApproval")
+    {
+        <p class="text-secondary">Sent for approval on @certificate.SubmittedAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm"). It cannot be changed while it waits.</p>
+    }
+
+    <dl class="row details">
+        <dt class="col-sm-3">Certificate no.</dt><dd class="col-sm-9">@(certificate.CertificateNo ?? "Given at approval")</dd>
+        <dt class="col-sm-3">Exam</dt><dd class="col-sm-9">@certificate.ExamName</dd>
+        <dt class="col-sm-3">Group</dt><dd class="col-sm-9">@certificate.StudentGroup</dd>
+        <dt class="col-sm-3">Roll</dt><dd class="col-sm-9">@certificate.RollNo</dd>
+        <dt class="col-sm-3">Registration no.</dt><dd class="col-sm-9">@certificate.RegistrationNo</dd>
+        <dt class="col-sm-3">GPA</dt><dd class="col-sm-9">@certificate.Gpa.ToString("0.00")</dd>
+        <dt class="col-sm-3">Institute</dt><dd class="col-sm-9">@certificate.InstitutionName (EIIN @certificate.Eiin)</dd>
+        <dt class="col-sm-3">Student name</dt><dd class="col-sm-9">@certificate.StudentName</dd>
+        <dt class="col-sm-3">Father's name</dt><dd class="col-sm-9">@certificate.FatherName</dd>
+        <dt class="col-sm-3">Mother's name</dt><dd class="col-sm-9">@certificate.MotherName</dd>
+        <dt class="col-sm-3">Date of birth</dt><dd class="col-sm-9">@certificate.DateOfBirth.ToString("d MMM yyyy")</dd>
+        <dt class="col-sm-3">Created by</dt><dd class="col-sm-9">@certificate.CreatedByName, @certificate.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</dd>
+    </dl>
+}
+
+@code {
+    private CertificateView? certificate;
+    private EditContext editContext = default!;
+    private ValidationMessageStore messages = default!;
+    private IReadOnlyList<ExamOption> exams = [];
+    private IReadOnlyList<InstitutionOption> institutions = [];
+    private string? error;
+    private bool confirmDelete;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <summary>Set after a redirect, so a reload does not post the form again.</summary>
+    [SupplyParameterFromQuery]
+    public string? Done { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "edit")]
+    private DraftForm? Draft { get; set; }
+
+    [SupplyParameterFromForm(FormName = "delete")]
+    private DeleteForm? Delete { get; set; }
+
+    private bool CanEdit => certificate is { IsDraft: true } && certificate.CreatedById == CurrentUserId;
+
+    private Guid? CurrentUserId =>
+        Guid.TryParse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    private string Title => certificate is null ? "Certificate" : $"{certificate.ExamName} roll {certificate.RollNo}";
+
+    private string DoneMessage => Done switch
+    {
+        "saved" => "Draft saved.",
+        "submitted" => "Sent for approval. An Approver will check it next.",
+        _ => "Done.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        certificate = await Api.GetCertificateAsync(Id, ct);
+        if (!CanEdit)
+        {
+            return;
+        }
+
+        // A posted form keeps what the user typed; otherwise start from the saved record.
+        Draft ??= DraftForm.From(certificate!);
+        editContext = new EditContext(Draft);
+        messages = new ValidationMessageStore(editContext);
+        exams = await Api.GetExamsAsync(ct);
+        institutions = await Api.GetInstitutionsAsync(ct);
+    }
+
+    private async Task SaveAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        if (string.IsNullOrEmpty(Draft!.Version))
+        {
+            error = "This form is out of date. Reload the page and try again.";
+            return;
+        }
+
+        var saved = await Api.UpdateDraftAsync(Id, Draft.Version, Draft.ToRequest(), ct);
+        if (!saved.Succeeded)
+        {
+            error = DraftForm.ShowErrors(saved, editContext, messages);
+            return;
+        }
+
+        if (!Draft.WantsSubmit)
+        {
+            Navigation.NavigateTo($"certificates/{Id}?done=saved");
+            return;
+        }
+
+        var submitted = await Api.SubmitAsync(Id, ct);
+        if (submitted.Succeeded)
+        {
+            Navigation.NavigateTo($"certificates/{Id}?done=submitted");
+            return;
+        }
+
+        error = $"Saved, but not sent for approval: {submitted.Message}";
+        Draft.Version = saved.ETag;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (Delete?.Confirmed != true)
+        {
+            confirmDelete = true;
+            return;
+        }
+
+        var result = await Api.DeleteDraftAsync(Id, HttpContext.RequestAborted);
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("certificates?status=Draft");
+            return;
+        }
+        error = result.Message;
+    }
+
+    private sealed class DeleteForm
+    {
+        public bool Confirmed { get; set; }
+    }
+}
