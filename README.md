@@ -44,3 +44,5 @@ The `.html` files open in any browser and work offline. Download them and open l
 ## Status
 
 Planning and design are done. Implementation has not started yet.
+
+Work is tracked on the [project board](https://github.com/users/sumaiya-akter-roshni/projects/1): 27 user stories and 4 setup tasks, split into 6 sprints. Each user story is an [issue](../../issues) with the same number (US-06 is issue #6).
