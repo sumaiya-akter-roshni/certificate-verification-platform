@@ -1,7 +1,11 @@
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
+using CertVerify.Application.Certificates;
+using CertVerify.Application.MasterData;
+using CertVerify.Infrastructure.Certificates;
 using CertVerify.Infrastructure.Auditing;
 using CertVerify.Infrastructure.Identity;
+using CertVerify.Infrastructure.MasterData;
 using CertVerify.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +38,8 @@ public static class DependencyInjection
         services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuditLog, AuditLogWriter>();
+        services.AddScoped<IMasterDataReader, MasterDataReader>();
+        services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddStaffLogin(configuration);
 
         return services;

@@ -1,0 +1,16 @@
+using CertVerify.Application.Certificates;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CertVerify.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers the use cases and their validators.</summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
+        services.AddScoped<CreateDraftHandler>();
+        return services;
+    }
+}

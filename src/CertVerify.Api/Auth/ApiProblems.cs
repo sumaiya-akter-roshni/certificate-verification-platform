@@ -17,6 +17,17 @@ internal static class ApiProblems
     public static IResult SessionExpired() =>
         Problem("session-expired", "Your session has ended. Please sign in again.", StatusCodes.Status401Unauthorized);
 
+    public static IResult DuplicateRoll(string title) =>
+        Problem("duplicate-roll", title, StatusCodes.Status409Conflict);
+
+    /// <summary>422 with one entry per field, shown next to the field.</summary>
+    public static IResult Validation(IReadOnlyDictionary<string, string[]> errors) =>
+        Results.ValidationProblem(
+            errors.ToDictionary(e => e.Key, e => e.Value),
+            title: "Some fields are not valid.",
+            type: TypeBase + "validation",
+            statusCode: StatusCodes.Status422UnprocessableEntity);
+
     private static IResult Problem(string type, string title, int status) =>
         TypedResults.Problem(type: TypeBase + type, title: title, statusCode: status);
 }
