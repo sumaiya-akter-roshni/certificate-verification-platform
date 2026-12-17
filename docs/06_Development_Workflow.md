@@ -38,7 +38,7 @@ The project uses **GitHub Flow**: one long-lived branch, `main`, which is always
 
 | Branch | Used for | Example |
 |---|---|---|
-| `main` | Always builds and passes tests. Protected: no direct push, no force push. | — |
+| `main` | Always builds and passes tests. No direct push, no force push. | — |
 | `feature/<issue>-<short-name>` | A user story | `feature/6-approve-certificate` |
 | `fix/<issue>-<short-name>` | A bug | `fix/42-gpa-rounding` |
 | `chore/<issue>-<short-name>` | Setup, tooling, CI | `chore/30-ci-pipeline` |
@@ -48,6 +48,8 @@ Rules:
 - One branch = one issue. Small branches are merged within a few days.
 - Update from `main` before opening the PR (`git pull --rebase origin main`).
 - Delete the branch after merging (GitHub does it automatically).
+- The repository allows **squash merge only** and deletes merged branches automatically.
+- GitHub enforces "no direct push to `main`" only on public repositories or with GitHub Pro (free for students through the GitHub Student Developer Pack). Until then the rule is followed by hand.
 
 ---
 
