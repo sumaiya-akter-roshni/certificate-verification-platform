@@ -1,5 +1,6 @@
 using CertVerify.AdminPortal.Auth;
 using CertVerify.AdminPortal.Components;
+using CertVerify.AdminPortal.Downloads;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapLogout();
+app.MapCertificateDownloads();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

@@ -71,16 +71,7 @@ public sealed class ApproveCertificateHandler(
         var certificateNo = await numbers.NextAsync(issueDate.Year, cancellationToken);
 
         var salt = PrivateDigest.NewSalt();
-        var payload = new CertificatePayload(
-            certificateNo,
-            certificate.StudentName,
-            exam.Type.ToString().ToUpperInvariant(),
-            exam.Year,
-            certificate.StudentGroup.ToString(),
-            institution.Eiin,
-            CertificatePayload.FormatGpa(certificate.Gpa),
-            CertificatePayload.FormatDate(issueDate),
-            PrivateDigest.Compute(certificate.FatherName, certificate.MotherName, certificate.DateOfBirth, certificate.RegistrationNo, salt));
+        var payload = SignedPayload.Build(certificate, certificateNo, exam.Type, exam.Year, institution.Eiin, issueDate, salt);
         var canonical = payload.ToCanonicalJson();
         var canonicalHash = SHA256.HashData(canonical);
         var signature = await signing.SignDigestAsync(key, CertificateJws.Digest(CertificateJws.SigningInput(key.Kid, canonical)), cancellationToken);

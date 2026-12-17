@@ -85,6 +85,24 @@ public sealed class StaffApi(HttpClient http)
         return response.IsSuccessStatusCode ? SaveResult.Saved(id, null) : await FailureAsync(response, ct);
     }
 
+    /// <summary>A QR PNG or certificate PDF from the API, or the API's message when it refuses.</summary>
+    public async Task<FileDownload> DownloadAsync(string path, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync(path, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            return new FileDownload(
+                (int)response.StatusCode,
+                await response.Content.ReadAsByteArrayAsync(ct),
+                response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream",
+                response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"'),
+                null);
+        }
+
+        var failure = await FailureAsync(response, ct);
+        return new FileDownload((int)response.StatusCode, [], "", null, failure.Message);
+    }
+
     public const int PageSize = 20;
 
     private static async Task<SaveResult> FailureAsync(HttpResponseMessage response, CancellationToken ct)
@@ -196,4 +214,9 @@ public sealed record SaveResult(
     public bool Succeeded => Id is not null;
 
     public bool IsDuplicateRoll => ProblemType?.EndsWith("/duplicate-roll", StringComparison.Ordinal) == true;
+}
+
+public sealed record FileDownload(int StatusCode, byte[] Content, string ContentType, string? FileName, string? Message)
+{
+    public bool Succeeded => StatusCode is >= 200 and < 300;
 }

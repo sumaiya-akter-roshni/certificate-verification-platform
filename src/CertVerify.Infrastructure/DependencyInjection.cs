@@ -2,10 +2,12 @@ using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.MasterData;
+using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
 using CertVerify.Application.Ledger;
 using CertVerify.Application.Signing;
 using CertVerify.Infrastructure.Certificates;
+using CertVerify.Infrastructure.Documents;
 using CertVerify.Infrastructure.Ledger;
 using CertVerify.Infrastructure.Signing;
 using CertVerify.Infrastructure.Auditing;
@@ -52,6 +54,10 @@ public static class DependencyInjection
         services.AddOptions<SigningOptions>().Bind(configuration.GetSection(SigningOptions.SectionName));
         services.AddSingleton<LocalSigningKey>();
         services.AddScoped<ISigningService, LocalSigningService>();
+        services.AddScoped<IIssuedRecordReader, IssuedRecordReader>();
+        services.AddSingleton<IQrCodeImages, QrCodeImages>();
+        services.AddSingleton<ICertificatePdf, CertificatePdf>();
+        services.AddOptions<VerificationLinkOptions>().Bind(configuration.GetSection(VerificationLinkOptions.SectionName));
         services.AddStaffLogin(configuration);
 
         return services;

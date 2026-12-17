@@ -72,6 +72,23 @@ else
         <p class="text-secondary">Sent for approval on @certificate.SubmittedAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm"). It cannot be changed while it waits.</p>
     }
 
+    @if (CanDownload)
+    {
+        <section class="downloads card mb-4" aria-labelledby="downloads-heading">
+            <div class="card-body d-flex flex-wrap gap-4 align-items-center">
+                <img src="/certificates/@Id/qr.png?size=300" width="160" height="160" alt="QR code of certificate @certificate.CertificateNo" class="qr" />
+                <div>
+                    <h2 id="downloads-heading" class="h5">For the student</h2>
+                    <p class="text-secondary mb-3">The QR opens the public verify page and carries the Board's signature for offline checks.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-primary" href="/certificates/@Id/certificate.pdf" download>Download PDF</a>
+                        <a class="btn btn-outline-primary" href="/certificates/@Id/qr.png?size=1000" download>Download QR (PNG)</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
     @if (CanReview)
     {
         <section class="review card mb-4" aria-labelledby="review-heading">
@@ -155,6 +172,9 @@ else
     private ValidationMessageStore rejectMessages = default!;
 
     private bool IsApprover => HttpContext.User.IsInRole(StaffMenu.Approver) || HttpContext.User.IsInRole(StaffMenu.SuperAdmin);
+
+    private bool CanDownload => certificate is { Status: "Issued" }
+        && (HttpContext.User.IsInRole(StaffMenu.Issuer) || IsApprover);
 
     private bool CanReview => certificate is { IsPending: true } && certificate.CreatedById != CurrentUserId && IsApprover;
 
