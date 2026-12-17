@@ -21,7 +21,7 @@ internal sealed class AuditLogWriter(
 
         db.AuditLogs.Add(new AuditLog
         {
-            UserId = currentUser.UserId,
+            UserId = entry.ActorId ?? currentUser.UserId,
             Action = entry.Action,
             EntityType = entry.EntityType,
             EntityId = entry.EntityId,

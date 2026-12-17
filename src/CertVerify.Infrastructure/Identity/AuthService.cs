@@ -1,0 +1,280 @@
+using System.Text.Encodings.Web;
+using CertVerify.Application.Auditing;
+using CertVerify.Application.Auth;
+using CertVerify.Application.Common;
+using CertVerify.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace CertVerify.Infrastructure.Identity;
+
+internal sealed class AuthService(
+    UserManager<ApplicationUser> users,
+    CertVerifyDbContext db,
+    TokenService tokens,
+    IAuditLog audit,
+    ICurrentUser currentUser,
+    IOptions<JwtOptions> options,
+    TimeProvider clock) : IAuthService
+{
+    private const string AuthenticatorIssuer = "DEB Certificates";
+    private const string UserEntity = "User";
+
+    public async Task<LoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
+        {
+            return LoginResult.Invalid;
+        }
+
+        var user = await users.FindByEmailAsync(email.Trim());
+        if (user is null || !user.IsActive)
+        {
+            await AuditFailureAsync(user, email, user is null ? "unknown email" : "inactive account", cancellationToken);
+            return LoginResult.Invalid;
+        }
+
+        if (await users.IsLockedOutAsync(user))
+        {
+            await AuditFailureAsync(user, email, "locked", cancellationToken);
+            return LoginResult.Locked;
+        }
+
+        if (!await users.CheckPasswordAsync(user, password))
+        {
+            return await CountFailureAsync(user, "wrong password", cancellationToken) == AuthStatus.LockedOut
+                ? LoginResult.Locked
+                : LoginResult.Invalid;
+        }
+
+        return user.TwoFactorEnabled
+            ? new LoginResult(LoginStatus.TwoFactorRequired, tokens.CreateStepToken(user, TokenService.ChallengePurpose), tokens.StepTokenLifetime)
+            : new LoginResult(LoginStatus.TwoFactorSetupRequired, tokens.CreateStepToken(user, TokenService.SetupPurpose), tokens.StepTokenLifetime);
+    }
+
+    public async Task<AuthResult> VerifyTwoFactorAsync(string challengeToken, string code, CancellationToken cancellationToken = default)
+    {
+        var user = await UserFromStepTokenAsync(challengeToken, TokenService.ChallengePurpose, checkStamp: true);
+        if (user is null || !user.TwoFactorEnabled)
+        {
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        var codeCheck = await CheckCodeAsync(user, code, cancellationToken);
+        return codeCheck == AuthStatus.Success
+            ? new AuthResult(AuthStatus.Success, await CompleteLoginAsync(user, cancellationToken))
+            : AuthResult.Fail(codeCheck);
+    }
+
+    public async Task<TwoFactorSetup?> GetTwoFactorSetupAsync(string setupToken, CancellationToken cancellationToken = default)
+    {
+        var user = await UserFromStepTokenAsync(setupToken, TokenService.SetupPurpose, checkStamp: false);
+        if (user is null || user.TwoFactorEnabled)
+        {
+            return null;
+        }
+
+        var key = await users.GetAuthenticatorKeyAsync(user);
+        if (string.IsNullOrEmpty(key))
+        {
+            await users.ResetAuthenticatorKeyAsync(user);
+            key = await users.GetAuthenticatorKeyAsync(user);
+        }
+
+        var label = UrlEncoder.Default.Encode($"{AuthenticatorIssuer}:{user.Email}");
+        var issuer = UrlEncoder.Default.Encode(AuthenticatorIssuer);
+        return new TwoFactorSetup(
+            FormatKey(key!),
+            $"otpauth://totp/{label}?secret={key}&issuer={issuer}&digits=6");
+    }
+
+    public async Task<AuthResult> EnableTwoFactorAsync(string setupToken, string code, CancellationToken cancellationToken = default)
+    {
+        var user = await UserFromStepTokenAsync(setupToken, TokenService.SetupPurpose, checkStamp: false);
+        if (user is null || user.TwoFactorEnabled || string.IsNullOrEmpty(await users.GetAuthenticatorKeyAsync(user)))
+        {
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        var codeCheck = await CheckCodeAsync(user, code, cancellationToken);
+        if (codeCheck != AuthStatus.Success)
+        {
+            return AuthResult.Fail(codeCheck);
+        }
+
+        await users.SetTwoFactorEnabledAsync(user, true);
+        await audit.WriteAsync(new AuditEntry(AuditActions.TwoFactorEnabled, UserEntity, user.Id.ToString(), ActorId: user.Id), cancellationToken);
+        return new AuthResult(AuthStatus.Success, await CompleteLoginAsync(user, cancellationToken));
+    }
+
+    public async Task<AuthResult> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
+    {
+        var stored = await FindRefreshTokenAsync(refreshToken, cancellationToken);
+        if (stored is null)
+        {
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        var now = clock.GetUtcNow();
+        if (stored.RevokedAt is not null)
+        {
+            if (stored.ReplacedByTokenId is not null)
+            {
+                await EndAllSessionsAfterReuseAsync(stored.UserId, now, cancellationToken);
+            }
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        var user = await users.FindByIdAsync(stored.UserId.ToString());
+        if (stored.ExpiresAt <= now || user is null || !user.IsActive || await users.IsLockedOutAsync(user))
+        {
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var (newToken, newRow) = AddRefreshToken(user.Id, now);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Only one caller can swap a token; a second caller with the same token gets nothing.
+        var swapped = await db.RefreshTokens
+            .Where(t => t.Id == stored.Id && t.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(t => t.RevokedAt, now)
+                .SetProperty(t => t.ReplacedByTokenId, newRow.Id), cancellationToken);
+        if (swapped == 0)
+        {
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        var (accessToken, accessExpires) = tokens.CreateAccessToken(user, await users.GetRolesAsync(user));
+        return new AuthResult(AuthStatus.Success, new IssuedTokens(accessToken, accessExpires, newToken, newRow.ExpiresAt));
+    }
+
+    public async Task LogoutAsync(string refreshToken, CancellationToken cancellationToken = default)
+    {
+        var stored = await FindRefreshTokenAsync(refreshToken, cancellationToken);
+        if (stored is null || stored.RevokedAt is not null)
+        {
+            return;
+        }
+
+        stored.RevokedAt = clock.GetUtcNow();
+        await audit.WriteAsync(new AuditEntry(AuditActions.Logout, UserEntity, stored.UserId.ToString(), ActorId: stored.UserId), cancellationToken);
+    }
+
+    public async Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || !user.IsActive)
+        {
+            return null;
+        }
+
+        var roles = await users.GetRolesAsync(user);
+        return new UserProfile(user.Id, user.FullName, user.Email ?? "", roles.Order().ToList());
+    }
+
+    private async Task<ApplicationUser?> UserFromStepTokenAsync(string token, string purpose, bool checkStamp)
+    {
+        var step = await tokens.ReadStepTokenAsync(token, purpose);
+        if (step is null)
+        {
+            return null;
+        }
+
+        var user = await users.FindByIdAsync(step.Value.UserId.ToString());
+        if (user is null || !user.IsActive || (checkStamp && user.SecurityStamp != step.Value.Stamp))
+        {
+            return null;
+        }
+
+        return user;
+    }
+
+    private async Task<AuthStatus> CheckCodeAsync(ApplicationUser user, string code, CancellationToken cancellationToken)
+    {
+        if (await users.IsLockedOutAsync(user))
+        {
+            return AuthStatus.LockedOut;
+        }
+
+        var cleaned = (code ?? "").Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        if (await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleaned))
+        {
+            return AuthStatus.Success;
+        }
+
+        return await CountFailureAsync(user, "wrong code", cancellationToken) == AuthStatus.LockedOut
+            ? AuthStatus.LockedOut
+            : AuthStatus.InvalidCode;
+    }
+
+    /// <summary>Counts a failed password or code. The fifth failure locks the account (Identity lockout options).</summary>
+    private async Task<AuthStatus> CountFailureAsync(ApplicationUser user, string reason, CancellationToken cancellationToken)
+    {
+        await users.AccessFailedAsync(user);
+        var locked = await users.IsLockedOutAsync(user);
+        await AuditFailureAsync(user, user.Email, locked ? $"{reason}, now locked" : reason, cancellationToken);
+        return locked ? AuthStatus.LockedOut : AuthStatus.InvalidCode;
+    }
+
+    private async Task<IssuedTokens> CompleteLoginAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        await users.ResetAccessFailedCountAsync(user);
+        user.LastLoginAt = now;
+        await users.UpdateAsync(user);
+
+        var (accessToken, accessExpires) = tokens.CreateAccessToken(user, await users.GetRolesAsync(user));
+        var (refreshToken, row) = AddRefreshToken(user.Id, now);
+        await audit.WriteAsync(new AuditEntry(AuditActions.Login, UserEntity, user.Id.ToString(), ActorId: user.Id), cancellationToken);
+
+        return new IssuedTokens(accessToken, accessExpires, refreshToken, row.ExpiresAt);
+    }
+
+    private (string Token, RefreshToken Row) AddRefreshToken(Guid userId, DateTimeOffset now)
+    {
+        var (token, hash) = TokenService.NewRefreshToken();
+        var row = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TokenHash = hash,
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(options.Value.RefreshTokenDays),
+            CreatedByIp = currentUser.IpAddress,
+        };
+        db.RefreshTokens.Add(row);
+        return (token, row);
+    }
+
+    private async Task<RefreshToken?> FindRefreshTokenAsync(string token, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var hash = TokenService.HashRefreshToken(token);
+        return await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
+    }
+
+    /// <summary>An old refresh token came back: someone may have copied it, so every session of the user ends.</summary>
+    private async Task EndAllSessionsAfterReuseAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, now), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.RefreshTokenReused, UserEntity, userId.ToString(), ActorId: userId), cancellationToken);
+    }
+
+    private Task AuditFailureAsync(ApplicationUser? user, string? email, string reason, CancellationToken cancellationToken) =>
+        audit.WriteAsync(
+            new AuditEntry(AuditActions.LoginFailed, UserEntity, user?.Id.ToString(), new { email, reason }, ActorId: user?.Id),
+            cancellationToken);
+
+    private static string FormatKey(string key) =>
+        string.Join(' ', key.ToLowerInvariant().Chunk(4).Select(chunk => new string(chunk)));
+}

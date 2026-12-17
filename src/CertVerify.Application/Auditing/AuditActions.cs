@@ -15,4 +15,6 @@ public static class AuditActions
     public const string Revoke = "Revoke";
     public const string BulkUpload = "BulkUpload";
     public const string KeyRotation = "KeyRotation";
+    public const string TwoFactorEnabled = "TwoFactorEnabled";
+    public const string RefreshTokenReused = "RefreshTokenReused";
 }

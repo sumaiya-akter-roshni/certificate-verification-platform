@@ -39,7 +39,7 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 | POST | `/auth/refresh` | cookie | New access token and a new refresh token; the old one stops working. Reusing an old one revokes the whole chain. |
 | POST | `/auth/logout` | All | Revokes the refresh token. |
 | POST | `/auth/invite/accept` | public | First login: invite token + new password. |
-| GET | `/auth/2fa/setup` | public (setup token) | Returns the authenticator QR (otpauth URI) for first setup. |
+| POST | `/auth/2fa/setup` | public (setup token) | `setupToken` in the body (never in the URL) → the authenticator key and its otpauth URI for the QR, for first setup. |
 | POST | `/auth/2fa/enable` | public (setup token) | Confirms the first code and turns 2FA on. |
 | POST | `/auth/password/forgot` · `/auth/password/reset` | public | Always answers `202`, whether the email exists or not. |
 | GET | `/me` | All | Current user: name, email, roles. The portal builds its menu from this. |
@@ -51,8 +51,10 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 { "requiresTwoFactor": true, "challengeToken": "c2f…", "expiresIn": 300 }
 // 401 (same answer for wrong email or wrong password)
 { "type": ".../errors/invalid-credentials", "title": "Email or password is wrong.", "status": 401 }
-// 423 after 5 failures
+// 423 after 5 failures (wrong passwords and wrong 2FA codes both count)
 { "type": ".../errors/account-locked", "title": "Account locked. Try again in 15 minutes.", "status": 423 }
+// 200 on first login, when 2FA is not set up yet
+{ "requiresTwoFactorSetup": true, "setupToken": "9ab…", "expiresIn": 300 }
 
 // POST /auth/2fa
 { "challengeToken": "c2f…", "code": "492817" }

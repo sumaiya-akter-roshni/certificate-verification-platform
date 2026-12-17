@@ -96,3 +96,12 @@ main {
         right: 0.75rem;
         top: 0.5rem;
     }
+
+.user-name {
+    font-weight: 600;
+}
+
+.user-roles {
+    color: #5f6368;
+    margin-left: 0.35rem;
+}
