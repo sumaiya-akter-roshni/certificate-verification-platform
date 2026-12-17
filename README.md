@@ -53,8 +53,24 @@ Download these and open them on your computer (GitHub cannot preview them):
 
 To download: open the file on GitHub, then press the download button (↓) at the top right.
 
+## Run locally
+
+You need the .NET 10 SDK.
+
+```bash
+dotnet build CertVerify.sln
+dotnet test CertVerify.sln
+```
+
+| Folder | Holds |
+|---|---|
+| `src/` | Domain, Application, Infrastructure, Verification, Api, Worker, AdminPortal, PublicPortal |
+| `tests/` | One test project per layer, plus API integration tests |
+
+The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI workload.
+
 ## Status
 
-Planning and design are done. Implementation has not started yet.
+Planning and design are done. Implementation has started with the solution structure.
 
 Work is tracked on the [project board](https://github.com/users/sumaiya-akter-roshni/projects/1): 27 user stories and 4 setup tasks, split into 6 sprints. Each user story is an [issue](../../issues) with the same number (US-06 is issue #6).
