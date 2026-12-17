@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 00 — What changed from the proposal (v1.0, 02/06/2026) and why
-**Proposal:** [Secure_Digital_Certificate_Verification_Platform_Proposal.pdf](../Secure_Digital_Certificate_Verification_Platform_Proposal.pdf)
+**Proposal:** original project proposal, version 1.0
 
 The goal of the project is unchanged: the Board issues certificates that cannot be faked or changed, and anyone can verify one in seconds by QR or by number. What changed is **how** trust is created and **which technologies** build it. The main reason is the course teacher's instruction to build the system **without blockchain**, on a **.NET** stack.
 

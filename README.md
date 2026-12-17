@@ -46,7 +46,6 @@ Download these and open them on your computer (GitHub cannot preview them):
 
 | File | What it is |
 |---|---|
-| [Original proposal](Secure_Digital_Certificate_Verification_Platform_Proposal.pdf) (PDF, download) | The first project proposal, v1.0 |
 | [SRS](docs/01_SRS_and_User_Stories.docx) (Word, download) | Formal version of document 01 |
 | [ERD diagram](docs/02_ERD_Diagram.html) (HTML, download) | Document 02's diagram, opens offline in a browser |
 | [Architecture diagrams](docs/03_Architecture_Diagrams.html) (HTML, download) | Document 03's diagrams, opens offline |

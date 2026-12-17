@@ -489,3 +489,6 @@ $RECYCLE.BIN/
 *.pfx
 keys/
 .env
+
+# Original proposal is kept locally only
+Secure_Digital_Certificate_Verification_Platform_Proposal.pdf
