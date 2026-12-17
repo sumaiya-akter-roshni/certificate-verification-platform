@@ -1,0 +1,86 @@
+using System.Net;
+using System.Text.Json;
+using CertVerify.Application.Auditing;
+using CertVerify.Application.Common;
+using CertVerify.Domain.Institutions;
+using CertVerify.Infrastructure.Auditing;
+using CertVerify.Infrastructure.Persistence;
+using CertVerify.Infrastructure.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+
+namespace CertVerify.Infrastructure.Tests.Auditing;
+
+[Collection(PostgresCollection.Name)]
+public class AuditLogWriterTests(PostgresFixture postgres)
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 17, 10, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Writes_user_ip_time_and_details()
+    {
+        await using var db = postgres.CreateContext();
+        var user = await TestData.AddUserAsync(db);
+        var entityId = Guid.NewGuid().ToString();
+        var writer = Writer(db, user.Id, IPAddress.Parse("203.0.113.7"));
+
+        await writer.WriteAsync(new AuditEntry(AuditActions.Approve, "Certificate", entityId, new { CertificateNo = "DEB-2025-0000001" }));
+
+        await using var check = postgres.CreateContext();
+        var row = await check.AuditLogs.SingleAsync(a => a.EntityId == entityId);
+        Assert.Equal(user.Id, row.UserId);
+        Assert.Equal(AuditActions.Approve, row.Action);
+        Assert.Equal("Certificate", row.EntityType);
+        Assert.Equal(IPAddress.Parse("203.0.113.7"), row.IpAddress);
+        Assert.Equal(Now, row.OccurredAt);
+        Assert.Equal("DEB-2025-0000001", JsonDocument.Parse(row.Details!).RootElement.GetProperty("certificateNo").GetString());
+    }
+
+    [Fact]
+    public async Task Failed_login_is_written_without_a_user()
+    {
+        await using var db = postgres.CreateContext();
+        var entityId = Guid.NewGuid().ToString();
+
+        await Writer(db, userId: null, ip: null).WriteAsync(new AuditEntry(AuditActions.LoginFailed, "User", entityId));
+
+        await using var check = postgres.CreateContext();
+        var row = await check.AuditLogs.SingleAsync(a => a.EntityId == entityId);
+        Assert.Null(row.UserId);
+        Assert.Null(row.Details);
+    }
+
+    [Fact]
+    public async Task Pending_changes_are_saved_together_with_the_audit_row()
+    {
+        await using var db = postgres.CreateContext();
+        var eiin = $"9{TestData.Next():D5}";
+        db.Institutions.Add(new Institution { Id = Guid.NewGuid(), Eiin = eiin, Name = "Audit Test School", District = "Dhaka" });
+
+        await Writer(db, userId: null, ip: null).WriteAsync(new AuditEntry(AuditActions.Create, "Institution", eiin));
+
+        await using var check = postgres.CreateContext();
+        Assert.True(await check.Institutions.AnyAsync(i => i.Eiin == eiin));
+        Assert.True(await check.AuditLogs.AnyAsync(a => a.EntityId == eiin));
+    }
+
+    [Theory]
+    [InlineData("", "Certificate")]
+    [InlineData("Approve", " ")]
+    public async Task Action_and_entity_type_are_required(string action, string entityType)
+    {
+        await using var db = postgres.CreateContext();
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(
+            () => Writer(db, userId: null, ip: null).WriteAsync(new AuditEntry(action, entityType)));
+    }
+
+    private static AuditLogWriter Writer(CertVerifyDbContext db, Guid? userId, IPAddress? ip) =>
+        new(db, new FixedUser(userId, ip), new FixedClock(Now));
+
+    private sealed record FixedUser(Guid? UserId, IPAddress? IpAddress) : ICurrentUser;
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
