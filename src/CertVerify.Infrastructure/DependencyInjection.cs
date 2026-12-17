@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLog, AuditLogWriter>();
         services.AddScoped<IMasterDataReader, MasterDataReader>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
+        services.AddScoped<ICertificateReader, CertificateReader>();
         services.AddStaffLogin(configuration);
 
         return services;

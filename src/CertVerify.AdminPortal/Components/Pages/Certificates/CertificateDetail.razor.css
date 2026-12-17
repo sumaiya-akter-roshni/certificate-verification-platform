@@ -1,0 +1,8 @@
+::deep form, .draft-form {
+    max-width: 960px;
+}
+
+.details dt {
+    color: #5b6573;
+    font-weight: 500;
+}

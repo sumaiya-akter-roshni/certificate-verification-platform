@@ -1,0 +1,103 @@
+@using CertVerify.AdminPortal.Api
+
+@* The draft's inputs (wireframe A4). Used by the new and the edit page, inside their EditForm. *@
+
+<fieldset class="mb-4">
+    <legend class="h5">Exam</legend>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label for="exam" class="form-label">Exam and year *</label>
+            <InputSelect id="exam" class="form-select" @bind-Value="Draft.ExamId">
+                <option value="">Choose…</option>
+                @foreach (var exam in Exams)
+                {
+                    <option value="@exam.Id">@exam.DisplayName</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Draft.ExamId" />
+        </div>
+        <div class="col-md-4">
+            <label for="group" class="form-label">Group *</label>
+            <InputSelect id="group" class="form-select" @bind-Value="Draft.StudentGroup">
+                <option value="">Choose…</option>
+                @foreach (var (value, label) in Groups)
+                {
+                    <option value="@value">@label</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Draft.StudentGroup" />
+        </div>
+        <div class="col-md-4">
+            <label for="gpa" class="form-label">GPA *</label>
+            <InputNumber id="gpa" class="form-control" step="0.01" min="0" max="5" placeholder="0.00 – 5.00" @bind-Value="Draft.Gpa" />
+            <ValidationMessage For="() => Draft.Gpa" />
+        </div>
+        <div class="col-md-4">
+            <label for="roll" class="form-label">Roll *</label>
+            <InputText id="roll" class="form-control" inputmode="numeric" @bind-Value="Draft.RollNo" />
+            <ValidationMessage For="() => Draft.RollNo" />
+        </div>
+        <div class="col-md-4">
+            <label for="registration" class="form-label">Registration no. *</label>
+            <InputText id="registration" class="form-control" inputmode="numeric" @bind-Value="Draft.RegistrationNo" />
+            <ValidationMessage For="() => Draft.RegistrationNo" />
+        </div>
+        <div class="col-md-4">
+            <label for="institution" class="form-label">Institute *</label>
+            <InputSelect id="institution" class="form-select" @bind-Value="Draft.InstitutionId">
+                <option value="">Choose…</option>
+                @foreach (var institution in Institutions)
+                {
+                    <option value="@institution.Id">@institution.Name (EIIN @institution.Eiin)</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Draft.InstitutionId" />
+        </div>
+    </div>
+</fieldset>
+
+<fieldset class="mb-4">
+    <legend class="h5">Student</legend>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label for="student" class="form-label">Student name *</label>
+            <InputText id="student" class="form-control" autocomplete="off" @bind-Value="Draft.StudentName" />
+            <ValidationMessage For="() => Draft.StudentName" />
+        </div>
+        <div class="col-md-6">
+            <label for="dob" class="form-label">Date of birth *</label>
+            <InputDate id="dob" class="form-control" @bind-Value="Draft.DateOfBirth" />
+            <ValidationMessage For="() => Draft.DateOfBirth" />
+        </div>
+        <div class="col-md-6">
+            <label for="father" class="form-label">Father's name *</label>
+            <InputText id="father" class="form-control" autocomplete="off" @bind-Value="Draft.FatherName" />
+            <ValidationMessage For="() => Draft.FatherName" />
+        </div>
+        <div class="col-md-6">
+            <label for="mother" class="form-label">Mother's name *</label>
+            <InputText id="mother" class="form-control" autocomplete="off" @bind-Value="Draft.MotherName" />
+            <ValidationMessage For="() => Draft.MotherName" />
+        </div>
+    </div>
+</fieldset>
+
+<div class="d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-outline-primary" name="Draft.Action" value="save">Save draft</button>
+    <button type="submit" class="btn btn-primary" name="Draft.Action" value="@DraftForm.SubmitAction">Save and submit for approval</button>
+</div>
+
+@code {
+    // Built in a loop (not plain markup) so the posted value is shown as selected again after an error.
+    private static readonly (string Value, string Label)[] Groups =
+        [("Science", "Science"), ("Humanities", "Humanities"), ("BusinessStudies", "Business Studies")];
+
+    [Parameter, EditorRequired]
+    public DraftForm Draft { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ExamOption> Exams { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<InstitutionOption> Institutions { get; set; } = [];
+}

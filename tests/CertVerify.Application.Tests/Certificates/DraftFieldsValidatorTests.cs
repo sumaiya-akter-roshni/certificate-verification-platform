@@ -2,12 +2,12 @@ using CertVerify.Application.Certificates;
 
 namespace CertVerify.Application.Tests.Certificates;
 
-public class CreateDraftValidatorTests
+public class DraftFieldsValidatorTests
 {
     private static readonly DateTimeOffset Today = new(2026, 12, 17, 0, 0, 0, TimeSpan.Zero);
-    private readonly CreateDraftValidator _validator = new(new FixedClock(Today));
+    private readonly DraftFieldsValidator _validator = new(new FixedClock(Today));
 
-    private static CreateDraftCommand Valid() => new(
+    private static DraftFields Valid() => new(
         ExamId: Guid.NewGuid(),
         InstitutionId: Guid.NewGuid(),
         RollNo: "104520",
@@ -42,13 +42,13 @@ public class CreateDraftValidatorTests
     {
         var result = _validator.Validate(Valid() with { Gpa = decimal.Parse(gpa, System.Globalization.CultureInfo.InvariantCulture) });
 
-        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateDraftCommand.Gpa));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.Gpa));
     }
 
     [Fact]
     public void Every_missing_field_gets_its_own_message()
     {
-        var empty = new CreateDraftCommand(null, null, null, null, null, null, null, null, null, null);
+        var empty = new DraftFields(null, null, null, null, null, null, null, null, null, null);
 
         var errors = _validator.Validate(empty).Errors;
 
@@ -64,7 +64,7 @@ public class CreateDraftValidatorTests
     {
         var result = _validator.Validate(Valid() with { RollNo = roll });
 
-        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateDraftCommand.RollNo));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.RollNo));
     }
 
     [Theory]
@@ -83,7 +83,7 @@ public class CreateDraftValidatorTests
     {
         var result = _validator.Validate(Valid() with { StudentGroup = group });
 
-        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateDraftCommand.StudentGroup));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.StudentGroup));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class CreateDraftValidatorTests
     {
         var result = _validator.Validate(Valid() with { DateOfBirth = new DateOnly(2027, 1, 1) });
 
-        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateDraftCommand.DateOfBirth));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.DateOfBirth));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class CreateDraftValidatorTests
     {
         var result = _validator.Validate(Valid() with { StudentName = new string('a', 151) });
 
-        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateDraftCommand.StudentName));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.StudentName));
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

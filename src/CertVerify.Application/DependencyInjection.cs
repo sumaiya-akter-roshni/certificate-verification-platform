@@ -10,7 +10,11 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, ServiceLifetime.Singleton);
+        services.AddScoped<DraftChecks>();
         services.AddScoped<CreateDraftHandler>();
+        services.AddScoped<UpdateDraftHandler>();
+        services.AddScoped<DeleteDraftHandler>();
+        services.AddScoped<SubmitDraftHandler>();
         return services;
     }
 }

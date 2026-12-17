@@ -1,0 +1,46 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using CertVerify.Domain.Exams;
+using CertVerify.Infrastructure.Persistence;
+
+namespace CertVerify.Api.IntegrationTests.Support;
+
+/// <summary>Valid draft bodies with a fresh roll each time, and a helper to save one.</summary>
+public static class DraftData
+{
+    private static int _roll = 200000;
+
+    public static Guid Ssc2025 { get; } = SeedData.Exams.Single(e => e.Type == ExamType.Ssc && e.Year == 2025).Id;
+    public static Guid Institution { get; } = SeedData.Institutions[0].Id;
+
+    public static string NextRoll() => Interlocked.Increment(ref _roll).ToString(CultureInfo.InvariantCulture);
+
+    public static object Draft(string? rollNo = null, decimal gpa = 4.75m, Guid? examId = null, string studentName = "Student A") => new
+    {
+        examId = examId ?? Ssc2025,
+        institutionId = Institution,
+        rollNo = rollNo ?? NextRoll(),
+        registrationNo = "2122334455",
+        studentGroup = "Science",
+        gpa,
+        studentName,
+        fatherName = "Father A",
+        motherName = "Mother A",
+        dateOfBirth = "2009-01-01",
+    };
+
+    /// <summary>Saves a draft and returns its id and ETag.</summary>
+    public static async Task<(Guid Id, string ETag)> CreateDraftAsync(this HttpClient client, object? draft = null)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/certificates", draft ?? Draft());
+        if (response.StatusCode != HttpStatusCode.Created)
+        {
+            throw new InvalidOperationException($"Draft not saved: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        }
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return (body.GetProperty("id").GetGuid(), response.Headers.ETag!.Tag);
+    }
+}
