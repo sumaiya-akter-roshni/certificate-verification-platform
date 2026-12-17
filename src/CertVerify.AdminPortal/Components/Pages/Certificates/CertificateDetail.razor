@@ -72,8 +72,43 @@ else
         <p class="text-secondary">Sent for approval on @certificate.SubmittedAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm"). It cannot be changed while it waits.</p>
     }
 
+    @if (CanReview)
+    {
+        <section class="review card mb-4" aria-labelledby="review-heading">
+            <div class="card-body">
+                <h2 id="review-heading" class="h5">Check and decide</h2>
+                <p class="text-secondary mb-3">Compare every field with the tabulation sheet. Approving signs the certificate and gives it a number; it cannot be changed after that.</p>
+                <div class="row g-4">
+                    <div class="col-md-5">
+                        <form method="post" @formname="approve" @onsubmit="ApproveAsync">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-success">Approve and issue</button>
+                        </form>
+                    </div>
+                    <div class="col-md-7">
+                        <EditForm EditContext="rejectContext" FormName="reject" OnSubmit="RejectAsync" method="post">
+                            <label for="reason" class="form-label">Reason for rejecting *</label>
+                            <InputTextArea id="reason" class="form-control" rows="2" maxlength="500" placeholder="For example: GPA does not match the tabulation sheet." @bind-Value="Reject!.Reason" />
+                            <ValidationMessage For="() => Reject!.Reason" />
+                            <button type="submit" class="btn btn-outline-danger mt-2">Reject and send back</button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+    else if (certificate.IsPending && certificate.CreatedById == CurrentUserId && IsApprover)
+    {
+        <p class="text-secondary">You created this certificate, so another Approver must check it.</p>
+    }
+
     <dl class="row details">
         <dt class="col-sm-3">Certificate no.</dt><dd class="col-sm-9">@(certificate.CertificateNo ?? "Given at approval")</dd>
+        @if (certificate.IssuedAt is not null)
+        {
+            <dt class="col-sm-3">Issued</dt><dd class="col-sm-9">@certificate.IssuedAt.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm") by @certificate.ApprovedByName</dd>
+            <dt class="col-sm-3">Signed with key</dt><dd class="col-sm-9"><code>@certificate.KeyId</code></dd>
+        }
         <dt class="col-sm-3">Exam</dt><dd class="col-sm-9">@certificate.ExamName</dd>
         <dt class="col-sm-3">Group</dt><dd class="col-sm-9">@certificate.StudentGroup</dd>
         <dt class="col-sm-3">Roll</dt><dd class="col-sm-9">@certificate.RollNo</dd>
@@ -113,6 +148,16 @@ else
     [SupplyParameterFromForm(FormName = "delete")]
     private DeleteForm? Delete { get; set; }
 
+    [SupplyParameterFromForm(FormName = "reject")]
+    private RejectForm? Reject { get; set; }
+
+    private EditContext rejectContext = default!;
+    private ValidationMessageStore rejectMessages = default!;
+
+    private bool IsApprover => HttpContext.User.IsInRole(StaffMenu.Approver) || HttpContext.User.IsInRole(StaffMenu.SuperAdmin);
+
+    private bool CanReview => certificate is { IsPending: true } && certificate.CreatedById != CurrentUserId && IsApprover;
+
     private bool CanEdit => certificate is { IsDraft: true } && certificate.CreatedById == CurrentUserId;
 
     private Guid? CurrentUserId =>
@@ -124,6 +169,8 @@ else
     {
         "saved" => "Draft saved.",
         "submitted" => "Sent for approval. An Approver will check it next.",
+        "approved" => $"Approved and issued as {certificate?.CertificateNo}. It is signed and written to the ledger.",
+        "rejected" => "Rejected and sent back to the Issuer with your reason.",
         _ => "Done.",
     };
 
@@ -131,6 +178,9 @@ else
     {
         var ct = HttpContext.RequestAborted;
         certificate = await Api.GetCertificateAsync(Id, ct);
+        Reject ??= new();
+        rejectContext = new EditContext(Reject);
+        rejectMessages = new ValidationMessageStore(rejectContext);
         if (!CanEdit)
         {
             return;
@@ -192,6 +242,40 @@ else
             return;
         }
         error = result.Message;
+    }
+
+    private async Task ApproveAsync()
+    {
+        var result = await Api.ApproveAsync(Id, HttpContext.RequestAborted);
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo($"certificates/{Id}?done=approved");
+            return;
+        }
+        error = result.Message;
+    }
+
+    private async Task RejectAsync()
+    {
+        var result = await Api.RejectAsync(Id, Reject!.Reason, HttpContext.RequestAborted);
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo($"certificates/{Id}?done=rejected");
+            return;
+        }
+
+        if (result.FieldErrors.TryGetValue("reason", out var messages))
+        {
+            rejectMessages.Add(rejectContext.Field(nameof(RejectForm.Reason)), messages);
+            rejectContext.NotifyValidationStateChanged();
+            return;
+        }
+        error = result.Message;
+    }
+
+    private sealed class RejectForm
+    {
+        public string? Reason { get; set; }
     }
 
     private sealed class DeleteForm

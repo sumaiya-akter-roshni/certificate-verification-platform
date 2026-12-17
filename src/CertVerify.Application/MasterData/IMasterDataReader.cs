@@ -17,5 +17,7 @@ public interface IMasterDataReader
     /// <summary>Active institutions whose name or EIIN contains <paramref name="search"/>, ordered by name.</summary>
     Task<PagedResult<InstitutionItem>> SearchInstitutionsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default);
 
+    Task<InstitutionItem?> FindInstitutionAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<bool> IsActiveInstitutionAsync(Guid id, CancellationToken cancellationToken = default);
 }

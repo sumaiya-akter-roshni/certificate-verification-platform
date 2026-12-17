@@ -86,6 +86,16 @@ dotnet user-secrets set "Seed:AdminEmail" "<your email>" --project src/CertVerif
 dotnet user-secrets set "Seed:AdminPassword" "<a password of 10+ characters with upper, lower, digit and symbol>" --project src/CertVerify.Api
 ```
 
+Certificates are signed with the Board's ECDSA P-256 key. In development you can skip this: the API makes a key once in `%LOCALAPPDATA%\CertVerify\dev-signing-key.pem` and registers its public half in `SigningKeys`. To use your own key instead:
+
+```bash
+openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out board-key.pem
+dotnet user-secrets set "Signing:Kid" "deb-2026-01" --project src/CertVerify.Api
+dotnet user-secrets set "Signing:PrivateKeyPem" "$(cat board-key.pem)" --project src/CertVerify.Api
+```
+
+Outside development the API will not start without `Signing:PrivateKeyPem`. Never commit the key file.
+
 Then start the API and the admin portal in two terminals, and open https://localhost:7039:
 
 ```bash

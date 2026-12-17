@@ -2,7 +2,12 @@ using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.MasterData;
+using CertVerify.Application.Common;
+using CertVerify.Application.Ledger;
+using CertVerify.Application.Signing;
 using CertVerify.Infrastructure.Certificates;
+using CertVerify.Infrastructure.Ledger;
+using CertVerify.Infrastructure.Signing;
 using CertVerify.Infrastructure.Auditing;
 using CertVerify.Infrastructure.Identity;
 using CertVerify.Infrastructure.MasterData;
@@ -41,6 +46,12 @@ public static class DependencyInjection
         services.AddScoped<IMasterDataReader, MasterDataReader>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<ICertificateReader, CertificateReader>();
+        services.AddScoped<ICertificateNumbers, CertificateNumbers>();
+        services.AddScoped<ILedgerWriter, LedgerWriter>();
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        services.AddOptions<SigningOptions>().Bind(configuration.GetSection(SigningOptions.SectionName));
+        services.AddSingleton<LocalSigningKey>();
+        services.AddScoped<ISigningService, LocalSigningService>();
         services.AddStaffLogin(configuration);
 
         return services;

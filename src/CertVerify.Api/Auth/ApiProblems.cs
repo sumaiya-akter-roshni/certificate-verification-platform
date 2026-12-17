@@ -43,6 +43,12 @@ internal static class ApiProblems
     public static IResult IfMatchRequired() =>
         Problem("if-match-required", "Send the ETag you received in an If-Match header.", StatusCodes.Status428PreconditionRequired);
 
+    public static IResult MakerChecker(string title) =>
+        Problem("maker-checker", title, StatusCodes.Status403Forbidden);
+
+    public static IResult SigningUnavailable(string title) =>
+        Problem("signing-unavailable", title, StatusCodes.Status503ServiceUnavailable);
+
     public static IResult Problem(string type, string title, int status) =>
         TypedResults.Problem(type: TypeBase + type, title: title, statusCode: status);
 }

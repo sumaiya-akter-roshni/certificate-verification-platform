@@ -28,6 +28,8 @@ public sealed record CertificateDetails(
     DateTimeOffset? UpdatedAt,
     DateTimeOffset? SubmittedAt,
     DateTimeOffset? IssuedAt,
+    string? ApprovedByName,
+    string? KeyId,
     uint Version);
 
 public sealed record CertificateSummary(

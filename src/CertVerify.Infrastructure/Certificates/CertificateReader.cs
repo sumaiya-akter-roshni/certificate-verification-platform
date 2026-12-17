@@ -17,7 +17,10 @@ internal sealed class CertificateReader(CertVerifyDbContext db) : ICertificateRe
          select new CertificateDetails(
              c.Id, c.CertificateNo, c.Status, c.ExamId, e.DisplayName, c.InstitutionId, i.Name, i.Eiin,
              c.RollNo, c.RegistrationNo, c.StudentGroup, c.Gpa, c.StudentName, c.FatherName, c.MotherName, c.DateOfBirth,
-             c.RejectionReason, c.CreatedById, u.FullName, c.CreatedAt, c.UpdatedAt, c.SubmittedAt, c.IssuedAt, c.RowVersion))
+             c.RejectionReason, c.CreatedById, u.FullName, c.CreatedAt, c.UpdatedAt, c.SubmittedAt, c.IssuedAt,
+             db.Users.Where(a => a.Id == c.ApprovedById).Select(a => a.FullName).FirstOrDefault(),
+             db.SigningKeys.Where(k => k.Id == c.SigningKeyId).Select(k => k.Kid).FirstOrDefault(),
+             c.RowVersion))
         .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<PagedResult<CertificateSummary>> ListAsync(CertificateStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)

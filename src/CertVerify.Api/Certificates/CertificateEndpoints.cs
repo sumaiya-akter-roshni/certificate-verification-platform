@@ -13,6 +13,10 @@ internal static class CertificateEndpoints
 {
     public sealed record StatusResponse(Guid Id, CertificateStatus Status);
 
+    public sealed record ApprovedResponse(Guid Id, CertificateStatus Status, string CertificateNo, DateTimeOffset IssuedAt, string KeyId, long LedgerSequence);
+
+    public sealed record RejectRequest(string? Reason);
+
     public static IEndpointRouteBuilder MapCertificateEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/certificates").WithTags("Certificates").RequireAuthorization();
@@ -23,6 +27,8 @@ internal static class CertificateEndpoints
         group.MapPut("/{id:guid}", UpdateDraftAsync).RequireAuthorization(StaffRoles.Issuer);
         group.MapDelete("/{id:guid}", DeleteDraftAsync).RequireAuthorization(StaffRoles.Issuer);
         group.MapPost("/{id:guid}/submit", SubmitDraftAsync).RequireAuthorization(StaffRoles.Issuer);
+        group.MapPost("/{id:guid}/approve", ApproveAsync).RequireAuthorization(StaffRoles.Approver);
+        group.MapPost("/{id:guid}/reject", RejectAsync).RequireAuthorization(StaffRoles.Approver);
 
         return app;
     }
@@ -110,6 +116,36 @@ internal static class CertificateEndpoints
             ? TypedResults.Ok(new StatusResponse(id, CertificateStatus.PendingApproval))
             : Failure(result);
     }
+
+    private static async Task<IResult> ApproveAsync(Guid id, ApproveCertificateHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        if (result.Status != ReviewStatus.Done)
+        {
+            return Failure(result);
+        }
+
+        var issued = result.Issued!;
+        return TypedResults.Ok(new ApprovedResponse(issued.Id, CertificateStatus.Issued, issued.CertificateNo, issued.IssuedAt, issued.Kid, issued.LedgerSequence));
+    }
+
+    private static async Task<IResult> RejectAsync(Guid id, RejectRequest? body, RejectCertificateHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, body?.Reason, ct);
+        return result.Status == ReviewStatus.Done
+            ? TypedResults.Ok(new StatusResponse(id, CertificateStatus.Draft))
+            : Failure(result);
+    }
+
+    private static IResult Failure(ReviewResult result) => result.Status switch
+    {
+        ReviewStatus.Invalid => ApiProblems.Validation(result.Errors!),
+        ReviewStatus.NotFound => ApiProblems.NotFound(result.Message!),
+        ReviewStatus.WrongStatus => ApiProblems.InvalidStatus(result.Message!),
+        ReviewStatus.OwnDraft => ApiProblems.MakerChecker(result.Message!),
+        ReviewStatus.SigningUnavailable => ApiProblems.SigningUnavailable(result.Message!),
+        _ => throw new InvalidOperationException($"No HTTP answer for {result.Status}."),
+    };
 
     private static IResult Failure(DraftResult result) => result.Status switch
     {

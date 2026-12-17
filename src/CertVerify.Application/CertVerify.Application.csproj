@@ -2,11 +2,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CertVerify.Domain\CertVerify.Domain.csproj" />
+    <ProjectReference Include="..\CertVerify.Verification\CertVerify.Verification.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

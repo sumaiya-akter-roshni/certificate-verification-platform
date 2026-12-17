@@ -31,6 +31,18 @@ public static class DraftData
         dateOfBirth = "2009-01-01",
     };
 
+    /// <summary>Saves a draft and sends it for approval; returns its id.</summary>
+    public static async Task<Guid> CreatePendingAsync(this HttpClient issuer, object? draft = null)
+    {
+        var (id, _) = await issuer.CreateDraftAsync(draft);
+        var submit = await issuer.PostAsync($"/api/v1/certificates/{id}/submit", null);
+        if (!submit.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"Draft not submitted: {(int)submit.StatusCode}");
+        }
+        return id;
+    }
+
     /// <summary>Saves a draft and returns its id and ETag.</summary>
     public static async Task<(Guid Id, string ETag)> CreateDraftAsync(this HttpClient client, object? draft = null)
     {
