@@ -55,12 +55,36 @@ To download: open the file on GitHub, then press the download button (↓) at th
 
 ## Run locally
 
-You need the .NET 10 SDK.
+You need the .NET 10 SDK and Docker. Docker must be running for `dotnet test`: the database tests start their own PostgreSQL 16.
 
 ```bash
+dotnet tool restore
 dotnet build CertVerify.sln
 dotnet test CertVerify.sln
 ```
+
+### Database
+
+Until the Docker Compose setup is added, start PostgreSQL 16 yourself and choose your own password:
+
+```bash
+docker run -d --name certverify-db -e POSTGRES_PASSWORD=<password> -p 5432:5432 postgres:16-alpine
+```
+
+Give the API the connection string (kept in user-secrets, never in the repo), then create the tables:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:CertVerify" "Host=localhost;Port=5432;Database=certverify;Username=postgres;Password=<password>" --project src/CertVerify.Api
+dotnet ef database update --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --connection "Host=localhost;Port=5432;Database=certverify;Username=postgres;Password=<password>"
+```
+
+To change the schema, edit the entity or its configuration, then add a migration:
+
+```bash
+dotnet ef migrations add <Name> --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --output-dir Persistence/Migrations
+```
+
+The migration also creates the `certverify_app` database role. It can read and add ledger rows but never change or delete them. In production the API logs in as a user in that role, not as the table owner.
 
 | Folder | Holds |
 |---|---|

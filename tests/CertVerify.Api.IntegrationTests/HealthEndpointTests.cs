@@ -9,7 +9,10 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Health_returns_ok()
     {
-        var client = factory.CreateClient();
+        // /health does not open the database, so any connection string will do.
+        var client = factory
+            .WithWebHostBuilder(host => host.UseSetting("ConnectionStrings:CertVerify", "Host=localhost;Database=unused"))
+            .CreateClient();
 
         var response = await client.GetAsync("/health");
 
