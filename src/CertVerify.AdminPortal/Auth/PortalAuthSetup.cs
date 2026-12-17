@@ -1,3 +1,4 @@
+using CertVerify.AdminPortal.Api;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -17,6 +18,11 @@ internal static class PortalAuthSetup
         services.AddHttpClient(AuthApi.ClientName, client => client.BaseAddress = apiUri)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
         services.AddTransient(sp => new AuthApi(sp.GetRequiredService<IHttpClientFactory>().CreateClient(AuthApi.ClientName)));
+        services.AddHttpContextAccessor();
+        services.AddTransient<BearerTokenHandler>();
+        services.AddHttpClient<StaffApi>(client => client.BaseAddress = apiUri)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false })
+            .AddHttpMessageHandler<BearerTokenHandler>();
         services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TokenRefresher>();

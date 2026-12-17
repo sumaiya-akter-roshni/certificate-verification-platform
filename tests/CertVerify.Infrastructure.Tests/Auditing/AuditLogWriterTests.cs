@@ -63,6 +63,19 @@ public class AuditLogWriterTests(PostgresFixture postgres)
         Assert.True(await check.AuditLogs.AnyAsync(a => a.EntityId == eiin));
     }
 
+    [Fact]
+    public async Task A_broken_unique_index_becomes_UniqueConstraintException()
+    {
+        await using var db = postgres.CreateContext();
+        var existing = SeedData.Exams[0];
+        db.Exams.Add(new CertVerify.Domain.Exams.Exam { Id = Guid.NewGuid(), Type = existing.Type, Year = existing.Year, DisplayName = "Copy" });
+
+        var error = await Assert.ThrowsAsync<UniqueConstraintException>(
+            () => Writer(db, userId: null, ip: null).WriteAsync(new AuditEntry(AuditActions.Create, "Exam")));
+
+        Assert.Equal("IX_Exams_Type_Year", error.ConstraintName);
+    }
+
     [Theory]
     [InlineData("", "Certificate")]
     [InlineData("Approve", " ")]

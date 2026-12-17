@@ -30,6 +30,6 @@ internal sealed class AuditLogWriter(
             OccurredAt = clock.GetUtcNow(),
         });
 
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesOrThrowUniqueAsync(cancellationToken);
     }
 }
