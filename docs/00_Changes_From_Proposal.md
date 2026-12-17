@@ -1,0 +1,73 @@
+# Changes from the Original Proposal
+
+**Project:** Secure Digital Certificate Verification Platform
+**Document:** 00 — What changed from the proposal (v1.0, 02/06/2026) and why
+**Proposal:** [Secure_Digital_Certificate_Verification_Platform_Proposal.pdf](../Secure_Digital_Certificate_Verification_Platform_Proposal.pdf)
+
+The goal of the project is unchanged: the Board issues certificates that cannot be faked or changed, and anyone can verify one in seconds by QR or by number. What changed is **how** trust is created and **which technologies** build it. The main reason is the course teacher's instruction to build the system **without blockchain**, on a **.NET** stack.
+
+---
+
+## 1. Summary of changes
+
+| Area | Proposal | Now | Why |
+|---|---|---|---|
+| Trust layer | Private blockchain: Hyperledger Fabric, 4 peer nodes + 2–3 ordering nodes, chaincode, Fabric CA | ECDSA P-256 **digital signature** on every certificate + **hash-chained ledger** table + optional daily **Merkle root** published | Teacher's instruction. Also a better fit (section 2). |
+| Backend | NestJS (Node.js) | **ASP.NET Core 10** Web API, Clean Architecture | Advanced .NET course; one language across the whole system. |
+| Web portal | Next.js + Tailwind CSS | **Blazor** (admin portal + public portal) | Same C# code and models as the API. |
+| Mobile app | React Native / Flutter, "to be finalized" | **.NET MAUI** + ZXing.Net.Maui | Shares the C# verification library with the API, so offline and online checks use the same code. |
+| Database | PostgreSQL | **PostgreSQL** (unchanged), via EF Core 10 | — |
+| Offline verification | Not possible (needs the blockchain network) | **Possible**: the QR carries a signed payload the app checks with the Board's public key | Verifiers in places with poor internet. |
+| Approval | One issuer action | **Maker–checker**: one staff member creates, another approves | Stops a single insider from issuing a fake certificate. |
+| Key management | Fabric identities (MSP / CA) | **Azure Key Vault** holds the private key; key rotation with key IDs | The private key can never be copied out. |
+
+---
+
+## 2. Why no blockchain is the better design here
+
+| Question | Blockchain (Fabric) | Signature + hash chain |
+|---|---|---|
+| Who issues certificates? | One party: the Board | One party: the Board |
+| Is consensus between several organisations needed? | That is what Fabric is for | Not needed: only the Board writes |
+| Proof that a certificate is genuine | Record exists on the ledger | Board's digital signature verifies with its public key |
+| Proof that nothing was changed later | Ledger is replicated on many nodes | Hash chain breaks if any old row changes; nightly check; daily root published publicly |
+| Works offline in the app | No | Yes |
+| Servers to run | 6–7 blockchain nodes + CA + API + DB | 1 API + 1 DB (+ worker, cache) |
+| Skills needed | Go/Node chaincode, Fabric operations | C# and SQL only |
+
+A blockchain solves the problem of **many parties who do not trust each other** writing to one shared record. Here only one party, the Board, writes. What verifiers need is proof that **the Board** issued the certificate and that **nobody changed it** afterwards. A digital signature proves the first, and the hash chain with a published daily root proves the second. The same guarantees with far less to build and run.
+
+---
+
+## 3. Points in the proposal that were made consistent
+
+The proposal had three statements that did not agree with each other. The SRS settles each one:
+
+| Proposal said | But also said | Now (SRS) |
+|---|---|---|
+| Student name, roll, registration, GPA "stored on-chain" | "Sensitive student information will not be stored directly on the blockchain" | The ledger stores **no personal data**, only hashes and the certificate number. Private fields (date of birth, parents' names) are never shown publicly. |
+| The mobile app is for verifiers | Certificate holders "access, share, scan" through the app | The app is for **verifiers only**. Holders share the QR or link; they do not log in. |
+| QR code on the certificate | QR uses "a safe reference" instead of data | The QR holds a **link with a random token** plus the **signed public fields**. No private data in the QR. Whether it is printed on paper is open question 2 in the SRS. |
+
+---
+
+## 4. What stayed the same
+
+- The four verification results: **Authentic, Revoked, Invalid, Tampered**.
+- The users: Board staff (issue, approve, revoke, audit) and public verifiers.
+- Single and bulk (Excel/CSV) certificate issuing.
+- Revocation that cannot be undone, and a full audit trail.
+- PostgreSQL as the database.
+
+---
+
+## 5. Where each change is described
+
+| Topic | Document |
+|---|---|
+| Requirements and user stories | [01_SRS_and_User_Stories.docx](01_SRS_and_User_Stories.docx) |
+| Tables, including the ledger | [02_Database_Design_ERD.md](02_Database_Design_ERD.md) |
+| Containers, flows, security, technology choices | [03_System_Architecture.md](03_System_Architecture.md) |
+| Screens | [04_Wireframes.html](04_Wireframes.html) |
+| Endpoints and the signed QR format | [05_API_Design.md](05_API_Design.md) |
+| How work is done and tested | [06_Development_Workflow.md](06_Development_Workflow.md) |

@@ -33,11 +33,14 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 
 | # | Document |
 |---|---|
-| 00 | [Original proposal (PDF)](Secure_Digital_Certificate_Verification_Platform_Proposal.pdf) |
+| — | [Original proposal (PDF)](Secure_Digital_Certificate_Verification_Platform_Proposal.pdf) |
+| 00 | [Changes from the proposal](docs/00_Changes_From_Proposal.md) |
 | 01 | [SRS and user stories](docs/01_SRS_and_User_Stories.docx) |
 | 02 | [Database design (ERD)](docs/02_Database_Design_ERD.md) · [diagram](docs/02_ERD_Diagram.html) |
 | 03 | [System architecture](docs/03_System_Architecture.md) · [diagrams](docs/03_Architecture_Diagrams.html) |
 | 04 | [Wireframes](docs/04_Wireframes.html) |
+| 05 | [API design](docs/05_API_Design.md) |
+| 06 | [Development workflow, Definition of Done, testing](docs/06_Development_Workflow.md) |
 
 The `.html` files open in any browser and work offline. Download them and open locally (GitHub shows HTML as source code).
 

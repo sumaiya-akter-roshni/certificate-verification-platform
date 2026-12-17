@@ -1,18 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>ERD — Certificate Verification Platform</title>
+<html lang="en"><head><meta charset="utf-8"><title>Database Design (ERD)</title>
 <style>
-  body { font-family: Segoe UI, system-ui, sans-serif; margin: 24px; background: #fafafa; color: #222; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  p { margin: 0 0 16px; color: #555; font-size: 14px; }
-  .wrap { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; overflow: auto; }
-</style>
-</head>
-<body>
+ body { font-family: Segoe UI, system-ui, sans-serif; margin: 24px; background: #fafafa; color: #222; }
+ h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 8px; }
+ p { margin: 0 0 8px; color: #555; font-size: 14px; }
+ .wrap { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; overflow: auto; }
+</style></head><body>
 <h1>Database Design (ERD)</h1>
-<p>Secure Digital Certificate Verification Platform. Details: 02_Database_Design_ERD.md. Works offline.</p>
+<p>Secure Digital Certificate Verification Platform. Full text: 02_Database_Design_ERD.md. Works offline.</p>
+<h2>2. Diagram</h2>
 <div class="wrap"><pre class="mermaid">
 erDiagram
     USER ||--o{ USER_ROLE : has
@@ -108,6 +104,7 @@ erDiagram
         timestamptz SubmittedAt
         uuid ApprovedById FK &quot;never equals CreatedById&quot;
         timestamptz IssuedAt
+        bytea PrivateSalt &quot;16 random bytes, for private digest&quot;
         bytea CanonicalHash &quot;SHA-256, 32 bytes&quot;
         bytea Signature &quot;ECDSA P-256, 64 bytes&quot;
         uuid SigningKeyId FK
@@ -3841,8 +3838,5 @@ cytoscape/dist/cytoscape.esm.mjs:
 globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
 
 </script>
-<script>
-  mermaid.initialize({ startOnLoad: true, theme: "default", er: { useMaxWidth: false } });
-</script>
-</body>
-</html>
+<script>mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "strict" });</script>
+</body></html>

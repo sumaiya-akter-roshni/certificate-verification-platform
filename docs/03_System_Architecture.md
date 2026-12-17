@@ -357,6 +357,8 @@ flowchart TB
 
 **CI/CD (GitHub Actions)** on every pull request: restore → build → unit tests → integration tests (Testcontainers) → coverage check (80% minimum) → build Docker images. On merge to `main`: push images and deploy.
 
+The test levels (unit, integration, contract test vectors, end-to-end, tamper tests) are described in [06_Development_Workflow.md](06_Development_Workflow.md) section 6. The endpoints and the exact signed QR format are in [05_API_Design.md](05_API_Design.md).
+
 ---
 
 ## 8. Security design

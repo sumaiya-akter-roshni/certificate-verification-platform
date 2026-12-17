@@ -120,6 +120,7 @@ erDiagram
         timestamptz SubmittedAt
         uuid ApprovedById FK "never equals CreatedById"
         timestamptz IssuedAt
+        bytea PrivateSalt "16 random bytes, for private digest"
         bytea CanonicalHash "SHA-256, 32 bytes"
         bytea Signature "ECDSA P-256, 64 bytes"
         uuid SigningKeyId FK
@@ -244,7 +245,7 @@ erDiagram
 - **Student data is stored inside the certificate.** There is no separate Student table. A certificate is a snapshot of what the Board issued on that day. If it pointed to a Student row, editing that row later would change an issued certificate and break its signature.
 - **Lifecycle:** `Status` moves Draft → PendingApproval → Issued → Revoked. A rejection sets it back to Draft and fills `RejectionReason`.
 - **Maker–checker:** `CreatedById` is the Issuer and `ApprovedById` is the Approver. A database check makes sure they are never the same person.
-- **Signature columns** (`CanonicalHash`, `Signature`, `SigningKeyId`) stay empty until the certificate is approved. After that, the row cannot be changed (FR-CERT-10).
+- **Signature columns** (`PrivateSalt`, `CanonicalHash`, `Signature`, `SigningKeyId`) stay empty until the certificate is approved. How they are computed is in [05_API_Design.md](05_API_Design.md) section 4. After that, the row cannot be changed (FR-CERT-10).
 - **Private fields:** `FatherName`, `MotherName` and `DateOfBirth` are never returned by the public verification API.
 - **`RowVersion`:** if two staff edit the same draft at the same time, the second save fails instead of silently overwriting the first.
 
