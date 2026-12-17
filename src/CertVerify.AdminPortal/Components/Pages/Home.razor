@@ -1,5 +1,10 @@
 @page "/"
 
-<PageTitle>Certificate Admin</PageTitle>
+<PageTitle>Dashboard · DEB Admin</PageTitle>
 
-<h1>Certificate Admin</h1>
+<h1 class="h3">Dashboard</h1>
+
+<AuthorizeView>
+    <p>Welcome, @context.User.Identity?.Name.</p>
+</AuthorizeView>
+<p class="text-secondary">Certificate counts, the ledger status and verification charts will appear here.</p>

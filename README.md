@@ -78,6 +78,21 @@ dotnet user-secrets set "ConnectionStrings:CertVerify" "Host=localhost;Port=5432
 dotnet ef database update --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --connection "Host=localhost;Port=5432;Database=certverify;Username=postgres;Password=<password>"
 ```
 
+The API also needs a key for signing login tokens (at least 32 characters, your own random value). In development it can create the first Super Admin; that user sets up 2FA at the first sign-in:
+
+```bash
+dotnet user-secrets set "Jwt:SigningKey" "<at least 32 random characters>" --project src/CertVerify.Api
+dotnet user-secrets set "Seed:AdminEmail" "<your email>" --project src/CertVerify.Api
+dotnet user-secrets set "Seed:AdminPassword" "<a password of 10+ characters with upper, lower, digit and symbol>" --project src/CertVerify.Api
+```
+
+Then start the API and the admin portal in two terminals, and open https://localhost:7039:
+
+```bash
+dotnet run --project src/CertVerify.Api --launch-profile https
+dotnet run --project src/CertVerify.AdminPortal --launch-profile https
+```
+
 To change the schema, edit the entity or its configuration, then add a migration:
 
 ```bash

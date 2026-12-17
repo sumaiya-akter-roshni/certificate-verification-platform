@@ -1,0 +1,59 @@
+using System.Net;
+using CertVerify.Api.IntegrationTests.Support;
+
+namespace CertVerify.Api.IntegrationTests.Auth;
+
+/// <summary>US-02: silent refresh, single-use refresh tokens, logout.</summary>
+public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
+{
+    [Fact]
+    public async Task Refresh_gives_new_tokens_and_the_old_refresh_token_stops_working()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var (_, firstRefresh) = await client.SignInAsync(user);
+
+        var refreshed = await client.RefreshAsync(firstRefresh);
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        var secondRefresh = AuthClient.RefreshTokenFrom(refreshed)!;
+        Assert.NotEqual(firstRefresh, secondRefresh);
+        Assert.Equal(HttpStatusCode.OK, (await client.MeAsync(await AuthClient.AccessTokenAsync(refreshed))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(firstRefresh)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Reusing_an_old_refresh_token_ends_the_newer_session_too()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var (_, stolen) = await client.SignInAsync(user);
+        var current = AuthClient.RefreshTokenFrom(await client.RefreshAsync(stolen))!;
+
+        await client.RefreshAsync(stolen);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(current)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_ends_the_session()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var (_, refresh) = await client.SignInAsync(user);
+
+        var logout = await client.LogoutAsync(refresh);
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Contains("refreshToken=;", AuthClient.RefreshCookieHeader(logout));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(refresh)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_without_a_cookie_is_refused()
+    {
+        var response = await api.CreateHttpsClient().PostAsync("/api/v1/auth/refresh", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+}

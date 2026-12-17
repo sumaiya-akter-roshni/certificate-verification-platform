@@ -1,0 +1,200 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout AuthLayout
+@using QRCoder
+@inject AuthApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in · DEB Admin</PageTitle>
+
+<section class="auth-card" aria-labelledby="login-title">
+    @if (error is not null)
+    {
+        <div class="alert alert-danger py-2" role="alert">@error</div>
+    }
+
+    @switch (stage)
+    {
+        case Stage.Password:
+            <h1 id="login-title" class="h4 mb-3">DEB Staff sign in</h1>
+            <EditForm Model="Password" FormName="password" OnValidSubmit="SubmitPasswordAsync" method="post">
+                <DataAnnotationsValidator />
+                <div class="mb-3">
+                    <label for="email" class="form-label">Email</label>
+                    <InputText id="email" type="email" autocomplete="username" placeholder="name@deb.gov.bd" class="form-control" @bind-Value="Password!.Email" />
+                    <ValidationMessage For="() => Password!.Email" />
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">Password</label>
+                    <InputText id="password" type="password" autocomplete="current-password" class="form-control" @bind-Value="Password!.Password" />
+                    <ValidationMessage For="() => Password!.Password" />
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Sign in</button>
+            </EditForm>
+            <p class="auth-note">Wrong password 5 times: the account is locked for 15 minutes.</p>
+            break;
+
+        case Stage.Code:
+            <h1 id="login-title" class="h4 mb-2">Two-step verification</h1>
+            <p class="text-secondary">Enter the 6-digit code from your authenticator app.</p>
+            <EditForm Model="Code" FormName="code" OnValidSubmit="SubmitCodeAsync" method="post">
+                <DataAnnotationsValidator />
+                <InputText type="hidden" @bind-Value="Code!.StepToken" />
+                <div class="mb-3">
+                    <label for="code" class="form-label">Code</label>
+                    <InputText id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="form-control code-input" @bind-Value="Code!.Code" autofocus />
+                    <ValidationMessage For="() => Code!.Code" />
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Verify</button>
+            </EditForm>
+            <p class="auth-note"><a href="login">Start again</a></p>
+            break;
+
+        case Stage.Setup:
+            <h1 id="login-title" class="h4 mb-2">Set up two-step verification</h1>
+            <p class="text-secondary">This is your first sign-in. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator), then enter the code it shows.</p>
+            @if (setupQr is not null)
+            {
+                <img class="setup-qr" src="@setupQr" alt="QR code for the authenticator app" width="200" height="200" />
+                <p class="small text-secondary mb-3">Cannot scan? Type this key: <code class="setup-key">@setupKey</code></p>
+            }
+            <EditForm Model="Setup" FormName="setup" OnValidSubmit="SubmitSetupAsync" method="post">
+                <DataAnnotationsValidator />
+                <InputText type="hidden" @bind-Value="Setup!.StepToken" />
+                <div class="mb-3">
+                    <label for="setup-code" class="form-label">Code</label>
+                    <InputText id="setup-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="form-control code-input" @bind-Value="Setup!.Code" />
+                    <ValidationMessage For="() => Setup!.Code" />
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Turn on and sign in</button>
+            </EditForm>
+            break;
+    }
+</section>
+
+@code {
+    private enum Stage { Password, Code, Setup }
+
+    private Stage stage = Stage.Password;
+    private string? error;
+    private string? setupQr;
+    private string? setupKey;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm(FormName = "password")]
+    private PasswordForm? Password { get; set; }
+
+    [SupplyParameterFromForm(FormName = "code")]
+    private CodeForm? Code { get; set; }
+
+    [SupplyParameterFromForm(FormName = "setup")]
+    private CodeForm? Setup { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Password ??= new();
+        Code ??= new();
+        Setup ??= new();
+
+        // A posted step-2 form must be on the page before its submit handler can run.
+        if (Code.StepToken.Length > 0)
+        {
+            stage = Stage.Code;
+        }
+        else if (Setup.StepToken.Length > 0)
+        {
+            stage = Stage.Setup;
+        }
+    }
+
+    private async Task SubmitPasswordAsync()
+    {
+        var step = await Api.LoginAsync(Password!.Email, Password.Password, HttpContext.RequestAborted);
+        Password.Password = "";
+
+        switch (step.Kind)
+        {
+            case LoginStepKind.EnterCode:
+                Code = new CodeForm { StepToken = step.Token! };
+                stage = Stage.Code;
+                break;
+            case LoginStepKind.SetUpAuthenticator:
+                Setup = new CodeForm { StepToken = step.Token! };
+                stage = Stage.Setup;
+                await LoadSetupAsync();
+                break;
+            default:
+                error = step.Error;
+                break;
+        }
+    }
+
+    private async Task SubmitCodeAsync()
+    {
+        stage = Stage.Code;
+        var result = await Api.VerifyCodeAsync(Code!.StepToken, Code.Code, HttpContext.RequestAborted);
+        Code.Code = "";
+        await FinishAsync(result);
+    }
+
+    private async Task SubmitSetupAsync()
+    {
+        stage = Stage.Setup;
+        var result = await Api.EnableAuthenticatorAsync(Setup!.StepToken, Setup.Code, HttpContext.RequestAborted);
+        Setup.Code = "";
+        await FinishAsync(result);
+        if (stage == Stage.Setup)
+        {
+            await LoadSetupAsync();
+        }
+    }
+
+    private async Task FinishAsync(TokenResult result)
+    {
+        if (result.Tokens is null)
+        {
+            error = result.Error;
+            if (result.StartOver)
+            {
+                stage = Stage.Password;
+            }
+            return;
+        }
+
+        if (!await PortalSession.SignInAsync(HttpContext, Api, result.Tokens))
+        {
+            error = "Your account cannot use the admin portal.";
+            stage = Stage.Password;
+            return;
+        }
+
+        Navigation.NavigateTo(SafeReturnUrl());
+    }
+
+    private async Task LoadSetupAsync()
+    {
+        var setup = await Api.GetAuthenticatorSetupAsync(Setup!.StepToken, HttpContext.RequestAborted);
+        if (setup is null)
+        {
+            error = "Your session has ended. Please sign in again.";
+            stage = Stage.Password;
+            return;
+        }
+
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(setup.AuthenticatorUri, QRCodeGenerator.ECCLevel.Q);
+        setupQr = "data:image/png;base64," + Convert.ToBase64String(new PngByteQRCode(data).GetGraphic(5));
+        setupKey = setup.SharedKey;
+    }
+
+    /// <summary>Only paths inside this site, so a link cannot send the user to another site after login.</summary>
+    private string SafeReturnUrl() =>
+        ReturnUrl is { Length: > 0 } url && url[0] == '/' && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal)
+            ? url
+            : "/";
+}

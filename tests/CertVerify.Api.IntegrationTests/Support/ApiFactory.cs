@@ -1,0 +1,88 @@
+using CertVerify.Domain.Users;
+using CertVerify.Infrastructure.Identity;
+using CertVerify.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.PostgreSql;
+
+namespace CertVerify.Api.IntegrationTests.Support;
+
+/// <summary>The real API on a real PostgreSQL 16 in Docker.</summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string TestSigningKey = "test-only-signing-key-0123456789-abcdefghij";
+    public const string Password = "Correct-Horse-42";
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
+    private int _userCounter;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync();
+        await using var db = new CertVerifyDbContext(
+            new DbContextOptionsBuilder<CertVerifyDbContext>().UseNpgsql(_postgres.GetConnectionString()).Options);
+        await db.Database.MigrateAsync();
+    }
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _postgres.DisposeAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("ConnectionStrings:CertVerify", _postgres.GetConnectionString());
+        builder.UseSetting("Jwt:SigningKey", TestSigningKey);
+        builder.UseSetting("RateLimits:LoginPerMinute", "1000");
+    }
+
+    public HttpClient CreateHttpsClient(WebApplicationFactory<Program>? factory = null) =>
+        (factory ?? this).CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false,
+        });
+
+    /// <summary>Creates a staff user. With 2FA on, returns the authenticator key so tests can make codes.</summary>
+    public async Task<TestUser> CreateUserAsync(bool twoFactor = true, bool active = true, string role = StaffRoles.Issuer)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var email = $"staff{Interlocked.Increment(ref _userCounter)}@deb.test";
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            FullName = "Test Staff",
+            IsActive = active,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        Check(await users.CreateAsync(user, Password));
+        Check(await users.AddToRoleAsync(user, role));
+
+        string? key = null;
+        if (twoFactor)
+        {
+            Check(await users.ResetAuthenticatorKeyAsync(user));
+            key = await users.GetAuthenticatorKeyAsync(user);
+            Check(await users.SetTwoFactorEnabledAsync(user, true));
+        }
+
+        return new TestUser(user.Id, email, key);
+    }
+
+    public async Task<T> QueryAsync<T>(Func<CertVerifyDbContext, Task<T>> query)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await query(scope.ServiceProvider.GetRequiredService<CertVerifyDbContext>());
+    }
+
+    private static void Check(IdentityResult result) =>
+        Assert.True(result.Succeeded, string.Join(" ", result.Errors.Select(e => e.Description)));
+}
+
+public sealed record TestUser(Guid Id, string Email, string? AuthenticatorKey);

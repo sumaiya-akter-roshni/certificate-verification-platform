@@ -1,14 +1,20 @@
+using CertVerify.Api.Auth;
+using CertVerify.Api.Development;
 using CertVerify.Api.Services;
+using CertVerify.Api.Setup;
 using CertVerify.Application.Common;
 using CertVerify.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddApiAuthentication();
+builder.Services.AddApiRateLimits(builder.Configuration);
 
 var app = builder.Build();
 
@@ -16,9 +22,19 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+else
+{
+    app.UseExceptionHandler();
+}
 
+app.UseStatusCodePages();
 app.UseHttpsRedirection();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
+app.MapAuthEndpoints();
 
+await app.SeedAdminAsync();
 app.Run();

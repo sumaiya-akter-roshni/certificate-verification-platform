@@ -1,6 +1,9 @@
 using CertVerify.Application.Auditing;
+using CertVerify.Application.Auth;
 using CertVerify.Infrastructure.Auditing;
+using CertVerify.Infrastructure.Identity;
 using CertVerify.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,8 +15,11 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "CertVerify";
 
+    public const int MaxFailedLogins = 5;
+    public static readonly TimeSpan LockoutTime = TimeSpan.FromMinutes(15);
+
     /// <summary>
-    /// Registers the database and the audit log. The host must also register
+    /// Registers the database, the audit log and staff login. The host must also register
     /// <see cref="Application.Common.ICurrentUser"/>.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -28,7 +34,31 @@ public static class DependencyInjection
         services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuditLog, AuditLogWriter>();
+        services.AddStaffLogin(configuration);
 
         return services;
+    }
+
+    private static void AddStaffLogin(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .Validate(o => o.HasValidSigningKey(), $"Jwt:SigningKey must be at least {JwtOptions.MinimumKeyBytes} bytes. Set it with user-secrets or the Jwt__SigningKey environment variable.")
+            .ValidateOnStart();
+
+        services.AddIdentityCore<ApplicationUser>(identity =>
+            {
+                identity.User.RequireUniqueEmail = true;
+                identity.Password.RequiredLength = 10;
+                identity.Lockout.AllowedForNewUsers = true;
+                identity.Lockout.MaxFailedAccessAttempts = MaxFailedLogins;
+                identity.Lockout.DefaultLockoutTimeSpan = LockoutTime;
+            })
+            .AddRoles<ApplicationRole>()
+            .AddEntityFrameworkStores<CertVerifyDbContext>()
+            .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(TokenOptions.DefaultAuthenticatorProvider);
+
+        services.AddScoped<TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
     }
 }
