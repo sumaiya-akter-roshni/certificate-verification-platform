@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 02 — Database design
 **Database:** PostgreSQL 16, accessed through EF Core 10
-**Based on:** [01_SRS_and_User_Stories.docx](01_SRS_and_User_Stories.docx)
+**Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md)
 
 ---
 

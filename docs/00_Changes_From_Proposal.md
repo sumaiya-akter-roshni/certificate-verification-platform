@@ -65,7 +65,7 @@ The proposal had three statements that did not agree with each other. The SRS se
 
 | Topic | Document |
 |---|---|
-| Requirements and user stories | [01_SRS_and_User_Stories.docx](01_SRS_and_User_Stories.docx) |
+| Requirements and user stories | [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md) |
 | Tables, including the ledger | [02_Database_Design_ERD.md](02_Database_Design_ERD.md) |
 | Containers, flows, security, technology choices | [03_System_Architecture.md](03_System_Architecture.md) |
 | Screens | [04_Wireframes.html](04_Wireframes.html) |

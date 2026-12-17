@@ -31,18 +31,28 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 
 ## Documents
 
+Read these on GitHub (click to open):
+
 | # | Document |
 |---|---|
-| — | [Original proposal (PDF)](Secure_Digital_Certificate_Verification_Platform_Proposal.pdf) |
 | 00 | [Changes from the proposal](docs/00_Changes_From_Proposal.md) |
-| 01 | [SRS and user stories](docs/01_SRS_and_User_Stories.docx) |
-| 02 | [Database design (ERD)](docs/02_Database_Design_ERD.md) · [diagram](docs/02_ERD_Diagram.html) |
-| 03 | [System architecture](docs/03_System_Architecture.md) · [diagrams](docs/03_Architecture_Diagrams.html) |
-| 04 | [Wireframes](docs/04_Wireframes.html) |
+| 01 | [SRS and user stories](docs/01_SRS_and_User_Stories.md) |
+| 02 | [Database design (ERD)](docs/02_Database_Design_ERD.md) |
+| 03 | [System architecture](docs/03_System_Architecture.md) |
 | 05 | [API design](docs/05_API_Design.md) |
 | 06 | [Development workflow, Definition of Done, testing](docs/06_Development_Workflow.md) |
 
-The `.html` files open in any browser and work offline. Download them and open locally (GitHub shows HTML as source code).
+Download these and open them on your computer (GitHub cannot preview them):
+
+| File | What it is |
+|---|---|
+| [Original proposal](Secure_Digital_Certificate_Verification_Platform_Proposal.pdf) (PDF, download) | The first project proposal, v1.0 |
+| [SRS](docs/01_SRS_and_User_Stories.docx) (Word, download) | Formal version of document 01 |
+| [ERD diagram](docs/02_ERD_Diagram.html) (HTML, download) | Document 02's diagram, opens offline in a browser |
+| [Architecture diagrams](docs/03_Architecture_Diagrams.html) (HTML, download) | Document 03's diagrams, opens offline |
+| [Wireframes](docs/04_Wireframes.html) (HTML, download) | Document 04: all 16 screens, opens offline |
+
+To download: open the file on GitHub, then press the download button (↓) at the top right.
 
 ## Status
 

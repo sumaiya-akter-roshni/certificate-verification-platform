@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 03 — System architecture
-**Based on:** [01_SRS_and_User_Stories.docx](01_SRS_and_User_Stories.docx), [02_Database_Design_ERD.md](02_Database_Design_ERD.md)
+**Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md)
 **Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline)
 
 ---
