@@ -1,5 +1,6 @@
 using CertVerify.Application.MasterData;
 using CertVerify.Domain.Certificates;
+using CertVerify.Domain.Exams;
 
 namespace CertVerify.Application.Certificates.Documents;
 
@@ -16,4 +17,10 @@ public interface IIssuedRecordReader
 
     /// <summary>By the random token in the QR link. Read-only; null when no certificate has it.</summary>
     Task<IssuedRecord?> FindByTokenAsync(string token, CancellationToken cancellationToken = default);
+
+    /// <summary>By certificate number (DEB-YYYY-NNNNNNN). Read-only; null when none has it.</summary>
+    Task<IssuedRecord?> FindByNumberAsync(string certificateNo, CancellationToken cancellationToken = default);
+
+    /// <summary>By exam and roll, which are unique together. Read-only; null when none matches.</summary>
+    Task<IssuedRecord?> FindByRollAsync(ExamType examType, short year, string rollNo, CancellationToken cancellationToken = default);
 }

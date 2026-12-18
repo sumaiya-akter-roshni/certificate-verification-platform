@@ -21,14 +21,26 @@ internal static class PublicVerifyEndpoints
         var group = app.MapGroup("/api/v1/public").WithTags("Public verify").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy);
 
         group.MapGet("/verify/{token}", VerifyByTokenAsync);
+        group.MapGet("/verify", VerifyByNumberAsync);
+        // POST, so the registration number is never written into URLs or server logs.
+        group.MapPost("/verify/search", VerifyBySearchAsync);
 
         return app;
     }
 
-    private static async Task<IResult> VerifyByTokenAsync(string token, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct)
-    {
-        var answer = await handler.ByTokenAsync(token, http.Connection.RemoteIpAddress?.ToString(), ct);
+    private static async Task<IResult> VerifyByTokenAsync(string token, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
+        Answer(http, await handler.ByTokenAsync(token, ClientIp(http), ct));
 
+    private static async Task<IResult> VerifyByNumberAsync(string? certificateNo, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
+        Answer(http, await handler.ByNumberAsync(certificateNo, ClientIp(http), ct));
+
+    private static async Task<IResult> VerifyBySearchAsync(ExamSearch? search, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
+        Answer(http, await handler.BySearchAsync(search ?? new ExamSearch(null, null, null, null), ClientIp(http), ct));
+
+    private static string? ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
+
+    private static IResult Answer(HttpContext http, VerificationAnswer answer)
+    {
         // A revocation must show at once, so no cache may keep an old answer.
         http.Response.Headers.CacheControl = "no-store";
         return TypedResults.Ok(new VerifyResponse(answer.Result, answer.CheckedAt, answer.Certificate, answer.RevokedAt, answer.KeyId));

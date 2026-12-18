@@ -1,6 +1,7 @@
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.MasterData;
 using CertVerify.Domain.Certificates;
+using CertVerify.Domain.Exams;
 using CertVerify.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,17 @@ internal sealed class IssuedRecordReader(CertVerifyDbContext db, IMasterDataRead
 
     public async Task<IssuedRecord?> FindByTokenAsync(string token, CancellationToken cancellationToken = default) =>
         await CompleteAsync(await db.Certificates.AsNoTracking().SingleOrDefaultAsync(c => c.VerificationToken == token, cancellationToken), cancellationToken);
+
+    public async Task<IssuedRecord?> FindByNumberAsync(string certificateNo, CancellationToken cancellationToken = default) =>
+        await CompleteAsync(await db.Certificates.AsNoTracking().SingleOrDefaultAsync(c => c.CertificateNo == certificateNo, cancellationToken), cancellationToken);
+
+    public async Task<IssuedRecord?> FindByRollAsync(ExamType examType, short year, string rollNo, CancellationToken cancellationToken = default)
+    {
+        var certificate = await db.Certificates.AsNoTracking()
+            .Where(c => c.RollNo == rollNo && db.Exams.Any(e => e.Id == c.ExamId && e.Type == examType && e.Year == year))
+            .SingleOrDefaultAsync(cancellationToken);
+        return await CompleteAsync(certificate, cancellationToken);
+    }
 
     private async Task<IssuedRecord?> CompleteAsync(Certificate? certificate, CancellationToken cancellationToken)
     {

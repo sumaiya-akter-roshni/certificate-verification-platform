@@ -24,3 +24,6 @@ public sealed record VerificationAnswer(
     PublicCertificate? Certificate = null,
     DateOnly? RevokedAt = null,
     string? KeyId = null);
+
+/// <summary>What a verifier types to find a certificate without its number. Every part is required.</summary>
+public sealed record ExamSearch(string? ExamType, int? Year, string? RollNo, string? RegistrationNo);

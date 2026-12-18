@@ -12,6 +12,7 @@ if (!Uri.TryCreate(apiBaseUrl, UriKind.Absolute, out var apiUri))
     throw new InvalidOperationException("Api:BaseUrl is missing or not a full URL.");
 }
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddTransient<ForwardedForHandler>();
 builder.Services.AddHttpClient<VerifyApi>(client =>
     {
