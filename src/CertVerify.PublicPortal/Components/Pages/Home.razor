@@ -1,13 +1,110 @@
 @page "/"
+@using CertVerify.PublicPortal.Api
+@using CertVerify.PublicPortal.Components.Verify
+@inject VerifyApi Api
+@inject TimeProvider Clock
 
 <PageTitle>Verify a certificate · Dhaka Education Board</PageTitle>
 
 <h1 class="h3">Check if a certificate is genuine</h1>
-<p class="text-secondary">Free, no login, result in seconds.</p>
+<p class="text-secondary">Free, no login, result in seconds. Scanning the QR code with a phone camera opens the result directly.</p>
 
-<div class="card mt-4">
+@if (checkedOne)
+{
+    <div class="mb-4">
+        <VerifyResultView Answer="answer" InvalidHint="@hint" />
+        <a href="@(ByRoll ? "/?by=roll" : "/")" class="btn btn-outline-primary mt-2">Verify another certificate</a>
+    </div>
+}
+
+<nav aria-label="Ways to verify">
+    <ul class="nav nav-tabs">
+        <li class="nav-item"><a class="nav-link @(ByRoll ? "" : "active")" aria-current="@(ByRoll ? null : "page")" href="/">Certificate number</a></li>
+        <li class="nav-item"><a class="nav-link @(ByRoll ? "active" : "")" aria-current="@(ByRoll ? "page" : null)" href="/?by=roll">Exam + roll</a></li>
+    </ul>
+</nav>
+
+<div class="card border-top-0 rounded-top-0">
     <div class="card-body">
-        <h2 class="h5">Scan the QR code</h2>
-        <p class="mb-0">Point your phone camera at the QR code on the digital certificate. It opens the result here, checked against the Board's digital signature.</p>
+        @if (!ByRoll)
+        {
+            <form method="get" action="/">
+                <label for="certificateNo" class="form-label">Certificate number</label>
+                <input id="certificateNo" name="certificateNo" class="form-control" required maxlength="32"
+                       placeholder="DEB-2026-0000001" value="@CertificateNo" autocomplete="off" />
+                <div class="form-text">Printed on the certificate under the title.</div>
+                <button type="submit" class="btn btn-primary mt-3">Verify</button>
+            </form>
+        }
+        else
+        {
+            <form method="post" @formname="search" @onsubmit="SearchAsync" action="/?by=roll">
+                <AntiforgeryToken />
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label for="examType" class="form-label">Exam</label>
+                        <select id="examType" name="Search.ExamType" class="form-select" required>
+                            @foreach (var exam in Exams)
+                            {
+                                <option value="@exam" selected="@(Search!.ExamType == exam)">@exam</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="year" class="form-label">Year</label>
+                        <input id="year" name="Search.Year" type="number" class="form-control" required min="1990" max="@ThisYear" value="@Search!.Year" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="rollNo" class="form-label">Roll</label>
+                        <input id="rollNo" name="Search.RollNo" class="form-control" required inputmode="numeric" pattern="\d{1,20}" maxlength="20" value="@Search!.RollNo" autocomplete="off" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="registrationNo" class="form-label">Registration number</label>
+                        <input id="registrationNo" name="Search.RegistrationNo" class="form-control" required inputmode="numeric" pattern="\d{1,20}" maxlength="20" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="form-text mt-2">For privacy, the result never says which detail was wrong.</div>
+                <button type="submit" class="btn btn-primary mt-3">Verify</button>
+            </form>
+        }
     </div>
 </div>
+
+@code {
+    private static readonly string[] Exams = ["SSC", "HSC"];
+
+    [SupplyParameterFromQuery(Name = "by")]
+    private string? By { get; set; }
+
+    [SupplyParameterFromQuery(Name = "certificateNo")]
+    private string? CertificateNo { get; set; }
+
+    [SupplyParameterFromForm(FormName = "search")]
+    private ExamSearchForm? Search { get; set; }
+
+    private bool checkedOne;
+    private VerifyView? answer;
+    private string hint = "";
+
+    private bool ByRoll => By == "roll";
+
+    private int ThisYear => Clock.GetUtcNow().ToOffset(TimeSpan.FromHours(6)).Year;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Search ??= new ExamSearchForm();
+        if (!ByRoll && !string.IsNullOrWhiteSpace(CertificateNo))
+        {
+            answer = await Api.ByNumberAsync(CertificateNo);
+            hint = "Check the certificate number.";
+            checkedOne = true;
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        answer = await Api.BySearchAsync(Search!);
+        hint = "Check the exam, year, roll and registration number.";
+        checkedOne = true;
+    }
+}

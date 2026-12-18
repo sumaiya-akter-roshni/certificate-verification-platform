@@ -1,88 +1,19 @@
 @page "/v/{Token}"
-@using System.Globalization
 @using CertVerify.PublicPortal.Api
+@using CertVerify.PublicPortal.Components.Verify
 @inject VerifyApi Api
 
-<PageTitle>@Heading · Certificate Verification</PageTitle>
+<PageTitle>@VerifyResultView.HeadingFor(answer) · Certificate Verification</PageTitle>
 
-@if (answer is null)
-{
-    <div class="alert alert-warning" role="alert">
-        <h1 class="h5">Too many checks</h1>
-        Too many checks came from your network in the last minute. Wait a minute and open the link again.
-    </div>
-}
-else
-{
-    <section class="result result-@answer.Result.ToString().ToLowerInvariant()" aria-labelledby="result-heading">
-        <div class="d-flex align-items-start gap-3">
-            <span class="icon" aria-hidden="true">@Icon</span>
-            <div>
-                <h1 id="result-heading" class="h3 mb-1">@Heading</h1>
-                <p class="mb-0">@Explanation</p>
-            </div>
-        </div>
-    </section>
-
-    @if (answer.Certificate is { } c)
-    {
-        <dl class="row details mt-4">
-            <dt class="col-sm-4">Certificate no.</dt><dd class="col-sm-8">@c.CertificateNo</dd>
-            <dt class="col-sm-4">Name</dt><dd class="col-sm-8">@c.StudentName</dd>
-            <dt class="col-sm-4">Exam</dt><dd class="col-sm-8">@c.Exam @c.Year · @GroupName(c.Group)</dd>
-            <dt class="col-sm-4">Institute</dt><dd class="col-sm-8">@c.Institute (EIIN @c.Eiin)</dd>
-            <dt class="col-sm-4">GPA</dt><dd class="col-sm-8">@c.Gpa.ToString("0.00", CultureInfo.InvariantCulture)</dd>
-            <dt class="col-sm-4">Issued on</dt><dd class="col-sm-8">@c.IssuedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</dd>
-            @if (answer.RevokedAt is { } revoked)
-            {
-                <dt class="col-sm-4">Revoked on</dt><dd class="col-sm-8">@revoked.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</dd>
-            }
-        </dl>
-    }
-
-    <p class="text-secondary small mt-3">
-        Checked at @DhakaTime(answer.CheckedAt) (Dhaka time)@if (answer.KeyId is not null){<text> · Signed with key <code>@answer.KeyId</code></text>}
-    </p>
-    <a href="/" class="btn btn-outline-primary">Verify another certificate</a>
-}
+<h1 class="visually-hidden">Verification result</h1>
+<VerifyResultView Answer="answer" />
+<a href="/" class="btn btn-outline-primary mt-2">Verify another certificate</a>
 
 @code {
-    private static readonly TimeSpan Dhaka = TimeSpan.FromHours(6);
-
     [Parameter]
     public string Token { get; set; } = "";
 
     private VerifyView? answer;
 
     protected override async Task OnInitializedAsync() => answer = await Api.ByTokenAsync(Token);
-
-    private string Heading => answer?.Result switch
-    {
-        VerifyResult.Authentic => "Authentic",
-        VerifyResult.Revoked => "Revoked",
-        VerifyResult.Tampered => "Tampered",
-        VerifyResult.Invalid => "Invalid",
-        _ => "Too many checks",
-    };
-
-    private string Icon => answer?.Result switch
-    {
-        VerifyResult.Authentic => "✔",
-        VerifyResult.Revoked => "⚠",
-        VerifyResult.Tampered => "✖",
-        _ => "?",
-    };
-
-    private string Explanation => answer?.Result switch
-    {
-        VerifyResult.Authentic => "This certificate was issued by Dhaka Education Board and has not been changed.",
-        VerifyResult.Revoked => "This certificate was issued by Dhaka Education Board but has been revoked. It is no longer valid.",
-        VerifyResult.Tampered => "This certificate does not match what the Board signed. Do not accept it, and report it to the Board.",
-        _ => "No certificate of Dhaka Education Board matches this link. Check that the QR code or link is complete.",
-    };
-
-    private static string GroupName(string group) => group == "BusinessStudies" ? "Business Studies" : group;
-
-    private static string DhakaTime(DateTimeOffset at) =>
-        at.ToOffset(Dhaka).ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
 }

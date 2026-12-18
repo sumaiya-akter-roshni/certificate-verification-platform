@@ -2,11 +2,13 @@ using System.Buffers.Text;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
 using CertVerify.Application.Signing;
 using CertVerify.Domain.Certificates;
+using CertVerify.Domain.Exams;
 using CertVerify.Domain.VerificationLogs;
 using CertVerify.Verification;
 using Microsoft.Extensions.Logging;
@@ -15,11 +17,11 @@ using Microsoft.Extensions.Options;
 namespace CertVerify.Application.PublicVerify;
 
 /// <summary>
-/// US-15: public verification. The order is fixed (docs/05_API_Design.md 4.4):
+/// US-15 and US-16: public verification. The order is fixed (docs/05_API_Design.md 4.4):
 /// not found → Invalid; rebuilt payload ≠ stored hash, unknown or untrusted key, or bad signature → Tampered;
 /// revoked → Revoked; otherwise Authentic. Every attempt is logged with a keyed hash of the IP.
 /// </summary>
-public sealed class VerifyCertificateHandler(
+public sealed partial class VerifyCertificateHandler(
     IIssuedRecordReader records,
     IPublicKeys publicKeys,
     IVerificationLog log,
@@ -29,11 +31,63 @@ public sealed class VerifyCertificateHandler(
 {
     public const int TokenLength = 12;
 
-    public async Task<VerificationAnswer> ByTokenAsync(string? token, string? clientIp, CancellationToken cancellationToken = default)
+    public Task<VerificationAnswer> ByTokenAsync(string? token, string? clientIp, CancellationToken cancellationToken = default) =>
+        VerifyAsync(
+            IsWellFormedToken(token) ? ct => records.FindByTokenAsync(token!, ct) : null,
+            VerificationChannel.QrLink, VerificationMethod.Qr, clientIp, cancellationToken);
+
+    /// <summary>US-16: by certificate number, typed by the verifier (case and spaces around it do not matter).</summary>
+    public Task<VerificationAnswer> ByNumberAsync(string? certificateNo, string? clientIp, CancellationToken cancellationToken = default)
     {
-        var record = IsWellFormedToken(token) ? await records.FindByTokenAsync(token!, cancellationToken) : null;
+        var number = certificateNo?.Trim().ToUpperInvariant();
+        return VerifyAsync(
+            number is not null && CertificateNumberFormat().IsMatch(number) ? ct => records.FindByNumberAsync(number, ct) : null,
+            VerificationChannel.Web, VerificationMethod.CertificateNo, clientIp, cancellationToken);
+    }
+
+    /// <summary>
+    /// US-16: by exam, year, roll and registration number. Any wrong part gives the same Invalid,
+    /// so the answer never tells which field was wrong.
+    /// </summary>
+    public Task<VerificationAnswer> BySearchAsync(ExamSearch search, string? clientIp, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var wellFormed = Enum.TryParse<ExamType>(search.ExamType?.Trim(), ignoreCase: true, out var examType)
+            && Enum.IsDefined(examType)
+            && !int.TryParse(search.ExamType, out _)
+            && search.Year is >= MinYear and <= MaxYear
+            && DigitsFormat().IsMatch(search.RollNo?.Trim() ?? "")
+            && DigitsFormat().IsMatch(search.RegistrationNo?.Trim() ?? "");
+
+        return VerifyAsync(
+            wellFormed ? ct => FindBySearchAsync(examType, (short)search.Year!.Value, search.RollNo!.Trim(), search.RegistrationNo!.Trim(), ct) : null,
+            VerificationChannel.Web, VerificationMethod.RollSearch, clientIp, cancellationToken);
+    }
+
+    private const int MinYear = 1990;
+    private const int MaxYear = 2100;
+
+    [GeneratedRegex(@"^DEB-\d{4}-\d{7}$")]
+    private static partial Regex CertificateNumberFormat();
+
+    [GeneratedRegex(@"^\d{1,20}$")]
+    private static partial Regex DigitsFormat();
+
+    private async Task<IssuedRecord?> FindBySearchAsync(ExamType examType, short year, string rollNo, string registrationNo, CancellationToken cancellationToken)
+    {
+        var record = await records.FindByRollAsync(examType, year, rollNo, cancellationToken);
+        return record is not null && CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(record.Certificate.RegistrationNo), Encoding.UTF8.GetBytes(registrationNo))
+            ? record
+            : null;
+    }
+
+    private async Task<VerificationAnswer> VerifyAsync(
+        Func<CancellationToken, Task<IssuedRecord?>>? find, VerificationChannel channel, VerificationMethod method, string? clientIp, CancellationToken cancellationToken)
+    {
+        var record = find is null ? null : await find(cancellationToken);
         var answer = await CheckAsync(record, cancellationToken);
-        await WriteLogAsync(record, answer, VerificationChannel.QrLink, VerificationMethod.Qr, clientIp, cancellationToken);
+        await WriteLogAsync(record, answer, channel, method, clientIp, cancellationToken);
         return answer;
     }
 
