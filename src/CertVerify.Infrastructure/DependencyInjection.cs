@@ -9,6 +9,7 @@ using CertVerify.Application.Ledger;
 using CertVerify.Application.Signing;
 using CertVerify.Infrastructure.Certificates;
 using CertVerify.Infrastructure.Documents;
+using CertVerify.Infrastructure.Email;
 using CertVerify.Infrastructure.Ledger;
 using CertVerify.Infrastructure.PublicVerify;
 using CertVerify.Infrastructure.Signing;
@@ -37,16 +38,7 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
-        }
-
-        services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IAuditLog, AuditLogWriter>();
+        services.AddLedgerChecks(configuration);
         services.AddScoped<IMasterDataReader, MasterDataReader>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<ICertificateReader, CertificateReader>();
@@ -65,6 +57,30 @@ public static class DependencyInjection
         services.AddOptions<VerificationLinkOptions>().Bind(configuration.GetSection(VerificationLinkOptions.SectionName));
         services.AddStaffLogin(configuration);
 
+        return services;
+    }
+
+    /// <summary>
+    /// The database, the audit log, email and the ledger check: all the Worker needs. It has no staff login,
+    /// so it runs without the API's secrets. The host must also register <see cref="ICurrentUser"/>.
+    /// </summary>
+    public static IServiceCollection AddLedgerChecks(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
+        }
+
+        services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IAuditLog, AuditLogWriter>();
+        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<ILedgerChecks, LedgerChecks>();
+        services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
+        services.AddScoped<CheckLedgerHandler>();
         return services;
     }
 

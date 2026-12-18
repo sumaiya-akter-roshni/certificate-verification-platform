@@ -112,6 +112,15 @@ dotnet run --project src/CertVerify.AdminPortal --launch-profile https
 dotnet run --project src/CertVerify.PublicPortal --launch-profile https
 ```
 
+The worker checks the whole ledger every night at 02:00 Dhaka time, or at start-up if a night was missed. It needs only the connection string. If the ledger is broken, it emails every active Super Admin; without `Email:Host` it only writes a critical log:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:CertVerify" "<the same connection string>" --project src/CertVerify.Worker
+dotnet run --project src/CertVerify.Worker
+```
+
+Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
+
 The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's address to `ForwardedHeadersOptions.KnownProxies`.
 
 To change the schema, edit the entity or its configuration, then add a migration:
@@ -120,7 +129,7 @@ To change the schema, edit the entity or its configuration, then add a migration
 dotnet ef migrations add <Name> --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --output-dir Persistence/Migrations
 ```
 
-The migration also creates the `certverify_app` database role. It can read and add ledger rows but never change or delete them. In production the API logs in as a user in that role, not as the table owner.
+The migration also creates the `certverify_app` database role. It can read and add ledger rows and ledger checks but never change or delete them. In production the API logs in as a user in that role, not as the table owner.
 
 | Folder | Holds |
 |---|---|

@@ -272,6 +272,7 @@ Certificates imported from a file keep their `BulkUploadId`. This is how an Appr
 | Table | What it stores | Notes |
 |---|---|---|
 | `LEDGER_ENTRY` | One row for every **Issued** and **Revoked** event. | This is the tamper-evident chain. `EntryHash = SHA-256(PayloadHash + PreviousHash)`. The first row uses 32 zero bytes as `PreviousHash`. Changing any old row breaks every hash after it. No personal data is stored here, only hashes and the certificate number. |
+| `LEDGER_CHECK` | One row per integrity check: time, good entries, hash of the last good entry, and the first broken entry with the reason. | Kept forever. The next check must still find the same hash at the same place, so a chain rewritten from the start is noticed too. `CheckedById` is empty for the nightly job. |
 | `MERKLE_ROOT` | One summary hash per day of ledger entries. | Published on a public page (FR-LED-04, a "Could" item). |
 | `AUDIT_LOG` | Every staff action: login, create, edit, submit, approve, reject, revoke, bulk upload, key rotation. | The certificate history page reads from here. |
 | `VERIFICATION_LOG` | Every public verification attempt. | Stores a **salted hash** of the IP, not the IP itself (privacy). Offline checks in the mobile app are not logged because the phone is not connected. |
@@ -292,6 +293,7 @@ Enums are stored as `smallint` and mapped to C# enums in EF Core.
 | `SigningKeyStatus` | 0 Active, 1 Retired, 2 Compromised |
 | `BulkUploadStatus` | 0 Validating, 1 Previewed, 2 Importing, 3 Completed, 4 Failed |
 | `LedgerEventType` | 1 Issued, 2 Revoked |
+| `LedgerProblem` | 1 MissingEntry, 2 BrokenLink, 3 ChangedEntry, 4 CertificateMismatch, 5 HistoryRewritten |
 | `VerificationChannel` | 1 Web, 2 QrLink, 3 Mobile |
 | `VerificationMethod` | 1 Qr, 2 CertificateNo, 3 RollSearch |
 | `VerificationResult` | 1 Authentic, 2 Revoked, 3 Invalid, 4 Tampered |
@@ -309,7 +311,7 @@ The C# code checks these too, but the database is the last line of defence.
 | R3 | GPA is between 0.00 and 5.00 | `CHECK (Gpa BETWEEN 0 AND 5)`, type `numeric(3,2)` |
 | R4 | An issued certificate has a number and a signature | `CHECK (Status < 2 OR (CertificateNo IS NOT NULL AND Signature IS NOT NULL AND SigningKeyId IS NOT NULL))` |
 | R5 | Issued data cannot be changed (FR-CERT-10) | Trigger: blocks `UPDATE` of data columns when `Status >= 2`. Only `Status` may change from Issued to Revoked. |
-| R6 | Ledger rows cannot be changed or deleted (FR-LED-02) | The app's database user has only `INSERT` and `SELECT` on `LEDGER_ENTRY`, plus a trigger that rejects `UPDATE` and `DELETE`. |
+| R6 | Ledger rows cannot be changed or deleted (FR-LED-02) | The app's database user has only `INSERT` and `SELECT` on `LEDGER_ENTRY`, plus a trigger that rejects `UPDATE` and `DELETE`. `LEDGER_CHECK` has the same protection. |
 | R7 | Only one active signing key | Partial unique index: `UNIQUE (Status) WHERE Status = 0` |
 | R8 | A certificate is revoked at most once | Unique index on `REVOCATION (CertificateId)` |
 
@@ -342,7 +344,7 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 | FR-BULK-01 to 07 | `BULK_UPLOAD`, `BULK_UPLOAD_ROW_ERROR`, `CERTIFICATE.BulkUploadId` |
 | FR-VER-01 to 07 | `CERTIFICATE` (read), `REVOCATION` (read), `VERIFICATION_LOG` |
 | FR-REV-01 to 04 | `REVOCATION`, `CERTIFICATE.Status`, `LEDGER_ENTRY` |
-| FR-LED-01 to 03 | `LEDGER_ENTRY` |
+| FR-LED-01 to 03 | `LEDGER_ENTRY`, `LEDGER_CHECK` |
 | FR-LED-04 | `MERKLE_ROOT` |
 | FR-LED-05 to 06 | `AUDIT_LOG` |
 

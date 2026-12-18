@@ -486,6 +486,42 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.ToTable("MerkleRoots", (string)null);
                 });
 
+            modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerCheck", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("BrokenSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CheckedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("EntriesChecked")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("LastEntryHash")
+                        .HasColumnType("bytea");
+
+                    b.Property<short?>("Problem")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckedById");
+
+                    b.ToTable("LedgerChecks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LedgerChecks_Problem", "(\"Problem\" IS NULL) = (\"BrokenSequence\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerEntry", b =>
                 {
                     b.Property<long>("Sequence")
@@ -964,6 +1000,14 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RevokedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerCheck", b =>
+                {
+                    b.HasOne("CertVerify.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CheckedById")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerEntry", b =>

@@ -1,3 +1,4 @@
+using CertVerify.Domain.Ledger;
 using CertVerify.Domain.Signing;
 using CertVerify.Infrastructure.Tests.Support;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +62,21 @@ public class LedgerAndKeyRulesTests(PostgresFixture postgres)
             () => Execute(connection, $"""UPDATE "LedgerEntries" SET "CertificateNo" = 'X' WHERE "Sequence" = {entry.Sequence}"""),
             DbAssert.PermissionDenied);
         Assert.Contains("LedgerEntries", error.MessageText);
+    }
+
+    [Fact]
+    public async Task R6_ledger_check_results_cannot_be_changed_or_deleted()
+    {
+        await using var db = postgres.CreateContext();
+        db.LedgerChecks.Add(new LedgerCheck { CheckedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+
+        await DbAssert.SqlFailsAsync(
+            () => db.Database.ExecuteSqlRawAsync("""UPDATE "LedgerChecks" SET "EntriesChecked" = 9"""), DbAssert.RaisedByTrigger);
+        await DbAssert.SqlFailsAsync(
+            () => db.Database.ExecuteSqlRawAsync("""DELETE FROM "LedgerChecks" """), DbAssert.RaisedByTrigger);
+        await DbAssert.SqlFailsAsync(
+            () => db.Database.ExecuteSqlRawAsync("""TRUNCATE "LedgerChecks" """), DbAssert.RaisedByTrigger);
     }
 
     [Fact]

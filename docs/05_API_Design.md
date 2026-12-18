@@ -146,8 +146,8 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 |---|---|---|---|
 | GET | `/audit-logs?userId=&action=&from=&to=&certificateNo=&page=` | Au, SA | Filter the audit log (US-24). |
 | GET | `/audit-logs.csv?…` | Au, SA | Same filters, CSV export. |
-| GET | `/ledger/health` | Au, SA | Last check time, entries checked, `healthy` or the first broken sequence (US-23). |
-| POST | `/ledger/check` | SA | Run the integrity check now (normally nightly). → `202`. |
+| GET | `/ledger/health` | Au, SA | The last check: `{ status, checkedAt, entriesChecked, brokenSequence, problem }`. `status` is `NotChecked`, `Healthy` or `Broken` (US-23). |
+| POST | `/ledger/check` | SA | Run the integrity check now (normally nightly). → `200` with the same body as `/ledger/health`. |
 | GET | `/signing-keys` | SA | Key IDs, status, dates, certificates signed. Never the private key. |
 | POST | `/signing-keys/rotate` | SA | New key in Key Vault becomes Active; the old one becomes Retired (US-25). |
 | GET | `/dashboard/summary` | All | Counts per status, verifications in the last 7 days by result, ledger health (US-27). |
@@ -265,7 +265,7 @@ The mobile app offline can run steps 1–2 only, and says "revocation not checke
 | Code | When |
 |---|---|
 | 200 / 201 / 204 | Success (201 with `Location` after a create). |
-| 202 | Accepted for background work (bulk upload, import, ledger check). |
+| 202 | Accepted for background work (bulk upload, import). |
 | 400 | Request cannot be read (bad JSON, unknown enum value). |
 | 401 | Not logged in, or token expired. |
 | 403 | Logged in but not allowed (wrong role, maker–checker rule). |

@@ -103,6 +103,17 @@ public sealed class StaffApi(HttpClient http)
         return new FileDownload((int)response.StatusCode, [], "", null, failure.Message);
     }
 
+    /// <summary>The newest ledger check (Auditor and Super Admin).</summary>
+    public async Task<LedgerHealth> GetLedgerHealthAsync(CancellationToken ct = default) =>
+        (await http.GetFromJsonAsync<LedgerHealth>("api/v1/ledger/health", ct))!;
+
+    /// <summary>Checks the whole ledger now (Super Admin).</summary>
+    public async Task CheckLedgerAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/v1/ledger/check", null, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
     public const int PageSize = 20;
 
     private static async Task<SaveResult> FailureAsync(HttpResponseMessage response, CancellationToken ct)
@@ -215,6 +226,9 @@ public sealed record SaveResult(
 
     public bool IsDuplicateRoll => ProblemType?.EndsWith("/duplicate-roll", StringComparison.Ordinal) == true;
 }
+
+/// <summary><see cref="Status"/> is NotChecked, Healthy or Broken.</summary>
+public sealed record LedgerHealth(string Status, DateTimeOffset? CheckedAt, long EntriesChecked, long? BrokenSequence, string? Problem);
 
 public sealed record FileDownload(int StatusCode, byte[] Content, string ContentType, string? FileName, string? Message)
 {

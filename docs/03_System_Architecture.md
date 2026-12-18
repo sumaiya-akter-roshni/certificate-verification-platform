@@ -310,7 +310,7 @@ Bulk upload only creates **drafts**. They still go through submit and approval l
 
 | Job | When | What it does |
 |---|---|---|
-| Ledger integrity check | Every night, 02:00 | Re-computes every `EntryHash` from the first row. If one does not match, it alerts Super Admin by email and Seq. |
+| Ledger integrity check | Every night, 02:00 | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, and looks for missing entries. It also compares the chain with the last healthy check. If anything does not match, it emails every active Super Admin, writes a critical log, and the dashboard turns red. A plain .NET background service runs it; if the worker was off at 02:00, it runs at the next start. |
 | Merkle root | Every night, 02:30 | Builds a Merkle root of that day's ledger entries, saves it and publishes it on a public page. |
 | Cleanup | Weekly | Deletes expired refresh tokens and old uploaded files that were never imported. |
 

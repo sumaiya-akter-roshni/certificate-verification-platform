@@ -1,6 +1,12 @@
+using CertVerify.Application.Common;
+using CertVerify.Infrastructure;
+using CertVerify.Worker;
+
 var builder = Host.CreateApplicationBuilder(args);
 
-// Background jobs (bulk import, ledger check, Merkle root) are added here with Hangfire.
+builder.Services.AddSingleton<ICurrentUser, SystemUser>();
+builder.Services.AddLedgerChecks(builder.Configuration);
+builder.Services.AddHostedService<DailyLedgerCheck>();
 
 var host = builder.Build();
 host.Run();

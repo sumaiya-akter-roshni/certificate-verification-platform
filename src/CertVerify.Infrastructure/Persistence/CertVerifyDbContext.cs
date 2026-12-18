@@ -25,6 +25,7 @@ public class CertVerifyDbContext(DbContextOptions<CertVerifyDbContext> options)
     public DbSet<BulkUpload> BulkUploads => Set<BulkUpload>();
     public DbSet<BulkUploadRowError> BulkUploadRowErrors => Set<BulkUploadRowError>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<LedgerCheck> LedgerChecks => Set<LedgerCheck>();
     public DbSet<DailyMerkleRoot> MerkleRoots => Set<DailyMerkleRoot>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<VerificationLog> VerificationLogs => Set<VerificationLog>();
