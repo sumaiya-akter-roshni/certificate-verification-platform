@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using CertVerify.AdminPortal.Auth;
 using Microsoft.AspNetCore.Authentication;
@@ -17,6 +18,15 @@ public sealed class BearerTokenHandler(IHttpContextAccessor accessor) : Delegati
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        return await base.SendAsync(request, cancellationToken);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            // The cookie's refresh already ran before this request; a 401 now means the API session is over.
+            var path = request.RequestUri?.AbsolutePath ?? "";
+            response.Dispose();
+            throw new ApiUnauthorizedException(path);
+        }
+
+        return response;
     }
 }

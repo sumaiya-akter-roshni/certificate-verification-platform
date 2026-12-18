@@ -19,6 +19,7 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+app.UseMiddleware<ApiSessionEndedMiddleware>();
 app.UseAuthorization();
 app.UseAntiforgery();
 
