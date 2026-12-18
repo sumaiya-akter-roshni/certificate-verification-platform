@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Certificates;
 using CertVerify.Verification;
@@ -42,9 +41,8 @@ public sealed class GetCertificateDocumentHandler(
         }
 
         var issueDate = BoardCalendar.Today(c.IssuedAt!.Value);
-        var payload = SignedPayload.Build(c, c.CertificateNo!, record.Exam.Type, record.Exam.Year, record.Institution.Eiin, issueDate, c.PrivateSalt);
-        var canonical = payload.ToCanonicalJson();
-        if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(canonical), c.CanonicalHash))
+        var canonical = SignedRecord.Canonical(record);
+        if (!SignedRecord.MatchesStoredHash(record, canonical))
         {
             logger.LogCritical("Certificate {CertificateId} ({CertificateNo}) no longer matches its signed hash.", c.Id, c.CertificateNo);
             return new DocumentResult(

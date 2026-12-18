@@ -1,0 +1,21 @@
+.result {
+    border-radius: 10px;
+    border: 2px solid;
+    padding: 1.25rem 1.5rem;
+}
+
+.icon {
+    font-size: 2rem;
+    line-height: 1;
+    font-weight: 700;
+}
+
+.result-authentic { border-color: #146c43; background: #e8f5ee; color: #0f5132; }
+.result-revoked { border-color: #b54708; background: #fef4e6; color: #7a2e0e; }
+.result-tampered { border-color: #b42318; background: #fdecea; color: #7a1a12; }
+.result-invalid { border-color: #667085; background: #f2f4f7; color: #344054; }
+
+.details dt {
+    color: #5b6573;
+    font-weight: 500;
+}

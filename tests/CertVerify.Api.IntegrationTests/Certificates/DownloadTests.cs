@@ -80,15 +80,7 @@ public class DownloadTests(ApiFactory api) : IClassFixture<ApiFactory>
     public async Task A_record_changed_in_the_database_after_signing_gets_no_QR()
     {
         var (issuer, _, id, _) = await IssuedAsync();
-        // A database superuser who switches off the guard trigger, as an attacker with full access could.
-        await api.QueryAsync(async db =>
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            await db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = replica");
-            await db.Certificates.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.FatherName, "Someone Else"));
-            await transaction.CommitAsync();
-            return 0;
-        });
+        await api.TamperAsync(db => db.Certificates.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.FatherName, "Someone Else")));
 
         var png = await issuer.GetAsync($"/api/v1/certificates/{id}/qr.png");
         var pdf = await issuer.GetAsync($"/api/v1/certificates/{id}/certificate.pdf");

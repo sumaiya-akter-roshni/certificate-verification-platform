@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json.Serialization;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Certificates;
 using CertVerify.Api.Development;
 using CertVerify.Api.MasterData;
+using CertVerify.Api.PublicVerify;
 using CertVerify.Application;
 using CertVerify.Api.Services;
 using CertVerify.Api.Setup;
@@ -22,6 +24,9 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiAuthentication();
 builder.Services.AddApiRateLimits(builder.Configuration);
+// The public portal calls the API for its visitors and passes their IP in X-Forwarded-For. Only proxies
+// in KnownProxies/KnownNetworks are believed (loopback by default), so a visitor cannot fake an IP.
+builder.Services.Configure<ForwardedHeadersOptions>(forwarded => forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
 
 var app = builder.Build();
 
@@ -34,6 +39,7 @@ else
     app.UseExceptionHandler();
 }
 
+app.UseForwardedHeaders();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseRateLimiter();
@@ -44,6 +50,7 @@ app.MapHealthChecks("/health");
 app.MapAuthEndpoints();
 app.MapMasterDataEndpoints();
 app.MapCertificateEndpoints();
+app.MapPublicVerifyEndpoints();
 
 await app.SeedAdminAsync();
 await app.Services.RegisterSigningKeyAsync();
