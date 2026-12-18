@@ -24,6 +24,7 @@ internal static class PublicVerifyEndpoints
         group.MapGet("/verify", VerifyByNumberAsync);
         // POST, so the registration number is never written into URLs or server logs.
         group.MapPost("/verify/search", VerifyBySearchAsync);
+        group.MapPost("/verify/qr", VerifyByQrAsync);
 
         return app;
     }
@@ -36,6 +37,15 @@ internal static class PublicVerifyEndpoints
 
     private static async Task<IResult> VerifyBySearchAsync(ExamSearch? search, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
         Answer(http, await handler.BySearchAsync(search ?? new ExamSearch(null, null, null, null), ClientIp(http), ct));
+
+    /// <summary><c>payload</c> is the QR text: the JWS, or the whole link with it after #. <c>channel</c>: Web (default) or Mobile.</summary>
+    public sealed record QrRequest(string? Payload, string? Channel);
+
+    private static async Task<IResult> VerifyByQrAsync(QrRequest? request, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct)
+    {
+        var channel = string.Equals(request?.Channel, "mobile", StringComparison.OrdinalIgnoreCase) ? VerificationChannel.Mobile : VerificationChannel.Web;
+        return Answer(http, await handler.ByQrAsync(request?.Payload, channel, ClientIp(http), ct));
+    }
 
     private static string? ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
 

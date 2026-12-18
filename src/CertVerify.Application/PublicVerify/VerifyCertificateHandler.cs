@@ -64,6 +64,64 @@ public sealed partial class VerifyCertificateHandler(
             VerificationChannel.Web, VerificationMethod.RollSearch, clientIp, cancellationToken);
     }
 
+    /// <summary>
+    /// US-17 and US-19 (online): by the signed payload read from the QR, as the website's QR upload and the
+    /// mobile app send it. The JWS itself is checked first, so any change inside the QR is Tampered; then the
+    /// stored record must still be what was signed and must equal the QR's payload.
+    /// </summary>
+    public async Task<VerificationAnswer> ByQrAsync(string? qrText, VerificationChannel channel, string? clientIp, CancellationToken cancellationToken = default)
+    {
+        var now = clock.GetUtcNow();
+        var jws = JwsFromQrText(qrText);
+        var kid = CertificateJws.PeekKid(jws);
+        IssuedRecord? record = null;
+        VerificationAnswer answer;
+
+        using (var key = kid is null ? null : await publicKeys.FindTrustedAsync(kid, cancellationToken))
+        {
+            var check = CertificateJws.Verify(jws, k => k == kid ? key : null);
+            if (check.Result == SignatureCheck.Unreadable)
+            {
+                answer = new VerificationAnswer(VerificationResult.Invalid, now);
+            }
+            else if (check.Result != SignatureCheck.Valid)
+            {
+                logger.LogWarning("A QR payload for {CertificateNo} failed its signature check.", check.Payload?.CertificateNo);
+                answer = new VerificationAnswer(VerificationResult.Tampered, now);
+            }
+            else
+            {
+                record = await records.FindByNumberAsync(check.Payload!.CertificateNo, cancellationToken);
+                answer = await CheckAsync(record, cancellationToken);
+                if (answer.Result is VerificationResult.Authentic or VerificationResult.Revoked
+                    && (record!.Kid != check.Kid || !SignedRecord.Canonical(record).AsSpan().SequenceEqual(check.Payload.ToCanonicalJson())))
+                {
+                    logger.LogWarning("Certificate {CertificateId}: the stored record differs from the signed QR.", record.Certificate.Id);
+                    answer = new VerificationAnswer(VerificationResult.Tampered, now);
+                }
+            }
+        }
+
+        await WriteLogAsync(record, answer, channel, VerificationMethod.Qr, clientIp, cancellationToken);
+        return answer;
+    }
+
+    /// <summary>Longest QR text accepted; a real one is about 470 characters.</summary>
+    public const int MaxQrTextLength = 2048;
+
+    /// <summary>The JWS from what the QR holds: the whole link (…/v/{token}#{JWS}) or the JWS alone.</summary>
+    private static string? JwsFromQrText(string? qrText)
+    {
+        if (string.IsNullOrWhiteSpace(qrText) || qrText.Length > MaxQrTextLength)
+        {
+            return null;
+        }
+
+        var text = qrText.Trim();
+        var hash = text.LastIndexOf('#');
+        return hash >= 0 ? text[(hash + 1)..] : text;
+    }
+
     private const int MinYear = 1990;
     private const int MaxYear = 2100;
 
