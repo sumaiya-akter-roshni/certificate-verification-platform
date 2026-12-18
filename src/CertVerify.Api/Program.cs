@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Certificates;
 using CertVerify.Api.Development;
+using CertVerify.Api.Ledger;
 using CertVerify.Api.MasterData;
 using CertVerify.Api.PublicVerify;
 using CertVerify.Application;
@@ -50,6 +51,7 @@ app.MapHealthChecks("/health");
 app.MapAuthEndpoints();
 app.MapMasterDataEndpoints();
 app.MapCertificateEndpoints();
+app.MapLedgerEndpoints();
 app.MapPublicVerifyEndpoints();
 
 await app.SeedAdminAsync();

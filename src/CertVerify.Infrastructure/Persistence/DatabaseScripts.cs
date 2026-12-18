@@ -66,6 +66,31 @@ internal static class DatabaseScripts
         DROP FUNCTION IF EXISTS ledger_entries_append_only();
         """;
 
+    // R6: check results cannot be changed either, so an old "healthy" result keeps proving what the ledger was.
+    public const string CreateLedgerCheckGuard = $"""
+        CREATE FUNCTION ledger_checks_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'Ledger checks cannot be changed or deleted';
+        END;
+        $$;
+
+        CREATE TRIGGER ledger_checks_append_only
+            BEFORE UPDATE OR DELETE ON "LedgerChecks"
+            FOR EACH ROW EXECUTE FUNCTION ledger_checks_append_only();
+
+        CREATE TRIGGER ledger_checks_no_truncate
+            BEFORE TRUNCATE ON "LedgerChecks"
+            FOR EACH STATEMENT EXECUTE FUNCTION ledger_checks_append_only();
+
+        REVOKE UPDATE, DELETE, TRUNCATE ON "LedgerChecks" FROM {AppRole};
+        """;
+
+    public const string DropLedgerCheckGuard = """
+        DROP TRIGGER IF EXISTS ledger_checks_no_truncate ON "LedgerChecks";
+        DROP TRIGGER IF EXISTS ledger_checks_append_only ON "LedgerChecks";
+        DROP FUNCTION IF EXISTS ledger_checks_append_only();
+        """;
+
     // R6: the application role may only read and add ledger rows.
     // The role has no login; production gives a login user membership in it.
     public const string CreateAppRole = $"""

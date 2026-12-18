@@ -1,4 +1,5 @@
 @page "/"
+@using CertVerify.AdminPortal.Components.Ledger
 
 <PageTitle>Dashboard · DEB Admin</PageTitle>
 
@@ -12,4 +13,8 @@
     <p><a class="btn btn-primary" href="certificates/new">+ New certificate draft</a></p>
 </AuthorizeView>
 
-<p class="text-secondary">Certificate counts, the ledger status and verification charts will appear here.</p>
+<AuthorizeView Roles="@($"{StaffMenu.Auditor},{StaffMenu.SuperAdmin}")" Context="staff">
+    <LedgerHealthPanel CanCheck="@staff.User.IsInRole(StaffMenu.SuperAdmin)" />
+</AuthorizeView>
+
+<p class="text-secondary">Certificate counts and verification charts will appear here.</p>

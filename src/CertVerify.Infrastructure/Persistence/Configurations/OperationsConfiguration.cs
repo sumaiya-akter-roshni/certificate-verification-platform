@@ -45,6 +45,17 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
     }
 }
 
+internal sealed class LedgerCheckConfiguration : IEntityTypeConfiguration<LedgerCheck>
+{
+    public void Configure(EntityTypeBuilder<LedgerCheck> builder)
+    {
+        builder.ToTable("LedgerChecks", table => table.HasCheckConstraint(
+            "CK_LedgerChecks_Problem", "(\"Problem\" IS NULL) = (\"BrokenSequence\" IS NULL)"));
+        builder.Ignore(c => c.IsHealthy);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.CheckedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class DailyMerkleRootConfiguration : IEntityTypeConfiguration<DailyMerkleRoot>
 {
     public void Configure(EntityTypeBuilder<DailyMerkleRoot> builder)
