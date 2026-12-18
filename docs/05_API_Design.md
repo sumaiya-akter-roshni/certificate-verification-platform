@@ -161,7 +161,7 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 | GET | `/public/verify/{token}` | Verify by the token in the QR link. | US-15 |
 | GET | `/public/verify?certificateNo=DEB-2025-0001234` | Verify by certificate number. | US-16 |
 | POST | `/public/verify/search` | `{ examType, year, rollNo, registrationNo }`. POST so the registration number is not written into URLs and server logs. | US-16 |
-| POST | `/public/verify/qr` | `{ "payload": "<the JWS from the QR>" }`. Used by the website's QR image upload and by the mobile app when online. | US-17, US-19 |
+| POST | `/public/verify/qr` | `{ "payload": "<the QR text: the JWS, or the whole link with the JWS after #>", "channel": "web" \| "mobile" }`. Any change inside the QR, or to the stored record, gives Tampered. Used by the website's QR image upload and by the mobile app when online. | US-17, US-19 |
 | GET | `/public/certificates/{certificateNo}/status` | Tiny answer for the mobile app: `Issued` or `Revoked` (+ date). | US-19 |
 | GET | `/public/verify/{token}/receipt.pdf` | Verification receipt. | US-21 |
 | GET | `/public/ledger/roots?page=` | Published daily Merkle roots. | US-26 |

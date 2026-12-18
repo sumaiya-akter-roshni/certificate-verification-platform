@@ -48,6 +48,13 @@ public static class CertificateJws
     }
 
     /// <summary>Checks a compact JWS. <paramref name="findKey"/> returns the public key for a kid, or null if unknown.</summary>
+    /// <summary>The key ID in the header, without checking anything else; null when it cannot be read. Lets callers load the key first.</summary>
+    public static string? PeekKid(string? compact)
+    {
+        var parts = compact?.Split('.');
+        return parts is { Length: 3 } && TryDecode(parts[0], out var headerBytes) ? ReadKid(headerBytes) : null;
+    }
+
     public static JwsCheckResult Verify(string? compact, Func<string, ECDsa?> findKey)
     {
         ArgumentNullException.ThrowIfNull(findKey);
