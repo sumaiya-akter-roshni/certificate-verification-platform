@@ -98,12 +98,21 @@ Outside development the API will not start without `Signing:PrivateKeyPem`. Neve
 
 The QR link points to the public verify site, `https://verify.example` by default. Set `Verification:PublicBaseUrl` to the real address when it is deployed.
 
-Then start the API and the admin portal in two terminals, and open https://localhost:7039:
+Verification logs store a keyed hash of the visitor's IP, never the IP. Give the key as a secret; without it no IP hash is stored:
+
+```bash
+dotnet user-secrets set "Verification:IpHashKey" "<at least 32 random characters>" --project src/CertVerify.Api
+```
+
+Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site https://localhost:7171 (a QR link opens https://localhost:7171/v/{token} there):
 
 ```bash
 dotnet run --project src/CertVerify.Api --launch-profile https
 dotnet run --project src/CertVerify.AdminPortal --launch-profile https
+dotnet run --project src/CertVerify.PublicPortal --launch-profile https
 ```
+
+The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's address to `ForwardedHeadersOptions.KnownProxies`.
 
 To change the schema, edit the entity or its configuration, then add a migration:
 

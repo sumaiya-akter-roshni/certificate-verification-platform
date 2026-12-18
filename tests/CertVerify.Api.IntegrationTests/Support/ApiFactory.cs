@@ -43,6 +43,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:CertVerify", _postgres.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", TestSigningKey);
         builder.UseSetting("RateLimits:LoginPerMinute", "1000");
+        builder.UseSetting("RateLimits:PublicPerMinute", "1000");
         builder.UseSetting("Signing:Kid", CertificateKid);
         builder.UseSetting("Signing:PrivateKeyPem", CertificateKey.ExportPkcs8PrivateKeyPem());
     }
@@ -81,6 +82,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         return new TestUser(user.Id, email, key);
     }
+
+    /// <summary>
+    /// Changes the database the way an attacker with full database access could: as superuser, with the
+    /// guard triggers switched off for this one transaction.
+    /// </summary>
+    public Task TamperAsync(Func<CertVerifyDbContext, Task> change) => QueryAsync(async db =>
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = replica");
+        await change(db);
+        await transaction.CommitAsync();
+        return 0;
+    });
 
     public async Task<T> QueryAsync<T>(Func<CertVerifyDbContext, Task<T>> query)
     {

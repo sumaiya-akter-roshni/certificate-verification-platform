@@ -58,3 +58,9 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+.container-narrow {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
