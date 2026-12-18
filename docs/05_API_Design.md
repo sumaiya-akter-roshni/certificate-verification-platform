@@ -118,6 +118,14 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 // 409 when it is not PendingApproval any more (someone else acted first)
 { "type": ".../errors/invalid-status", "title": "Certificate is Issued, not PendingApproval.", "status": 409 }
 // 503 when Key Vault does not answer — nothing was saved, the record stays Pending
+
+// GET /certificates/{id}/qr.png?size=600   (size 300–2000, default 600; 422 outside)
+// 200 image/png, Cache-Control: no-store. The QR text is {Verification:PublicBaseUrl}/v/{token}#{JWS}.
+// GET /certificates/{id}/certificate.pdf
+// 200 application/pdf, Cache-Control: no-store (it shows private fields)
+// 409 invalid-status when it is not Issued
+// 409 when the stored record no longer hashes to what was signed (changed in the database):
+{ "type": ".../errors/record-mismatch", "title": "The stored record no longer matches what was signed, so no QR is made. Report this to the Super Admin.", "status": 409 }
 ```
 
 ### 2.5 Bulk upload (US-11 – US-14 · FR-BULK)

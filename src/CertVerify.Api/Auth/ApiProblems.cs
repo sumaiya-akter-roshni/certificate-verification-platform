@@ -43,6 +43,9 @@ internal static class ApiProblems
     public static IResult IfMatchRequired() =>
         Problem("if-match-required", "Send the ETag you received in an If-Match header.", StatusCodes.Status428PreconditionRequired);
 
+    public static IResult RecordMismatch(string title) =>
+        Problem("record-mismatch", title, StatusCodes.Status409Conflict);
+
     public static IResult MakerChecker(string title) =>
         Problem("maker-checker", title, StatusCodes.Status403Forbidden);
 

@@ -1,6 +1,8 @@
 using System.Globalization;
 using CertVerify.Api.Auth;
+using CertVerify.Api.Setup;
 using CertVerify.Application.Certificates;
+using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Users;
@@ -29,6 +31,8 @@ internal static class CertificateEndpoints
         group.MapPost("/{id:guid}/submit", SubmitDraftAsync).RequireAuthorization(StaffRoles.Issuer);
         group.MapPost("/{id:guid}/approve", ApproveAsync).RequireAuthorization(StaffRoles.Approver);
         group.MapPost("/{id:guid}/reject", RejectAsync).RequireAuthorization(StaffRoles.Approver);
+        group.MapGet("/{id:guid}/qr.png", QrPngAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover);
+        group.MapGet("/{id:guid}/certificate.pdf", PdfAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover);
 
         return app;
     }
@@ -136,6 +140,56 @@ internal static class CertificateEndpoints
             ? TypedResults.Ok(new StatusResponse(id, CertificateStatus.Draft))
             : Failure(result);
     }
+
+    private const int MinQrSize = 300;
+    private const int MaxQrSize = 2000;
+    private const int DefaultQrSize = 600;
+    private const int PdfQrSize = 600;
+
+    private static async Task<IResult> QrPngAsync(Guid id, int? size, GetCertificateDocumentHandler handler, IQrCodeImages qr, HttpContext http, CancellationToken ct)
+    {
+        var pixels = size ?? DefaultQrSize;
+        if (pixels is < MinQrSize or > MaxQrSize)
+        {
+            return ApiProblems.Validation(new Dictionary<string, string[]>
+            {
+                ["size"] = [$"Size must be from {MinQrSize} to {MaxQrSize} pixels."],
+            });
+        }
+
+        var result = await handler.HandleAsync(id, ct);
+        if (result.Status != DocumentStatus.Done)
+        {
+            return Failure(result);
+        }
+
+        NoStore(http);
+        return TypedResults.File(qr.Png(result.Document!.QrContent, pixels), "image/png", $"{result.Document.CertificateNo}-qr.png");
+    }
+
+    private static async Task<IResult> PdfAsync(Guid id, GetCertificateDocumentHandler handler, IQrCodeImages qr, ICertificatePdf pdf, HttpContext http, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        if (result.Status != DocumentStatus.Done)
+        {
+            return Failure(result);
+        }
+
+        var document = result.Document!;
+        NoStore(http);
+        return TypedResults.File(pdf.Render(document, qr.Png(document.QrContent, PdfQrSize)), "application/pdf", $"{document.CertificateNo}.pdf");
+    }
+
+    // The PDF holds private data (parents' names, date of birth): no shared or browser caches.
+    private static void NoStore(HttpContext http) => http.Response.Headers.CacheControl = "no-store";
+
+    private static IResult Failure(DocumentResult result) => result.Status switch
+    {
+        DocumentStatus.NotFound => ApiProblems.NotFound(result.Message!),
+        DocumentStatus.NotIssued => ApiProblems.InvalidStatus(result.Message!),
+        DocumentStatus.RecordMismatch => ApiProblems.RecordMismatch(result.Message!),
+        _ => throw new InvalidOperationException($"No HTTP answer for {result.Status}."),
+    };
 
     private static IResult Failure(ReviewResult result) => result.Status switch
     {

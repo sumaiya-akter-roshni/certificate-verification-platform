@@ -96,6 +96,8 @@ dotnet user-secrets set "Signing:PrivateKeyPem" "$(cat board-key.pem)" --project
 
 Outside development the API will not start without `Signing:PrivateKeyPem`. Never commit the key file.
 
+The QR link points to the public verify site, `https://verify.example` by default. Set `Verification:PublicBaseUrl` to the real address when it is deployed.
+
 Then start the API and the admin portal in two terminals, and open https://localhost:7039:
 
 ```bash

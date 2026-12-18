@@ -6,3 +6,9 @@
     color: #5b6573;
     font-weight: 500;
 }
+
+.qr {
+    border: 1px solid #dfe3e8;
+    border-radius: 6px;
+    image-rendering: pixelated;
+}

@@ -1,4 +1,5 @@
 using CertVerify.Application.Certificates;
+using CertVerify.Application.Certificates.Documents;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<SubmitDraftHandler>();
         services.AddScoped<ApproveCertificateHandler>();
         services.AddScoped<RejectCertificateHandler>();
+        services.AddScoped<GetCertificateDocumentHandler>();
         return services;
     }
 }
