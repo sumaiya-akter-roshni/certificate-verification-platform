@@ -148,7 +148,7 @@
         var result = await Api.EnableAuthenticatorAsync(Setup!.StepToken, Setup.Code, HttpContext.RequestAborted);
         Setup.Code = "";
         await FinishAsync(result);
-        if (stage == Stage.Setup)
+        if (stage == Stage.Setup && result.Tokens is null)
         {
             await LoadSetupAsync();
         }
@@ -173,7 +173,7 @@
             return;
         }
 
-        Navigation.NavigateTo(SafeReturnUrl());
+        Navigation.NavigateTo(ReturnUrls.Safe(ReturnUrl));
     }
 
     private async Task LoadSetupAsync()
@@ -191,10 +191,4 @@
         setupQr = "data:image/png;base64," + Convert.ToBase64String(new PngByteQRCode(data).GetGraphic(5));
         setupKey = setup.SharedKey;
     }
-
-    /// <summary>Only paths inside this site, so a link cannot send the user to another site after login.</summary>
-    private string SafeReturnUrl() =>
-        ReturnUrl is { Length: > 0 } url && url[0] == '/' && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal)
-            ? url
-            : "/";
 }

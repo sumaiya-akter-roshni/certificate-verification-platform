@@ -32,24 +32,32 @@ public sealed class TokenRefresher(IHttpClientFactory clients, IMemoryCache cach
         }
 
         var refreshToken = PortalSession.GetRefreshToken(context.Properties);
-        var tokens = string.IsNullOrEmpty(refreshToken) ? null : await RefreshOnceAsync(refreshToken, context.HttpContext.RequestAborted);
-        if (tokens is null)
+        var result = string.IsNullOrEmpty(refreshToken)
+            ? TokenResult.Failed("No refresh token.", startOver: true)
+            : await RefreshOnceAsync(refreshToken, context.HttpContext.RequestAborted);
+        if (result.Tokens is null)
         {
+            // Only a refused token ends the session. If the API is busy (429, 5xx), the next request tries again.
+            if (!result.StartOver)
+            {
+                return;
+            }
+
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(PortalSession.Scheme);
             return;
         }
 
-        PortalSession.Store(context.Properties, tokens);
+        PortalSession.Store(context.Properties, result.Tokens);
         context.ShouldRenew = true;
     }
 
-    private async Task<SessionTokens?> RefreshOnceAsync(string refreshToken, CancellationToken ct)
+    private async Task<TokenResult> RefreshOnceAsync(string refreshToken, CancellationToken ct)
     {
         var key = "refresh:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
-        if (cache.TryGetValue(key, out SessionTokens? known))
+        if (cache.TryGetValue(key, out TokenResult? known))
         {
-            return known;
+            return known!;
         }
 
         await _lock.WaitAsync(ct);
@@ -57,12 +65,15 @@ public sealed class TokenRefresher(IHttpClientFactory clients, IMemoryCache cach
         {
             if (cache.TryGetValue(key, out known))
             {
-                return known;
+                return known!;
             }
 
             var result = await new AuthApi(clients.CreateClient(AuthApi.ClientName)).RefreshAsync(refreshToken, ct);
-            cache.Set(key, result.Tokens, RememberResult);
-            return result.Tokens;
+            if (result.Tokens is not null || result.StartOver)
+            {
+                cache.Set(key, result, RememberResult);
+            }
+            return result;
         }
         finally
         {
