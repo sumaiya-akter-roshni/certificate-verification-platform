@@ -1,4 +1,5 @@
 using CertVerify.AdminPortal.Api;
+using CertVerify.WebDefaults;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -16,12 +17,13 @@ internal static class PortalAuthSetup
         }
 
         services.AddHttpClient(AuthApi.ClientName, client => client.BaseAddress = apiUri)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false })
+            .AddHttpMessageHandler<ForwardedForHandler>();
         services.AddTransient(sp => new AuthApi(sp.GetRequiredService<IHttpClientFactory>().CreateClient(AuthApi.ClientName)));
-        services.AddHttpContextAccessor();
         services.AddTransient<BearerTokenHandler>();
         services.AddHttpClient<StaffApi>(client => client.BaseAddress = apiUri)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false })
+            .AddHttpMessageHandler<ForwardedForHandler>()
             .AddHttpMessageHandler<BearerTokenHandler>();
         services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System);
@@ -38,6 +40,7 @@ internal static class PortalAuthSetup
                 cookie.AccessDeniedPath = "/not-found";
                 cookie.Events.OnValidatePrincipal = TokenRefresher.ValidatePrincipalAsync;
             });
+        services.AddAntiforgery(antiforgery => antiforgery.Cookie.SecurePolicy = CookieSecurePolicy.Always);
         services.AddAuthorization();
         services.AddCascadingAuthenticationState();
 

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CertVerify.WebDefaults\CertVerify.WebDefaults.csproj" />
     <ProjectReference Include="..\CertVerify.Application\CertVerify.Application.csproj" />
     <ProjectReference Include="..\CertVerify.Infrastructure\CertVerify.Infrastructure.csproj" />
     <ProjectReference Include="..\CertVerify.Verification\CertVerify.Verification.csproj" />

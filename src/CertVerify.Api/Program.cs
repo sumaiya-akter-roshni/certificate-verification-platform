@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.HttpOverrides;
 using System.Text.Json.Serialization;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Certificates;
@@ -12,24 +11,28 @@ using CertVerify.Api.Setup;
 using CertVerify.Application.Common;
 using CertVerify.Infrastructure;
 using CertVerify.Infrastructure.Signing;
+using CertVerify.WebDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// JSON bodies here are small. An endpoint that takes files must set its own limit with RequestSizeLimit.
+const long MaxRequestBytes = 1024 * 1024;
+
+builder.AddWebSecurity();
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = MaxRequestBytes);
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
-builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiAuthentication();
 builder.Services.AddApiRateLimits(builder.Configuration);
-// The public portal calls the API for its visitors and passes their IP in X-Forwarded-For. Only proxies
-// in KnownProxies/KnownNetworks are believed (loopback by default), so a visitor cannot fake an IP.
-builder.Services.Configure<ForwardedHeadersOptions>(forwarded => forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
 
 var app = builder.Build();
+
+app.UseWebSecurity(ContentPolicies.Api);
 
 if (app.Environment.IsDevelopment())
 {
@@ -40,7 +43,6 @@ else
     app.UseExceptionHandler();
 }
 
-app.UseForwardedHeaders();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseRateLimiter();

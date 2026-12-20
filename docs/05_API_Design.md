@@ -21,7 +21,7 @@ The REST API is the only way the admin portal, the public portal and the mobile 
 | Paging | `?page=1&pageSize=20` (max 100). Response: `{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 48273 }` |
 | Errors | RFC 9457 Problem Details (section 6). Never a stack trace. |
 | Concurrency | `GET` of a draft returns an `ETag`. `PUT` must send `If-Match` (missing → `428 Precondition Required`); if someone saved in between → `412 Precondition Failed`. |
-| Rate limits | Public: 30 requests/min per IP. Login: 10/min per IP. Over the limit → `429` with `Retry-After`. |
+| Rate limits | Public: 30 requests/min per IP. Login: 10/min per IP. All requests together: 600/min per IP. Over the limit → `429` with `Retry-After`. |
 | IDs | Internal IDs are UUIDs. The public never sees them; it uses the certificate number or the verification token. |
 
 ---

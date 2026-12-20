@@ -1,11 +1,13 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace CertVerify.Api.Setup;
 
 /// <summary>
-/// Per IP (docs/05_API_Design.md section 1): login 10 requests a minute, public verify 30.
+/// Per IP (docs/05_API_Design.md section 1): login 10 requests a minute, public verify 30, everything together 600.
 /// Over the limit: 429 with Retry-After.
 /// </summary>
 internal static class RateLimits
@@ -14,11 +16,13 @@ internal static class RateLimits
     public const string PublicPolicy = "public";
     private const int DefaultLoginPerMinute = 10;
     private const int DefaultPublicPerMinute = 30;
+    private const int DefaultTotalPerMinute = 600;
 
     public static IServiceCollection AddApiRateLimits(this IServiceCollection services, IConfiguration configuration)
     {
         var loginPerMinute = configuration.GetValue("RateLimits:LoginPerMinute", DefaultLoginPerMinute);
         var publicPerMinute = configuration.GetValue("RateLimits:PublicPerMinute", DefaultPublicPerMinute);
+        var totalPerMinute = configuration.GetValue("RateLimits:TotalPerMinute", DefaultTotalPerMinute);
 
         return services.AddRateLimiter(limiter =>
         {
@@ -33,14 +37,24 @@ internal static class RateLimits
                 return ValueTask.CompletedTask;
             };
 
+            limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => PerIpPerMinute(http, totalPerMinute));
             limiter.AddPolicy(LoginPolicy, http => PerIpPerMinute(http, loginPerMinute));
             limiter.AddPolicy(PublicPolicy, http => PerIpPerMinute(http, publicPerMinute));
         });
     }
 
+    /// <summary>One home gets a whole /64 block of IPv6 addresses, so the block counts as one visitor.</summary>
+    private static string VisitorKey(IPAddress? ip) => ip switch
+    {
+        null => "unknown",
+        { IsIPv4MappedToIPv6: true } => ip.MapToIPv4().ToString(),
+        { AddressFamily: AddressFamily.InterNetworkV6 } => Convert.ToHexString(ip.GetAddressBytes().AsSpan(0, 8)),
+        _ => ip.ToString(),
+    };
+
     private static RateLimitPartition<string> PerIpPerMinute(HttpContext http, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            VisitorKey(http.Connection.RemoteIpAddress),
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permits,

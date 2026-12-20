@@ -99,7 +99,7 @@ flowchart TB
 | Admin Portal | Blazor Web App (interactive server) | Staff screens: drafts, approval queue, bulk upload, revoke, users, audit logs, dashboard. Served on a separate address (for example `admin.verify.example`) so it can be restricted. |
 | Public Verify Portal | Blazor static server-side rendering | Landing page, verify by number or roll, QR link result page, QR image upload. No login, fast first load. |
 | Mobile Verifier App | .NET MAUI, ZXing.Net.Maui | Scans the QR, verifies the signature offline, checks revocation when online. |
-| Nginx | Nginx | HTTPS termination, routes requests, adds security headers, request size limit. |
+| Nginx | Nginx | HTTPS termination, routes requests, request size limit. (The apps add the security headers themselves, [09](09_Security_Checklist.md).) |
 | Web API | ASP.NET Core 10 | All business rules. The only part that talks to the database and Key Vault. |
 | Worker | .NET Worker Service + Hangfire | Bulk file validation and import, daily ledger check, daily Merkle root, cleanup. Runs apart so heavy jobs do not slow down verification. |
 | PostgreSQL | PostgreSQL 16 | All tables from the ERD. |
@@ -137,6 +137,7 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 | Infrastructure | The real implementations of those interfaces: EF Core `DbContext` and migrations, `KeyVaultSigningService`, `FileKeySigningService` (development), QRCoder, PDF generator, MinIO client, Hangfire jobs. | Application |
 | Api | HTTP endpoints, JWT setup, role policies, rate limiter, global error handler (ProblemDetails), Swagger. | Application, Infrastructure |
 | Verification | The code that builds the canonical JSON, hashes it and checks a signature. | Nothing |
+| WebDefaults | Security headers, HSTS and proxy settings shared by the API and both portals. | Nothing |
 
 **Why a separate Verification library:** the API and the mobile app must build the canonical JSON in exactly the same way, or the hashes will differ and real certificates will show as Tampered. Putting this code in one shared library, used by both, removes that risk.
 
@@ -375,7 +376,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Malicious upload file | Size limit, extension and file-signature check, files parsed in the worker, never executed. |
 | Leaking personal data | Date of birth and parents' names never leave the admin side. Verification logs store a hash of the IP, not the IP. |
 | Secrets in source code | Connection strings and keys come from environment variables or user secrets, never from the repository. |
-| Common web attacks | HTTPS only, HSTS, security headers, CORS limited to our own portals, EF Core parameterized queries (no SQL injection), Blazor output encoding (no XSS), antiforgery tokens on the admin portal. |
+| Common web attacks | HTTPS only, HSTS, security headers, CORS off (browsers never call the API directly), EF Core parameterized queries (no SQL injection), Blazor output encoding (no XSS), antiforgery tokens on the admin portal. |
 
 ---
 

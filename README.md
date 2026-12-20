@@ -41,6 +41,7 @@ Read these on GitHub (click to open):
 | 03 | [System architecture](docs/03_System_Architecture.md) |
 | 05 | [API design](docs/05_API_Design.md) |
 | 06 | [Development workflow, Definition of Done, testing](docs/06_Development_Workflow.md) |
+| 09 | [Security checklist](docs/09_Security_Checklist.md) |
 
 Download these and open them on your computer (GitHub cannot preview them):
 
@@ -133,7 +134,7 @@ The migration also creates the `certverify_app` database role. It can read and a
 
 | Folder | Holds |
 |---|---|
-| `src/` | Domain, Application, Infrastructure, Verification, Api, Worker, AdminPortal, PublicPortal |
+| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, PublicPortal |
 | `tests/` | One test project per layer, plus API integration tests |
 
 The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI workload.

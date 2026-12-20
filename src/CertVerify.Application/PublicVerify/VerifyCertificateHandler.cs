@@ -86,7 +86,8 @@ public sealed partial class VerifyCertificateHandler(
             }
             else if (check.Result != SignatureCheck.Valid)
             {
-                logger.LogWarning("A QR payload for {CertificateNo} failed its signature check.", check.Payload?.CertificateNo);
+                // Nothing from the payload is logged: it is not proven, so anyone could have written it.
+                logger.LogWarning("A QR payload failed its signature check.");
                 answer = new VerificationAnswer(VerificationResult.Tampered, now);
             }
             else

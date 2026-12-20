@@ -20,10 +20,15 @@ internal sealed class AuthService(
 {
     private const string AuthenticatorIssuer = "DEB Certificates";
     private const string UserEntity = "User";
+    private const int MaxEmailLength = 256;
+
+    /// <summary>Checked when there is no account, so both answers take the same time and do not tell which emails exist.</summary>
+    private static readonly Lazy<string> NoAccountHash =
+        new(() => new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser { FullName = "" }, Guid.NewGuid().ToString()));
 
     public async Task<LoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
+        if (string.IsNullOrWhiteSpace(email) || email.Length > MaxEmailLength || string.IsNullOrEmpty(password))
         {
             return LoginResult.Invalid;
         }
@@ -31,6 +36,7 @@ internal sealed class AuthService(
         var user = await users.FindByEmailAsync(email.Trim());
         if (user is null || !user.IsActive)
         {
+            users.PasswordHasher.VerifyHashedPassword(user ?? new ApplicationUser { FullName = "" }, NoAccountHash.Value, password);
             await AuditFailureAsync(user, email, user is null ? "unknown email" : "inactive account", cancellationToken);
             return LoginResult.Invalid;
         }
