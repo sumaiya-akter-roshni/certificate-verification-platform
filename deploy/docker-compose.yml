@@ -89,22 +89,6 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  public:
-    <<: *app
-    image: certverify-public
-    build:
-      <<: *build
-      args: { APP: PublicPortal }
-    entrypoint: ["dotnet", "CertVerify.PublicPortal.dll"]
-    environment:
-      AllowedHosts: ${PUBLIC_HOST}
-      Api__BaseUrl: http://api:8080/
-      ReverseProxy__KnownNetworks__0: *web-subnet
-    volumes: ["public-keys:/home/app/.aspnet/DataProtection-Keys"]
-    networks: [web]
-    depends_on:
-      api: { condition: service_healthy }
-
   worker:
     <<: *app
     image: certverify-worker
@@ -132,7 +116,7 @@ services:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./certs:/etc/nginx/certs:ro
     networks: [web]
-    depends_on: [admin, public]
+    depends_on: [admin, api]
 
   # Only on request: docker compose -f deploy/docker-compose.yml run --rm backup
   backup:
@@ -159,4 +143,3 @@ networks:
 volumes:
   db:
   admin-keys:
-  public-keys:

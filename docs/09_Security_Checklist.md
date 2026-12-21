@@ -39,7 +39,7 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 
 | Header | Value | Protects against |
 |---|---|---|
-| `Content-Security-Policy` | Portals: only our own files; inline scripts need a random nonce that changes with every answer. API: nothing may load, except the Swagger page, which exists only in development. | Injected scripts (XSS) |
+| `Content-Security-Policy` | Portals: only our own files; inline scripts need a random nonce that changes with every answer. Next.js pages: the same, but they are stored files, so `StaticSite` allows their own inline scripts by hash. API: nothing may load, except the Swagger page, which exists only in development. | Injected scripts (XSS) |
 | `Strict-Transport-Security` | One year | Downgrade to HTTP |
 | `X-Frame-Options` and `frame-ancestors` | Never in a frame | Clickjacking |
 | `X-Content-Type-Options` | `nosniff` | Files run as another type |
@@ -47,11 +47,11 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 | `Permissions-Policy` | No camera, microphone or location | Misuse of device features |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Attacks from another window |
 
-**When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. Use a `.js` or `.css` file, or Blazor's own `@onclick`.
+**When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. Use a `.js` or `.css` file, or Blazor's own `@onclick`. In `web/` use `onClick` and Tailwind classes, never `style={...}`.
 
 **A page that needs the camera** (QR scan in the browser) must first get `camera=(self)` in `SecurityHeadersMiddleware`.
 
-**CORS is not turned on.** Browsers never call the API directly: the portals call it from their own server. Without CORS, other websites cannot read the API's answers.
+**CORS is not turned on.** The admin portal calls the API from its own server, and the public pages have the same address as the API. Without CORS, other websites cannot read the API's answers.
 
 ---
 
@@ -97,6 +97,14 @@ Not built yet: an automatic secrets scan and package scan on every pull request.
 ```powershell
 dotnet list package --vulnerable --include-transitive
 dotnet test
+```
+
+The Next.js pages, in `web`. The tests need the build first, and Chrome:
+
+```powershell
+npm audit
+npm run build
+npm test
 ```
 
 Headers of a running app:

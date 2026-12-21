@@ -2,7 +2,7 @@
 
 # Frontend codemap
 
-Two Blazor sites with static server rendering: the server makes each page, forms post back, and no component uses `@rendermode`. The browser never calls the API; the portal server does.
+The staff site is Blazor with static server rendering: the server makes each page, forms post back, no component uses `@rendermode`, and the portal server calls the API. The public site is Next.js, built to static files; the browser calls the API.
 
 ## AdminPortal, for staff (`src/CertVerify.AdminPortal/Components/`)
 
@@ -27,18 +27,20 @@ StaffApi -> BearerTokenHandler adds the access token -> Api
 Api answers 401 -> ApiSessionEndedMiddleware: sign out, go to /login?ReturnUrl=...
 ```
 
-## PublicPortal, for everyone (`src/CertVerify.PublicPortal/Components/`)
+## Public site, for everyone (`web/`)
 
 | Address | Page |
 |---|---|
-| `/` | `Pages/Home.razor`: search by certificate number (GET), or by exam, roll and registration number (POST) |
-| `/v/{token}` | `Pages/Verify/VerifyResultPage.razor`: the link inside the QR |
+| `/` | `app/page.tsx` -> `components/verify-forms.tsx`: by certificate number, or by exam, roll and registration number |
+| `/v/{token}` | `app/v/page.tsx`: the link inside the QR. Checks the signed data after `#`, or the token when there is none |
 
-Both show `Verify/VerifyResultView.razor` with one of the four answers. `Api/VerifyApi.cs` makes the calls.
+Both show `components/verify-result.tsx` with one of the four answers. `lib/api.ts` makes the calls.
 
-The QR link ends with `#` and the signature. Browsers never send that part, so this page checks the token only.
+`src/CertVerify.Api/Site/StaticSite.cs` sends the files from `wwwroot`, one file for every `/v/{token}`, and allows each page's inline scripts by hash. Tests: `web/tests`, `StaticSiteTests`.
 
-## State, style, scripts
+The old Blazor `PublicPortal` is still in the solution, but not deployed.
+
+## State, style, scripts of the staff site
 
 - State: none in the browser. It is in the address, the form or the cookie.
 - Style: Bootstrap 5.3.3 in `wwwroot/lib`, `wwwroot/app.css`, one `.razor.css` file per component that needs it.

@@ -8,13 +8,13 @@
 
 ```
 browser --HTTPS--> Nginx --+-- ADMIN_HOST /                  --> AdminPortal  --HTTP--+
-                           +-- PUBLIC_HOST /                 --> PublicPortal --HTTP--+
+                           +-- PUBLIC_HOST /  (pages)        -------------------------+
                            +-- PUBLIC_HOST /api/v1/public/   -------------------------+--> Api --> PostgreSQL 16
                                                                      Worker (nightly) ------------^
 ```
 
-- Docker networks (`deploy/docker-compose.yml`): `web` = nginx, admin, public, api. `data` = db, api, worker, backup. The portals cannot reach the database.
-- Only `/api/v1/public/` of the API is open to the internet.
+- Docker networks (`deploy/docker-compose.yml`): `web` = nginx, admin, api. `data` = db, api, worker, backup. The admin portal cannot reach the database.
+- Only the public pages and `/api/v1/public/` of the API are open to the internet.
 
 ## Project references
 
@@ -35,7 +35,8 @@ Domain, Verification, WebDefaults  -> nothing
 | `Infrastructure` | EF Core, Identity, signing key, PDF, QR, email |
 | `Api` | HTTP endpoints, login, roles, rate limits |
 | `Worker` | Nightly ledger check |
-| `AdminPortal`, `PublicPortal` | Websites; reach data only through the API |
+| `AdminPortal` | Staff website; reaches data only through the API |
+| `PublicPortal` | Old public website, replaced by `web/`; not deployed |
 | `WebDefaults` | Security headers, visitor's address behind the proxy |
 
 `LayerDependencyTests` in five test projects guard these references. The 3-tier view of the same projects is in [document 03](../03_System_Architecture.md), section 4.1.
