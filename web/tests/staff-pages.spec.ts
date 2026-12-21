@@ -65,6 +65,30 @@ test("the list filters by status and goes to other pages", async ({ page }) => {
   ]);
 });
 
+test("an Issuer downloads the upload template from the list", async ({ page }) => {
+  let answer = problem(503, "unavailable", "The template cannot be made right now.");
+  const api = await fakeStaffApi(page, ["Issuer"], { "GET /bulk-uploads/template": () => answer });
+  await page.goto("/staff/certificates/");
+  const button = page.getByRole("button", { name: "Download the upload template" });
+
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("The template cannot be made right now.");
+
+  answer = { body: Buffer.from("PK"), headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } };
+  const download = page.waitForEvent("download");
+  await button.click();
+  expect((await download).suggestedFilename()).toBe("certificate-upload-template.xlsx");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(api.calls.filter((call) => call.path === "/bulk-uploads/template")).toHaveLength(2);
+});
+
+test("only an Issuer sees the upload template", async ({ page }) => {
+  await fakeStaffApi(page, ["Auditor"]);
+  await page.goto("/staff/certificates/");
+  await expect(page.getByRole("heading", { name: "Certificates", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download the upload template" })).toHaveCount(0);
+});
+
 test("a new draft shows the API's messages, keeps the input, then saves and submits", async ({ page }) => {
   const api = await fakeStaffApi(page, ["Issuer"], {
     "POST /certificates": problem(422, "validation", "Some fields are not valid.", { gpa: ["GPA must be between 0.00 and 5.00."] }),
