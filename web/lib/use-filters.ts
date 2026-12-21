@@ -1,5 +1,5 @@
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, type FormEvent } from "react";
+import { useLayoutEffect, useRef, type FormEvent } from "react";
 
 /**
  * A filter form whose values stand in the address, so Back and bookmarks work. `names` are the fields of the form.
@@ -13,10 +13,11 @@ export function useFilters(names: readonly string[], isReady = true) {
   const text = filters.toString();
 
   // The form shows what the address says, also after Back or Clear. `names` is a constant of the page.
-  useEffect(() => fill(form.current, names, text), [text]);
+  // Before the page is painted: an effect that runs later would wipe what somebody already typed.
+  useLayoutEffect(() => fill(form.current, names, text), [text]);
 
   // New options throw away the choice of a dropdown. The text fields stay: somebody may be typing already.
-  useEffect(() => fill(form.current, names, text, HTMLSelectElement), [isReady]);
+  useLayoutEffect(() => fill(form.current, names, text, HTMLSelectElement), [isReady]);
 
   /** `pathOf` gives the address for the new filters. `reload` runs when they did not change, because then the address does not either. */
   const submit = (pathOf: (filters: URLSearchParams) => string, reload: () => void) => (event: FormEvent<HTMLFormElement>) => {

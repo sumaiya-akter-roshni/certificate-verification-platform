@@ -92,6 +92,22 @@ test("what is typed before the choices are there stays", async ({ page }) => {
   await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Karim");
 });
 
+test("what is typed at the very first moment stays", async ({ page }) => {
+  await fakeStaffApi(page, ["Auditor"]);
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const input = document.querySelector<HTMLInputElement>("#search");
+      if (input) {
+        observer.disconnect();
+        input.value = "Karim";
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/staff/certificates/?examId=e1");
+  await expect(page.getByLabel("Exam", { exact: true })).toHaveValue("e1");
+  await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Karim");
+});
+
 test("the keyboard stays in the page after going to another page of a list", async ({ page }) => {
   await fakeStaffApi(page, ["Auditor"], {
     "GET /certificates": ({ path }) => ({ json: { items: [certificate], page: path.includes("page=2&") ? 2 : 1, pageSize: 20, totalCount: 21 } }),
