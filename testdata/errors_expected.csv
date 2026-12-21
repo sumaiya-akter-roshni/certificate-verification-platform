@@ -1,0 +1,51 @@
+RowNumber,Column,Mistake
+2,GPA,GPA exceeds maximum value: 5.50
+3,GPA,GPA exceeds maximum value: 5.50
+4,GPA,GPA exceeds maximum value: 5.50
+5,GPA,GPA exceeds maximum value: 5.50
+6,GPA,GPA exceeds maximum value: 5.50
+7,GPA,GPA exceeds maximum value: 5.50
+8,GPA,GPA exceeds maximum value: 5.50
+9,GPA,GPA exceeds maximum value: 5.50
+10,GPA,GPA exceeds maximum value: 5.50
+11,GPA,GPA exceeds maximum value: 5.50
+12,RollNo,Duplicate roll number
+13,RollNo,Duplicate roll number
+14,RollNo,Duplicate roll number
+15,RollNo,Duplicate roll number
+16,RollNo,Duplicate roll number
+17,RollNo,Duplicate roll number
+18,RollNo,Duplicate roll number
+19,RollNo,Duplicate roll number
+20,RollNo,Duplicate roll number
+21,RollNo,Duplicate roll number
+22,StudentName,StudentName is empty
+23,StudentName,StudentName is empty
+24,StudentName,StudentName is empty
+25,StudentName,StudentName is empty
+26,StudentName,StudentName is empty
+27,StudentName,StudentName is empty
+28,StudentName,StudentName is empty
+29,StudentName,StudentName is empty
+30,StudentName,StudentName is empty
+31,StudentName,StudentName is empty
+32,DateOfBirth,Invalid date
+33,DateOfBirth,Invalid date
+34,DateOfBirth,Invalid date
+35,DateOfBirth,Invalid date
+36,DateOfBirth,Invalid date
+37,DateOfBirth,Invalid date
+38,DateOfBirth,Invalid date
+39,DateOfBirth,Invalid date
+40,DateOfBirth,Invalid date
+41,DateOfBirth,Invalid date
+42,InstituteEIIN,Invalid EIIN
+43,InstituteEIIN,Invalid EIIN
+44,InstituteEIIN,Invalid EIIN
+45,InstituteEIIN,Invalid EIIN
+46,InstituteEIIN,Invalid EIIN
+47,InstituteEIIN,Invalid EIIN
+48,InstituteEIIN,Invalid EIIN
+49,InstituteEIIN,Invalid EIIN
+50,InstituteEIIN,Invalid EIIN
+51,InstituteEIIN,Invalid EIIN
