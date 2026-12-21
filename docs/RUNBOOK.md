@@ -1,0 +1,158 @@
+# Runbook
+
+**Project:** Secure Digital Certificate Verification Platform
+**Document:** For the person who runs the platform: check it, update it, act when something is wrong
+
+This page describes the Docker set-up that exists today. The start and the daily commands are in [12_Deployment.md](12_Deployment.md), and backup and restore are in [10_Backup_and_Restore.md](10_Backup_and_Restore.md). Section 8 covers the planned hosting.
+
+---
+
+## 1. Is everything well?
+
+Look at these every morning:
+
+<!-- AUTO-GENERATED: from deploy/docker-compose.yml and the pages of the admin portal -->
+
+| Check | How | Good answer |
+|---|---|---|
+| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `admin`, `public`, `worker` and `nginx` are up; `database-setup` shows `Exited (0)` |
+| Public check | Open the QR link of a certificate you know | **Authentic** |
+| Ledger | Dashboard of the admin portal, as Auditor or Super Admin | "Ledger healthy", checked last night after 02:00 |
+| Backup | Newest file in the backup folder | Made last night |
+
+<!-- /AUTO-GENERATED -->
+
+The API also answers `GET /health` with `Healthy`. Docker asks it every 10 seconds. The answer only means that the program runs: it does not test the database. The address is not open to the internet.
+
+## 2. Alarms
+
+| Alarm | Sent to |
+|---|---|
+| The ledger is broken | An email to every active Super Admin, if `Email:Host` is set. The log says `LEDGER BROKEN at entry` |
+| The nightly check is late | Only a warning on the dashboard |
+
+Nothing else raises an alarm: not a stopped part, not a full disk, not a missing backup. That is why section 1 is a daily task.
+
+---
+
+## 3. Update to a new version
+
+1. Make a backup: `docker compose -f deploy/docker-compose.yml run --rm backup`
+2. Write down the version that runs now: `git rev-parse --short HEAD`
+3. Get and start the new one:
+
+   ```bash
+   git pull
+   docker compose -f deploy/docker-compose.yml up -d --build
+   ```
+
+   `database-setup` updates the tables before the API starts.
+4. Do the checks of section 1.
+
+## 4. Go back to the version before
+
+1. Start the old program:
+
+   ```bash
+   git checkout <version from step 2>
+   docker compose -f deploy/docker-compose.yml up -d --build
+   ```
+
+2. The database does **not** go back with it. See if the new version added a file to `src/CertVerify.Infrastructure/Persistence/Migrations/`:
+   - **No new file:** you are done.
+   - **A new file:** the old program may not fit the new tables. Restore the backup from step 1 of section 3, as in [document 10, section 3](10_Backup_and_Restore.md#3-restore). Certificates issued after that backup must be issued again.
+3. Do the checks of section 1.
+
+---
+
+## 5. The ledger is broken
+
+Treat this as a possible attack, not as a program error.
+
+1. **Repair nothing.** Do not change or delete rows, and do not restore over the database.
+2. Stop staff work, so nothing new is issued. The public check keeps working:
+
+   ```bash
+   docker compose -f deploy/docker-compose.yml stop admin
+   ```
+
+3. Save the evidence on another machine: a new backup, the last backup from before the alarm, and the logs (`logs api worker db`). Backups older than 30 days are deleted, so do this first.
+4. Read what the check found:
+
+   | Text in the email | Meaning |
+   |---|---|
+   | a ledger entry is missing | A number is missing in the sequence, or an issued certificate has no entry |
+   | the entry does not link to the one before it | The entry before it was changed or replaced |
+   | the entry was changed | The content of this entry was changed |
+   | the entry does not agree with its certificate | The certificate was changed after it was issued |
+   | the ledger is not the one seen by an earlier check | Someone wrote the whole chain again |
+
+5. Restore the last good backup into a **new** database ([document 10, section 3](10_Backup_and_Restore.md#3-restore), step 2 only). Compare the entry and its certificate there.
+6. Find out who had the database password and access to the server. Then change those passwords.
+7. The Super Admin decides when to go back to the good backup and start staff work again.
+
+## 6. The signing key may be in the wrong hands
+
+1. Stop staff work, as in section 5, step 2.
+2. Tell the developers. Changing the key is not built yet ([US-25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)), so they must do it by hand.
+3. Decide with the Board before the old key is marked `Compromised` in the table `SigningKeys`: from that moment **every** certificate signed with it shows **Tampered**. A key marked `Retired` signs nothing new, and its old certificates stay Authentic.
+
+---
+
+## 7. Common problems
+
+Problems at the first start are in [document 12, section 6](12_Deployment.md#6-if-something-goes-wrong).
+
+| What you see | Reason | What to do |
+|---|---|---|
+| The API stops: `Signing:PrivateKeyPem is not set` | The key is missing | Put `SIGNING_PRIVATE_KEY` back into `deploy/.env` from your safe copy |
+| The API stops: `Key ID ... is already used by a different public key` | The key was replaced, but its name was not | Put the old key back. For a new key, use a new `SIGNING_KID` |
+| Approve says `The certificate could not be signed now` | This server does not hold the active key | Read the API log: `The active key is ...`. Put that key back |
+| Login says the account is locked | 5 wrong passwords or codes | Wait 15 minutes |
+| Many people see `Too many attempts` | The API sees one address for all visitors | Check `ReverseProxy:KnownNetworks` |
+| Download of a certificate PDF fails | The PDF font has no Bangla letters, so a name in Bangla stops it | Known fault. The QR image still works. Use English letters until it is repaired |
+| A staff member lost the phone with the codes | There is no page to reset it yet | A developer must reset it in the database |
+| `The ledger alert email could not be sent` | Wrong mail settings | Check the `Email:*` settings, then press **Check now** |
+
+---
+
+## 8. Planned: MonsterASP.NET
+
+[Document 15](15_Three_Tier_Architecture_Plan.md) plans one website on MonsterASP.NET's free plan with SQL Server. It is not done yet. For the operator, two things change:
+
+- **The nightly check.** The site sleeps after 3 hours without visitors, and the free plan has no scheduled tasks. The API runs the check itself when it is awake, so a scheduled GitHub Action opens the site once a night.
+- **Backups.** The free plan makes none. Export the database by hand, before every update and at least once a week.
+
+Install Microsoft's free tool once, and allow remote access for the database user in the control panel:
+
+```bash
+dotnet tool install --global microsoft.sqlpackage
+```
+
+Export:
+
+```bash
+sqlpackage /Action:Export /SourceConnectionString:"<connection string>" /TargetFile:certverify.bacpac
+```
+
+Restore into a new or empty database:
+
+```bash
+sqlpackage /Action:Import /TargetConnectionString:"<connection string>" /SourceFile:certverify.bacpac
+```
+
+Tried on 21 December 2026 with SQL Server 2025 on a local computer: the ledger tables stayed append-only, and the hashes, triggers and database role were the same after the import. It was not tried on MonsterASP.NET.
+
+In Git Bash, put `MSYS_NO_PATHCONV=1` in front of `sqlpackage`. In PowerShell the commands work as they are.
+
+---
+
+## 9. Who decides what
+
+| Question | Who |
+|---|---|
+| Stop or restart staff work, go back to a backup | Super Admin |
+| A fault in the program | Developers, through a [GitHub issue](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues) |
+| Mark a signing key as compromised | The Board |
+
+Names and phone numbers are not decided yet. Write them here before real use.

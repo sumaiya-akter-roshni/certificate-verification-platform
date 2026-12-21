@@ -1,0 +1,30 @@
+# Architecture decision records
+
+One page for each big choice: what was decided, what else was possible, and what it costs. Read the record before you change the choice.
+
+| ADR | Decision | Status | Date |
+|---|---|---|---|
+| [0001](0001-no-blockchain.md) | Digital signatures and a hash-chained ledger, no blockchain | accepted | 2026-12-17 |
+| [0002](0002-signed-qr-code.md) | ES256 signature inside the QR code | accepted | 2026-12-17 |
+| [0003](0003-three-tiers-clean-architecture.md) | One API in three tiers, with Clean Architecture references | accepted | 2026-12-17 |
+| [0004](0004-use-postgresql.md) | PostgreSQL as the database | accepted; 0009 would replace it | 2026-12-17 |
+| [0005](0005-use-blazor.md) | Blazor for both websites | accepted; 0010 would replace it | 2026-12-17 |
+| [0006](0006-use-maui.md) | .NET MAUI for the mobile app | accepted, not built yet | 2026-12-17 |
+| [0007](0007-run-with-docker-compose.md) | Docker Compose for the whole platform | accepted | 2026-12-17 |
+| [0008](0008-plain-background-service.md) | A plain background service for the nightly check | accepted | 2026-12-18 |
+| [0009](0009-use-sql-server.md) | SQL Server with append-only ledger tables | **proposed** | 2026-12-21 |
+| [0010](0010-use-nextjs-static-files.md) | Next.js, built to static files that the API serves | **proposed** | 2026-12-21 |
+| [0011](0011-host-demo-on-monsterasp.md) | MonsterASP.NET's free plan for the course demo | **proposed** | 2026-12-21 |
+| [0012](0012-publish-ledger-head.md) | Publish the end of the ledger every night, outside the database | **proposed** | 2026-12-21 |
+
+**0001 to 0008 were written down later,** on 21 December 2026. Their dates come from the git history, and their reasons from documents [00](../00_Changes_From_Proposal.md) and [03](../03_System_Architecture.md) and from [pull request #43](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/43).
+
+**0009 to 0012 are proposals.** The team accepts or rejects each one. How they fit together is in [document 15](../15_Three_Tier_Architecture_Plan.md).
+
+## Add a record
+
+1. Copy [template.md](template.md) and take the next number.
+2. Keep it to one page. Name the options you rejected, and why.
+3. Add it to the table above, in the same pull request as the change.
+
+An accepted record is not rewritten. If the team changes its mind, write a new record and set the old status to `superseded by ADR-NNNN`.
