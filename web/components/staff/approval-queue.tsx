@@ -9,7 +9,7 @@ import { readPage } from "./pager";
 
 export function ApprovalQueue() {
   const page = readPage(useSearchParams().get("page"));
-  const { data, problem, reload } = useLoad(String(page), () => listCertificates("PendingApproval", page));
+  const { data, problem, reload } = useLoad(String(page), () => listCertificates(new URLSearchParams({ status: "PendingApproval" }), page));
 
   return (
     <>

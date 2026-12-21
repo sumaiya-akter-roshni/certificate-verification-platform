@@ -1,7 +1,7 @@
 import type { VerifyOutcome, VerifyResult } from "@/lib/api";
 
 // \uFE0E: show the sign as text in our colour, not as an emoji.
-const VIEWS: Record<VerifyResult, { icon: string; colors: string; text: string }> = {
+export const RESULT_VIEWS: Record<VerifyResult, { icon: string; colors: string; text: string }> = {
   Authentic: {
     icon: "✔\uFE0E",
     colors: "border-[#146c43] bg-[#e8f5ee] text-[#0f5132]",
@@ -54,7 +54,7 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
     );
   }
 
-  const view = VIEWS[outcome.result];
+  const view = RESULT_VIEWS[outcome.result];
   const c = outcome.certificate;
   const rows: [string, string][] = c
     ? [

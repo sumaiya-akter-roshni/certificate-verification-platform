@@ -6,8 +6,8 @@ import { StatusBadge } from "./status-badge";
 
 interface Props {
   rows: PagedList<CertificateRow>;
-  /** Builds the link to another page of the same list. */
-  pageLink: (page: number) => string;
+  /** Builds the link to another page of the same list. Without it only these rows are shown. */
+  pageLink?: (page: number) => string;
   emptyText: string;
   showSubmitted?: boolean;
 }
@@ -46,7 +46,7 @@ export function CertificateTable({ rows, pageLink, emptyText, showSubmitted = fa
           </table>
         </div>
       )}
-      <Pager list={rows} pageLink={pageLink} />
+      {pageLink && <Pager list={rows} pageLink={pageLink} />}
     </>
   );
 }

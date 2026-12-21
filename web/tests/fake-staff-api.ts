@@ -37,6 +37,12 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
     "GET /institutions": { json: { items: [{ id: "i1", eiin: "100001", name: "Sample School" }], page: 1, pageSize: 100, totalCount: 1 } },
     "GET /certificates": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
     [`GET /certificates/${ID}/history`]: { json: [] },
+    "GET /dashboard/summary": {
+      json: {
+        certificates: { draft: 0, pendingApproval: 0, issued: 0, revoked: 0 }, verifications: { authentic: 0, revoked: 0, tampered: 0, invalid: 0 },
+        recentVerifications: [], ledger: { status: "NotChecked", checkedAt: null },
+      },
+    },
     "GET /audit-logs": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
   };
 

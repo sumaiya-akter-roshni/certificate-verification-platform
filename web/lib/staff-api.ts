@@ -1,3 +1,4 @@
+import type { VerifyResult } from "./api";
 import { noAnswer, readProblem, type Problem } from "./problem";
 import { SignedOutError, staffFetch } from "./session";
 
@@ -89,6 +90,40 @@ export interface AuditEntry extends HistoryItem {
   ipAddress?: string | null;
 }
 
+export type VerificationMethod = "Qr" | "CertificateNo" | "RollSearch";
+
+export interface DashboardSummary {
+  certificates: { draft: number; pendingApproval: number; issued: number; revoked: number };
+  /** Public checks of the last 7 days. */
+  verifications: { authentic: number; revoked: number; tampered: number; invalid: number };
+  recentVerifications: { verifiedAt: string; result: VerifyResult; method: VerificationMethod; certificateNo?: string | null }[];
+  ledger: { status: LedgerHealth["status"]; checkedAt?: string | null };
+}
+
+export interface StaffMember {
+  id: string;
+  fullName: string;
+  email: string;
+  roles: Role[];
+  state: "Invited" | "Active" | "Off";
+  lastLoginAt?: string | null;
+}
+
+/** The token sets the password of the invited person, once. The API never shows it again. */
+export interface Invite {
+  id: string;
+  inviteToken: string;
+  expiresAt: string;
+}
+
+export interface Institution {
+  id: string;
+  eiin: string;
+  name: string;
+  district: string;
+  isActive: boolean;
+}
+
 export interface ExamOption {
   id: string;
   displayName: string;
@@ -114,10 +149,11 @@ export type Result<T> = { ok: true; value: T } | { ok: false; problem: Problem }
 
 export const getProfile = () => read<StaffProfile>("/me");
 
-export const listCertificates = (status: CertificateStatus | "", page: number) => {
-  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), ...(status && { status }) });
-  return read<PagedList<CertificateRow>>(`/certificates?${query}`);
-};
+/** `filters`: status, search, examId and institutionId, as they stand in the address of the page. */
+export const listCertificates = (filters: URLSearchParams, page: number, pageSize = PAGE_SIZE) =>
+  read<PagedList<CertificateRow>>(`/certificates?${new URLSearchParams([["page", String(page)], ["pageSize", String(pageSize)], ...filters])}`);
+
+export const getDashboard = () => read<DashboardSummary>("/dashboard/summary");
 
 export const getCertificate = (id: string) =>
   call<LoadedCertificate>(certificatePath(id), {}, async (response) => ({
@@ -125,10 +161,10 @@ export const getCertificate = (id: string) =>
     etag: response.headers.get("ETag") ?? "",
   }));
 
-/** The lists of the draft form. Institutes: the first 100 by name, until search while typing is built. */
+/** The dropdowns of the draft form and the search. Institutes: the first 100 by name, until search while typing is built. */
 export async function getDraftOptions(): Promise<Result<{ exams: ExamOption[]; institutions: InstitutionOption[] }>> {
   const [exams, institutions] = await Promise.all([
-    read<ExamOption[]>("/exams"),
+    listExams(),
     read<PagedList<InstitutionOption>>("/institutions?pageSize=100"),
   ]);
   if (!exams.ok) {
@@ -163,6 +199,25 @@ export const listAuditEntries = (filters: URLSearchParams, page: number) =>
   read<PagedList<AuditEntry>>(`/audit-logs?${new URLSearchParams([...filters, ["page", String(page)], ["pageSize", String(PAGE_SIZE)]])}`);
 
 export const getAuditCsv = (filters: URLSearchParams) => call(`/audit-logs.csv?${filters}`, {}, (r) => r.blob());
+
+export const listExams = () => read<ExamOption[]>("/exams");
+export const addExam = (type: string, year: number | null) => call("/exams", json("POST", { type, year }), nothing);
+
+/** All institutes, also the closed ones. `filters`: search. */
+export const listInstitutions = (filters: URLSearchParams, page: number) =>
+  read<PagedList<Institution>>(`/institutions?${new URLSearchParams([...filters, ["includeInactive", "true"], ["page", String(page)], ["pageSize", String(PAGE_SIZE)]])}`);
+
+export const addInstitution = (fields: { eiin: string; name: string; district: string }) => call("/institutions", json("POST", fields), nothing);
+export const setInstitutionActive = (id: string, isActive: boolean) =>
+  call(`/institutions/${encodeURIComponent(id)}`, json("PATCH", { isActive }), nothing);
+
+export const listStaff = (page: number) => read<PagedList<StaffMember>>(`/users?page=${page}&pageSize=${PAGE_SIZE}`);
+export const inviteStaff = (fields: { fullName: string; email: string; roles: string[] }) =>
+  call("/users", json("POST", fields), async (r) => (await r.json()) as Invite);
+export const changeStaff = (id: string, change: { roles?: string[]; isActive?: boolean }) => call(staffPath(id), json("PATCH", change), nothing);
+export const inviteStaffAgain = (id: string) => call(staffPath(id, "/invite"), { method: "POST" }, async (r) => (await r.json()) as Invite);
+
+const staffPath = (id: string, rest = "") => `/users/${encodeURIComponent(id)}${rest}`;
 
 const certificatePath = (id: string, rest = "") => `/certificates/${encodeURIComponent(id)}${rest}`;
 

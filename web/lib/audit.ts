@@ -22,6 +22,15 @@ export const ACTIONS: Record<string, string> = {
 
 export const actionName = (action: string) => ACTIONS[action] ?? action;
 
+const ENTITIES: Record<string, string> = {
+  AuditLog: "Audit log",
+  Institution: "Institute",
+  SigningKey: "Signing key",
+  User: "Staff account",
+};
+
+export const entityName = (entityType: string) => ENTITIES[entityType] ?? entityType;
+
 const FIELDS: Record<string, string> = {
   exam: "Exam",
   examId: "Exam",
@@ -41,6 +50,12 @@ const FIELDS: Record<string, string> = {
   resubmitted: "Sent again",
   file: "File",
   email: "Email",
+  roles: "Roles",
+  isActive: "Active",
+  passwordSet: "Password set",
+  invitedAgain: "Invited again",
+  eiin: "EIIN",
+  name: "Name",
   isHealthy: "Healthy",
   entriesChecked: "Entries checked",
   brokenSequence: "Broken entry",
