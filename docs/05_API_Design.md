@@ -37,7 +37,7 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 | POST | `/auth/login` | public | Email + password. On success returns a short-lived `challengeToken` for step 2 (no tokens yet). |
 | POST | `/auth/2fa` | public | `challengeToken` + 6-digit code → access token, refresh cookie. |
 | POST | `/auth/refresh` | cookie | New access token and a new refresh token; the old one stops working. Reusing an old one revokes the whole chain. |
-| POST | `/auth/logout` | All | Revokes the refresh token. |
+| POST | `/auth/logout` | All | Revokes the refresh token. This one and `/auth/refresh` answer `403` (`cross-site`) when a page of another site calls them. |
 | POST | `/auth/invite/accept` | public | First login: invite token + new password. |
 | POST | `/auth/2fa/setup` | public (setup token) | `setupToken` in the body (never in the URL) → the authenticator key and its otpauth URI for the QR, for first setup. |
 | POST | `/auth/2fa/enable` | public (setup token) | Confirms the first code and turns 2FA on. |
@@ -58,7 +58,7 @@ Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approve
 
 // POST /auth/2fa
 { "challengeToken": "c2f…", "code": "492817" }
-// 200 (+ Set-Cookie: refreshToken=…; HttpOnly; Secure; SameSite=Strict)
+// 200 (+ Set-Cookie: __Host-refreshToken=…; Path=/; HttpOnly; Secure; SameSite=Strict)
 { "accessToken": "eyJ…", "expiresIn": 900 }
 ```
 

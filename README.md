@@ -19,17 +19,16 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 |---|---|
 | API | ASP.NET Core 10, Clean Architecture |
 | Database | PostgreSQL 16, EF Core 10 |
-| Public site | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
-| Admin portal | Blazor, moves to Next.js next |
+| Public site and admin portal | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
 | Nightly ledger check | .NET `BackgroundService` in `CertVerify.Worker` |
 | Rate limiting | ASP.NET Core rate limiter, in memory |
 | PDF and QR code | QuestPDF, QRCoder |
-| Tests | xUnit, Testcontainers |
+| Tests | xUnit, Testcontainers, Playwright |
 | Delivery | Docker, Nginx |
 | Planned, not built yet | Mobile app (.NET MAUI), key vault, file storage for bulk upload, GitHub Actions |
 
-**Next step:** Next.js for the staff pages too, and SQL Server for the database, in [document 15](docs/15_Three_Tier_Architecture_Plan.md). The table above is what the code uses today.
+**Next step:** SQL Server for the database, in [document 15](docs/15_Three_Tier_Architecture_Plan.md). The table above is what the code uses today.
 
 ## Documents
 
@@ -136,14 +135,11 @@ Verification logs store a keyed hash of the visitor's IP, never the IP. Give the
 dotnet user-secrets set "Verification:IpHashKey" "<at least 32 random characters>" --project src/CertVerify.Api
 ```
 
-Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there):
+Then start the API and the pages, each in its own terminal. The pages need Node.js 24, and pass their API calls to `http://localhost:5283`:
 
 ```bash
-dotnet run --project src/CertVerify.Api --launch-profile https
-dotnet run --project src/CertVerify.AdminPortal --launch-profile https
+dotnet run --project src/CertVerify.Api --launch-profile http
 ```
-
-The public site needs Node.js 24. It passes its API calls to `http://localhost:5283`, so start the API with `--launch-profile http` when you work on it:
 
 ```bash
 cd web
@@ -151,7 +147,9 @@ npm ci
 npm run dev
 ```
 
-Swagger opens at https://localhost:7071/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
+The public site is http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there), the admin portal http://localhost:7171/staff/.
+
+Swagger opens at http://localhost:5283/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
 
 The worker checks the whole ledger every night at 02:00 Dhaka time, or at start-up if a night was missed. It needs only the connection string. If the ledger is broken, it emails every active Super Admin; without `Email:Host` it only writes a critical log:
 
@@ -162,7 +160,7 @@ dotnet run --project src/CertVerify.Worker
 
 Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
 
-The admin portal passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
+Nginx passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); add the network of Nginx to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
 
 AutoMapper runs without a license key but logs a warning. To remove it, get a key from [automapper.io](https://automapper.io) and set it in the `AUTOMAPPER_LICENSE_KEY` environment variable, never in the code.
 
@@ -176,8 +174,8 @@ The migration also creates the `certverify_app` database role. It can read and a
 
 | Folder | Holds |
 |---|---|
-| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, and the old Blazor PublicPortal |
-| `web/` | The public site in Next.js |
+| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, and the two old Blazor portals (not used any more) |
+| `web/` | The public site and the admin portal in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
 | `deploy/` | Docker Compose files, Nginx, first set-up, database backup and restore |
 | `postman/` | Postman collection for the API |

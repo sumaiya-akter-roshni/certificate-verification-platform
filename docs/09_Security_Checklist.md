@@ -17,8 +17,8 @@ Each item was checked in the code and, where it can be seen from outside, in the
 | **NFR-SEC-02** No secrets in code | Done | Secrets come from user-secrets or environment variables. The API does not start without a JWT key. The git history was searched for keys, passwords and tokens: nothing found. | — |
 | **NFR-SEC-03** Server-side validation, no SQL injection | Done | FluentValidation on every draft; the public search checks its fields. All queries go through EF Core; the two raw SQL commands take only parameters. JSON bodies are limited to 1 MB. | `CreateDraftTests`, `VerifyManualTests`, `ApiSecurityTests` |
 | **NFR-SEC-04** Rate limits | Done | Per visitor IP and minute (an IPv6 /64 block counts as one visitor): public verify 30, login and 2FA 10, everything together 600. Over the limit: `429` with `Retry-After`. | `ApiSecurityTests`, `LoginTests`, `VerifyByTokenTests` |
-| **NFR-SEC-05** Errors hide details | Done | The API answers with Problem Details and no exception text. The portals show one plain page with a support code; the details are only in the server log. | `A_crash_shows_no_internal_detail`, `An_error_page_shows_no_internal_detail` |
-| **NFR-SEC-06** Security headers and anti-forgery | Done | Section 2. Every portal form needs an anti-forgery token; its cookie is `Secure`, `HttpOnly` and `SameSite=Strict`. | `PortalSecurityTests`, `AdminPortalTests` |
+| **NFR-SEC-05** Errors hide details | Done | The API answers with Problem Details and no exception text. The pages show one plain sentence; the details are only in the server log. | `A_crash_shows_no_internal_detail`, `An_error_page_shows_no_internal_detail` |
+| **NFR-SEC-06** Security headers and anti-forgery | Done | Section 2. The staff API needs the access token in a header, and another site cannot send that. Only refresh and logout work with a cookie alone: it is `__Host-`, `Secure`, `HttpOnly` and `SameSite=Strict`, and requests from another site are refused. | `StaticSiteTests`, `SessionTests`, `LoginTests` |
 
 Other points that were checked:
 
@@ -26,10 +26,12 @@ Other points that were checked:
 |---|---|
 | Every API endpoint needs a login, except a fixed list | Done. `Every_endpoint_needs_a_login_except_the_listed_ones` fails if a new endpoint is left open by mistake. |
 | Login does not tell which emails exist | Mostly. An unknown email gives the same answer and costs the same password check as a wrong password. **Known limit:** after 5 wrong passwords a real account answers "Account locked" (FR-AUTH-05, API design 2.1), and an unknown email does not. We keep it so that staff know why they cannot sign in; the limit of 10 tries a minute slows down guessing. |
-| Login cannot send the user to another site | Done. Only paths of the portal itself are accepted as `ReturnUrl`. |
+| Login cannot send the user to another site | Done. Only staff pages of this site are accepted as `returnUrl` (`web/tests/staff-session.spec.ts`). |
+| Scripts cannot take the long session | Done. The refresh token (7 days) is in a cookie that scripts cannot read. The access token (15 minutes) is only in the memory of the page, never in browser storage. **Known limit:** a script that runs inside our page could use the access token until it ends; the content policy stops such scripts. |
+| The staff API is not on the public address | Done. Nginx answers `/api` and `/staff` there with 404. They are open only on the admin address, which can be limited to the office network. |
 | Logs hold no passwords, tokens or student data | Done. Text from a QR that fails its signature check is not logged, because anyone can write it. |
 | Packages with known vulnerabilities | None (`dotnet list package --vulnerable --include-transitive`). |
-| Unescaped HTML in pages | None (`MarkupString` is not used). |
+| Unescaped HTML in pages | None (`dangerouslySetInnerHTML` is not used). |
 
 ---
 
@@ -47,11 +49,11 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 | `Permissions-Policy` | No camera, microphone or location | Misuse of device features |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Attacks from another window |
 
-**When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. Use a `.js` or `.css` file, or Blazor's own `@onclick`. In `web/` use `onClick` and Tailwind classes, never `style={...}`.
+**When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. In `web/` use `onClick` and Tailwind classes, never `style={...}`.
 
 **A page that needs the camera** (QR scan in the browser) must first get `camera=(self)` in `SecurityHeadersMiddleware`.
 
-**CORS is not turned on.** The admin portal calls the API from its own server, and the public pages have the same address as the API. Without CORS, other websites cannot read the API's answers.
+**CORS is not turned on.** All pages have the same address as the API. Without CORS, other websites cannot read the API's answers.
 
 ---
 
@@ -76,9 +78,9 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The others depend on the server.
 
 - [x] Set `AllowedHosts` to the real address in each app (now `*`).
-- [x] Set `ReverseProxy__KnownNetworks__0` to the Docker network. In the portals it makes them believe Nginx; in the API it makes it believe Nginx and the portals. Without it, all visitors share one rate limit, and each app logs a warning at start.
-- [x] Only Nginx may be reachable from the internet. The portal and API ports must stay inside the Docker network.
-- [x] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one the portals give no cookies, so no form works.
+- [x] Set `ReverseProxy__KnownNetworks__0` to the Docker network. It makes the API believe Nginx. Without it, all visitors share one rate limit, and the API logs a warning at start.
+- [x] Only Nginx may be reachable from the internet. The API port must stay inside the Docker network.
+- [x] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one, an older browser cannot renew the session.
 - [x] Nginx allows TLS 1.2 and 1.3 only.
 - [x] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
 - [x] The apps connect to the database as `certverify_app`, not as `postgres`.
@@ -86,7 +88,6 @@ The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The othe
 - [ ] Set up the nightly backup and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
 - [ ] Replace the self-signed HTTPS certificate with a real one.
 - [ ] Clear `DEMO_PASSWORD` before the first start, so a real server has no demo accounts.
-- [x] Save the portals' Data Protection keys in a volume, so a restart does not sign everyone out.
 
 Not built yet: an automatic secrets scan and package scan on every pull request. They belong to the CI pipeline (issue 30).
 

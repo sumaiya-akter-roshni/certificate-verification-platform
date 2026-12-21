@@ -20,7 +20,8 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 | `Microsoft.IdentityModel.JsonWebTokens` | 8.19.2 | Infrastructure | login tokens |
 | `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.16 | Api | checks the access token |
 | `QuestPDF` | 2026.9.2 | Infrastructure | certificate PDF |
-| `QRCoder` | 1.9.0 | Infrastructure, AdminPortal | QR images |
+| `QRCoder` | 1.9.0 | Infrastructure | QR images |
+| `qrcode.react` | see `web/package.json` | web | QR code for the authenticator app |
 | `MailKit` | 5.1.1 | Infrastructure | email |
 | `AutoMapper` | 16.3.0 | Application | entity to DTO |
 | `FluentValidation` | 12.2.0 | Application | input rules |

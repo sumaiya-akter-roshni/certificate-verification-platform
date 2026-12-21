@@ -7,6 +7,8 @@ namespace CertVerify.Api.IntegrationTests.Support;
 /// <summary>Calls the auth endpoints the way the admin portal does, handling the refresh cookie by hand.</summary>
 public static class AuthClient
 {
+    public const string CookieName = "__Host-refreshToken";
+
     public static Task<HttpResponseMessage> LoginAsync(this HttpClient client, string email, string password) =>
         client.PostAsJsonAsync("/api/v1/auth/login", new { email, password });
 
@@ -28,11 +30,11 @@ public static class AuthClient
         return (await AccessTokenAsync(response), RefreshTokenFrom(response)!);
     }
 
-    public static Task<HttpResponseMessage> RefreshAsync(this HttpClient client, string refreshToken) =>
-        client.SendAsync(WithCookie(HttpMethod.Post, "/api/v1/auth/refresh", refreshToken));
+    public static Task<HttpResponseMessage> RefreshAsync(this HttpClient client, string refreshToken, params (string Name, string Value)[] headers) =>
+        client.SendAsync(WithCookie(HttpMethod.Post, "/api/v1/auth/refresh", refreshToken, headers));
 
-    public static Task<HttpResponseMessage> LogoutAsync(this HttpClient client, string refreshToken) =>
-        client.SendAsync(WithCookie(HttpMethod.Post, "/api/v1/auth/logout", refreshToken));
+    public static Task<HttpResponseMessage> LogoutAsync(this HttpClient client, string refreshToken, params (string Name, string Value)[] headers) =>
+        client.SendAsync(WithCookie(HttpMethod.Post, "/api/v1/auth/logout", refreshToken, headers));
 
     public static Task<HttpResponseMessage> MeAsync(this HttpClient client, string accessToken)
     {
@@ -49,19 +51,23 @@ public static class AuthClient
 
     public static string? RefreshCookieHeader(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out var values)
-            ? values.FirstOrDefault(v => v.StartsWith("refreshToken=", StringComparison.Ordinal))
+            ? values.FirstOrDefault(v => v.StartsWith(CookieName + "=", StringComparison.Ordinal))
             : null;
 
     public static string? RefreshTokenFrom(HttpResponseMessage response)
     {
         var header = RefreshCookieHeader(response);
-        return header?["refreshToken=".Length..].Split(';')[0];
+        return header?[(CookieName.Length + 1)..].Split(';')[0];
     }
 
-    private static HttpRequestMessage WithCookie(HttpMethod method, string path, string refreshToken)
+    private static HttpRequestMessage WithCookie(HttpMethod method, string path, string refreshToken, (string Name, string Value)[] headers)
     {
         var request = new HttpRequestMessage(method, path);
-        request.Headers.Add("Cookie", $"refreshToken={refreshToken}");
+        request.Headers.Add("Cookie", $"{CookieName}={refreshToken}");
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.Add(name, value);
+        }
         return request;
     }
 }

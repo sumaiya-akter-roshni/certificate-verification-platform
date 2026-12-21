@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's Blazor pages. In the [plan](15_Three_Tier_Architecture_Plan.md), phase 3 builds these pages again in Next.js, and phase 5 builds what is **Open**.
+- "Done" describes today's Next.js pages in `web/`. Phase 5 of the [plan](15_Three_Tier_Architecture_Plan.md) builds what is **Open**.
 - The proposal itself is kept outside the repository.
 
 ---
@@ -62,10 +62,10 @@
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Login | **Done** | `AdminPortal/Components/Account/Login.razor`, `Infrastructure/Identity/AuthService.cs` | FR-AUTH-01 to 05, [#2] |
+| Login | **Done** | `web/components/staff/login-form.tsx`, `Infrastructure/Identity/AuthService.cs` | FR-AUTH-01 to 05, [#2] |
 | Roles | **Done** | Four roles. The API checks the role on every call | FR-AUTH-04, [#2] |
 | Staff accounts | **Open** | Today the set-up makes the first accounts | FR-AUTH-06, [#1] |
-| List of certificates | **Done** | `AdminPortal/Components/Pages/Certificates/CertificateList.razor` | FR-CERT-08, [#8] |
+| List of certificates | **Done** | `web/components/staff/certificate-list.tsx` | FR-CERT-08, [#8] |
 | Search | **Open** | By number, name, roll or registration number | FR-CERT-08, [#8] |
 | Filter | **Partly** | By status. Open: exam, year, institute. By issue date: no story | FR-CERT-08, [#8] |
 | Details page | **Partly** | Shows data, status, QR code and key name. The history is missing | FR-CERT-09, [#9] |

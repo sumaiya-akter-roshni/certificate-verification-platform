@@ -693,7 +693,7 @@
             "header": [
               {
                 "key": "Cookie",
-                "value": "refreshToken={{refreshToken}}"
+                "value": "__Host-refreshToken={{refreshToken}}"
               }
             ],
             "url": {
@@ -721,7 +721,7 @@
                 "header": [
                   {
                     "key": "Cookie",
-                    "value": "refreshToken={{refreshToken}}"
+                    "value": "__Host-refreshToken={{refreshToken}}"
                   }
                 ],
                 "url": {
@@ -778,7 +778,7 @@
             "header": [
               {
                 "key": "Cookie",
-                "value": "refreshToken={{refreshToken}}"
+                "value": "__Host-refreshToken={{refreshToken}}"
               }
             ],
             "url": {
@@ -806,7 +806,7 @@
                 "header": [
                   {
                     "key": "Cookie",
-                    "value": "refreshToken={{refreshToken}}"
+                    "value": "__Host-refreshToken={{refreshToken}}"
                   }
                 ],
                 "url": {

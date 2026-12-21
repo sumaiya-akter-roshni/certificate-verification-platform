@@ -12,7 +12,7 @@ namespace CertVerify.AdminPortal.Auth;
 public sealed class AuthApi(HttpClient http)
 {
     public const string ClientName = "CertVerifyApi";
-    private const string RefreshCookie = "refreshToken";
+    private const string RefreshCookie = "__Host-refreshToken";
     private const string GenericError = "Something went wrong. Please try again.";
     private const string InvalidCodeType = "https://verify.example/errors/invalid-code";
 
