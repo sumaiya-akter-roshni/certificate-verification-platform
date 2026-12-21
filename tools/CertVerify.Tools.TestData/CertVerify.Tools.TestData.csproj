@@ -13,4 +13,8 @@
     <PackageReference Include="CsvHelper" Version="34.1.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CertVerify.Application\CertVerify.Application.csproj" />
+  </ItemGroup>
+
 </Project>

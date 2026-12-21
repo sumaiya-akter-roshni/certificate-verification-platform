@@ -1,3 +1,4 @@
+using CertVerify.Application.BulkUploads;
 
 using CertVerify.Tools.TestData.Models;
 
@@ -21,7 +22,7 @@ public class ErrorDataGenerator
             expectations.Add(new ErrorExpectation
             {
                 RowNumber = errors.Count + 1,
-                Column = "GPA",
+                Column = UploadColumns.Gpa,
                 Mistake = "GPA exceeds maximum value: 5.50"
             });
         }
@@ -38,7 +39,7 @@ public class ErrorDataGenerator
             expectations.Add(new ErrorExpectation
             {
                 RowNumber = errors.Count + 1,
-                Column = "RollNo",
+                Column = UploadColumns.RollNo,
                 Mistake = "Duplicate roll number"
             });
         }
@@ -53,7 +54,7 @@ public class ErrorDataGenerator
             expectations.Add(new ErrorExpectation
             {
                 RowNumber = errors.Count + 1,
-                Column = "StudentName",
+                Column = UploadColumns.StudentName,
                 Mistake = "StudentName is empty"
             });
         }
@@ -68,7 +69,7 @@ public class ErrorDataGenerator
             expectations.Add(new ErrorExpectation
             {
                 RowNumber = errors.Count + 1,
-                Column = "DateOfBirth",
+                Column = UploadColumns.DateOfBirth,
                 Mistake = "Invalid date"
             });
         }
@@ -83,7 +84,7 @@ public class ErrorDataGenerator
             expectations.Add(new ErrorExpectation
             {
                 RowNumber = errors.Count + 1,
-                Column = "InstituteEIIN",
+                Column = UploadColumns.Eiin,
                 Mistake = "Invalid EIIN"
             });
         }

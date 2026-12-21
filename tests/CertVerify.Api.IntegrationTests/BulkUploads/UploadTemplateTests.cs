@@ -33,16 +33,32 @@ public class UploadTemplateTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_help_sheet_explains_every_column_with_an_example()
+    public async Task An_example_sheet_shows_one_filled_in_row()
     {
         var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
 
         var sheets = Workbook.Read(await issuer.GetByteArrayAsync(Template));
 
-        var (name, rows) = Assert.Single(sheets, sheet => sheet.Name == "Help");
-        Assert.Equal(["Column", "What to enter", "Example"], rows[0]);
+        // On its own sheet, because an upload reads only the first sheet: the example is never uploaded by mistake.
+        var (_, rows) = Assert.Single(sheets, sheet => sheet.Name == "Example");
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(Columns, rows[0]);
+        Assert.Equal(Columns.Length, rows[1].Length);
+        Assert.All(rows[1], cell => Assert.NotEmpty(cell));
+    }
+
+    [Fact]
+    public async Task A_help_sheet_says_what_to_enter_in_every_column()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+
+        var sheets = Workbook.Read(await issuer.GetByteArrayAsync(Template));
+
+        Assert.Equal(["Certificates", "Example", "Help"], sheets.Select(sheet => sheet.Name));
+        var rows = sheets[2].Rows;
+        Assert.Equal(["Column", "What to enter"], rows[0]);
         Assert.Equal(Columns, rows.Skip(1).Select(row => row[0]));
-        Assert.All(rows.Skip(1), row => Assert.True(row.Length == 3 && row.All(cell => cell.Length > 0), $"Row {string.Join(" | ", row)} is not filled in."));
+        Assert.All(rows.Skip(1), row => Assert.True(row.Length == 2 && row.All(cell => cell.Length > 0), $"Row {string.Join(" | ", row)} is not filled in."));
     }
 
     [Theory]

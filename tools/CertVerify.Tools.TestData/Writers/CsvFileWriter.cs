@@ -1,5 +1,4 @@
-
-using System.Globalization;
+using CertVerify.Application.BulkUploads;
 using CsvHelper;
 using CertVerify.Tools.TestData.Models;
 
@@ -12,12 +11,7 @@ public class CsvFileWriter
         using var writer = new StreamWriter(filePath);
         using var csv = CsvWriter.Create(writer);
 
-        WriteStudentHeader(csv);
-
-        foreach (var student in students)
-        {
-            WriteStudentRow(csv, student);
-        }
+        WriteRows(csv, students, withGpa: true);
     }
 
     public void WriteInstitutions(string filePath, List<Institution> institutions)
@@ -63,59 +57,24 @@ public class CsvFileWriter
         using var writer = new StreamWriter(filePath);
         using var csv = CsvWriter.Create(writer);
 
-        csv.WriteField("ExamType");
-        csv.WriteField("PassingYear");
-        csv.WriteField("RollNo");
-        csv.WriteField("RegistrationNo");
-        csv.WriteField("StudentName");
-        csv.WriteField("FatherName");
-        csv.WriteField("MotherName");
-        csv.WriteField("DateOfBirth");
-        csv.WriteField("Group");
-        csv.WriteField("InstituteEIIN");
+        WriteRows(csv, students, withGpa: false);
+    }
+
+    private static void WriteRows(CsvWriter csv, List<StudentRecord> students, bool withGpa)
+    {
+        foreach (var heading in UploadColumns.All.Where(column => withGpa || column.Name != UploadColumns.Gpa))
+        {
+            csv.WriteField(heading.Name);
+        }
         csv.EndRecord();
 
         foreach (var student in students)
         {
-            WriteStudentFieldsWithoutGPA(csv, student);
+            foreach (var (_, value) in StudentColumns.Of(student, withGpa))
+            {
+                csv.WriteField(value);
+            }
             csv.EndRecord();
         }
-    }
-
-    private static void WriteStudentHeader(CsvWriter csv)
-    {
-        csv.WriteField("ExamType");
-        csv.WriteField("PassingYear");
-        csv.WriteField("RollNo");
-        csv.WriteField("RegistrationNo");
-        csv.WriteField("StudentName");
-        csv.WriteField("FatherName");
-        csv.WriteField("MotherName");
-        csv.WriteField("DateOfBirth");
-        csv.WriteField("Group");
-        csv.WriteField("InstituteEIIN");
-        csv.WriteField("GPA");
-        csv.EndRecord();
-    }
-
-    private static void WriteStudentRow(CsvWriter csv, StudentRecord student)
-    {
-        WriteStudentFieldsWithoutGPA(csv, student);
-        csv.WriteField(student.GPA.ToString("F2", CultureInfo.InvariantCulture));
-        csv.EndRecord();
-    }
-
-    private static void WriteStudentFieldsWithoutGPA(CsvWriter csv, StudentRecord student)
-    {
-        csv.WriteField(student.ExamType);
-        csv.WriteField(student.PassingYear);
-        csv.WriteField(student.RollNo);
-        csv.WriteField(student.RegistrationNo);
-        csv.WriteField(student.StudentName);
-        csv.WriteField(student.FatherName);
-        csv.WriteField(student.MotherName);
-        csv.WriteField(student.DateOfBirth);
-        csv.WriteField(student.Group);
-        csv.WriteField(student.InstituteEIIN);
     }
 }

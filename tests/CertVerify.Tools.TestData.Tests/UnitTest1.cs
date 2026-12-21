@@ -80,7 +80,7 @@ public class UnitTest1
         Assert.Equal(10, expectations.Count(e => e.Column == "RollNo"));
         Assert.Equal(10, expectations.Count(e => e.Column == "StudentName"));
         Assert.Equal(10, expectations.Count(e => e.Column == "DateOfBirth"));
-        Assert.Equal(10, expectations.Count(e => e.Column == "InstituteEIIN"));
+        Assert.Equal(10, expectations.Count(e => e.Column == "EIIN"));
 
         Assert.Equal(Enumerable.Range(2, 50),
             expectations.Select(e => e.RowNumber));

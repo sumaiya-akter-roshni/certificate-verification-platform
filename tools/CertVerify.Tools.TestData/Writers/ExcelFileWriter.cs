@@ -1,4 +1,5 @@
 
+using CertVerify.Application.BulkUploads;
 using ClosedXML.Excel;
 using CertVerify.Tools.TestData.Models;
 
@@ -11,35 +12,33 @@ public class ExcelFileWriter
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("Students");
 
-        string[] headers =
+        var columns = UploadColumns.All;
+        for (int column = 0; column < columns.Count; column++)
         {
-            "ExamType", "PassingYear", "RollNo", "RegistrationNo",
-            "StudentName", "FatherName", "MotherName", "DateOfBirth",
-            "Group", "InstituteEIIN", "GPA"
-        };
-
-        for (int i = 0; i < headers.Length; i++)
-        {
-            worksheet.Cell(1, i + 1).Value = headers[i];
+            worksheet.Cell(1, column + 1).Value = columns[column].Name;
         }
 
         for (int i = 0; i < students.Count; i++)
         {
-            var student = students[i];
-            int row = i + 2;
-
-            worksheet.Cell(row, 1).Value = student.ExamType;
-            worksheet.Cell(row, 2).Value = student.PassingYear;
-            worksheet.Cell(row, 3).Value = student.RollNo;
-            worksheet.Cell(row, 4).Value = student.RegistrationNo;
-            worksheet.Cell(row, 5).Value = student.StudentName;
-            worksheet.Cell(row, 6).Value = student.FatherName;
-            worksheet.Cell(row, 7).Value = student.MotherName;
-            worksheet.Cell(row, 8).Value = student.DateOfBirth;
-            worksheet.Cell(row, 9).Value = student.Group;
-            worksheet.Cell(row, 10).Value = student.InstituteEIIN;
-            worksheet.Cell(row, 11).Value = student.GPA;
-            worksheet.Cell(row, 11).Style.NumberFormat.Format = "0.00";
+            int column = 1;
+            foreach (var (name, value) in StudentColumns.Of(students[i]))
+            {
+                var cell = worksheet.Cell(i + 2, column++);
+                // The year and the GPA as numbers, the way a person types them; everything else as text.
+                if (name == UploadColumns.Gpa)
+                {
+                    cell.Value = students[i].GPA;
+                    cell.Style.NumberFormat.Format = "0.00";
+                }
+                else if (name == UploadColumns.ExamYear)
+                {
+                    cell.Value = students[i].PassingYear;
+                }
+                else
+                {
+                    cell.Value = value;
+                }
+            }
         }
 
         worksheet.Columns().AdjustToContents();

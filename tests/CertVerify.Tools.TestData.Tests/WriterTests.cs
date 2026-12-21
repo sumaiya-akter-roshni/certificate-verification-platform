@@ -124,7 +124,8 @@ public class WriterTests
             var worksheet = workbook.Worksheet("Students");
 
             Assert.Equal("ExamType", worksheet.Cell(1, 1).GetString());
-            Assert.Equal("GPA", worksheet.Cell(1, 11).GetString());
+            Assert.Equal("GPA", worksheet.Cell(1, 7).GetString());
+            Assert.Equal("DateOfBirth", worksheet.Cell(1, 11).GetString());
             Assert.Equal(6, worksheet.LastRowUsed()!.RowNumber());
         }
         finally
