@@ -1,110 +1,82 @@
 @page "/"
-@using CertVerify.PublicPortal.Api
-@using CertVerify.PublicPortal.Components.Verify
-@inject VerifyApi Api
-@inject TimeProvider Clock
 
-<PageTitle>Verify a certificate · Dhaka Education Board</PageTitle>
+<PageTitle>Home · Dhaka Education Board</PageTitle>
 
-<h1 class="h3">Check if a certificate is genuine</h1>
-<p class="text-secondary">Free, no login, result in seconds. Scanning the QR code with a phone camera opens the result directly.</p>
+<section class="text-center py-5">
+    <div class="container">
+        <span class="badge bg-primary mb-3">Digital Certificate Verification</span>
 
-@if (checkedOne)
-{
-    <div class="mb-4">
-        <VerifyResultView Answer="answer" InvalidHint="@hint" />
-        <a href="@(ByRoll ? "/?by=roll" : "/")" class="btn btn-outline-primary mt-2">Verify another certificate</a>
+        <h1 class="display-5 fw-bold mb-3">
+            Verify Your Certificate with Confidence
+        </h1>
+
+        <p class="lead text-secondary mx-auto mb-4" style="max-width: 700px;">
+            Check the authenticity of your educational certificates
+            quickly and securely using our online verification platform.
+        </p>
+
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="/verify" class="btn btn-primary btn-lg">
+                Verify Certificate
+            </a>
+
+            <a href="/how-it-works" class="btn btn-outline-primary btn-lg">
+                How It Works
+            </a>
+        </div>
     </div>
-}
+</section>
 
-<nav aria-label="Ways to verify">
-    <ul class="nav nav-tabs">
-        <li class="nav-item"><a class="nav-link @(ByRoll ? "" : "active")" aria-current="@(ByRoll ? null : "page")" href="/">Certificate number</a></li>
-        <li class="nav-item"><a class="nav-link @(ByRoll ? "active" : "")" aria-current="@(ByRoll ? "page" : null)" href="/?by=roll">Exam + roll</a></li>
-    </ul>
-</nav>
+<section class="py-5 bg-light rounded">
+    <div class="container">
+        <h2 class="h3 text-center mb-4">Why Use Our Platform?</h2>
 
-<div class="card border-top-0 rounded-top-0">
-    <div class="card-body">
-        @if (!ByRoll)
-        {
-            <form method="get" action="/">
-                <label for="certificateNo" class="form-label">Certificate number</label>
-                <input id="certificateNo" name="certificateNo" class="form-control" required maxlength="32"
-                       placeholder="DEB-2026-0000001" value="@CertificateNo" autocomplete="off" />
-                <div class="form-text">Printed on the certificate under the title.</div>
-                <button type="submit" class="btn btn-primary mt-3">Verify</button>
-            </form>
-        }
-        else
-        {
-            <form method="post" @formname="search" @onsubmit="SearchAsync" action="/?by=roll">
-                <AntiforgeryToken />
-                <div class="row g-3">
-                    <div class="col-sm-6">
-                        <label for="examType" class="form-label">Exam</label>
-                        <select id="examType" name="Search.ExamType" class="form-select" required>
-                            @foreach (var exam in Exams)
-                            {
-                                <option value="@exam" selected="@(Search!.ExamType == exam)">@exam</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-sm-6">
-                        <label for="year" class="form-label">Year</label>
-                        <input id="year" name="Search.Year" type="number" class="form-control" required min="1990" max="@ThisYear" value="@Search!.Year" />
-                    </div>
-                    <div class="col-sm-6">
-                        <label for="rollNo" class="form-label">Roll</label>
-                        <input id="rollNo" name="Search.RollNo" class="form-control" required inputmode="numeric" pattern="\d{1,20}" maxlength="20" value="@Search!.RollNo" autocomplete="off" />
-                    </div>
-                    <div class="col-sm-6">
-                        <label for="registrationNo" class="form-label">Registration number</label>
-                        <input id="registrationNo" name="Search.RegistrationNo" class="form-control" required inputmode="numeric" pattern="\d{1,20}" maxlength="20" autocomplete="off" />
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center p-4">
+                        <h3 class="h5">Fast Verification</h3>
+                        <p class="text-secondary mb-0">
+                            Verify certificate information online
+                            without visiting an office.
+                        </p>
                     </div>
                 </div>
-                <div class="form-text mt-2">For privacy, the result never says which detail was wrong.</div>
-                <button type="submit" class="btn btn-primary mt-3">Verify</button>
-            </form>
-        }
+            </div>
+
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center p-4">
+                        <h3 class="h5">Secure Results</h3>
+                        <p class="text-secondary mb-0">
+                            Check certificate authenticity through
+                            the official verification process.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center p-4">
+                        <h3 class="h5">Easy to Access</h3>
+                        <p class="text-secondary mb-0">
+                            Access the verification service from
+                            your computer or mobile phone.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
-</div>
+</section>
 
-@code {
-    private static readonly string[] Exams = ["SSC", "HSC"];
-
-    [SupplyParameterFromQuery(Name = "by")]
-    private string? By { get; set; }
-
-    [SupplyParameterFromQuery(Name = "certificateNo")]
-    private string? CertificateNo { get; set; }
-
-    [SupplyParameterFromForm(FormName = "search")]
-    private ExamSearchForm? Search { get; set; }
-
-    private bool checkedOne;
-    private VerifyView? answer;
-    private string hint = "";
-
-    private bool ByRoll => By == "roll";
-
-    private int ThisYear => Clock.GetUtcNow().ToOffset(TimeSpan.FromHours(6)).Year;
-
-    protected override async Task OnInitializedAsync()
-    {
-        Search ??= new ExamSearchForm();
-        if (!ByRoll && !string.IsNullOrWhiteSpace(CertificateNo))
-        {
-            answer = await Api.ByNumberAsync(CertificateNo);
-            hint = "Check the certificate number.";
-            checkedOne = true;
-        }
-    }
-
-    private async Task SearchAsync()
-    {
-        answer = await Api.BySearchAsync(Search!);
-        hint = "Check the exam, year, roll and registration number.";
-        checkedOne = true;
-    }
-}
+<section class="text-center py-5">
+    <h2 class="h3 mb-3">Ready to Verify Your Certificate?</h2>
+    <p class="text-secondary">
+        Start your certificate verification today.
+    </p>
+    <a href="/verify" class="btn btn-primary">
+        Start Verification
+    </a>
+</section>
