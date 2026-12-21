@@ -21,7 +21,7 @@ const long MaxRequestBytes = 1024 * 1024;
 
 builder.AddWebSecurity();
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = MaxRequestBytes);
-builder.Services.AddOpenApi();
+builder.Services.AddApiDocumentation();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
@@ -33,11 +33,11 @@ builder.Services.AddApiRateLimits(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseWebSecurity(ContentPolicies.Api);
+app.UseWebSecurity(app.Environment.IsDevelopment() ? ApiDocumentation.ContentPolicy : ContentPolicies.Api);
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseApiDocumentation();
 }
 else
 {

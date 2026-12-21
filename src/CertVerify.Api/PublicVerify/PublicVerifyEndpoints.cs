@@ -21,11 +21,11 @@ internal static class PublicVerifyEndpoints
     {
         var group = app.MapGroup("/api/v1/public").WithTags("Public verify").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy);
 
-        group.MapGet("/verify/{token}", VerifyByTokenAsync);
-        group.MapGet("/verify", VerifyByNumberAsync);
+        group.MapGet("/verify/{token}", VerifyByTokenAsync).WithSummary("By the token in the QR link").Produces<VerifyResponse>();
+        group.MapGet("/verify", VerifyByNumberAsync).WithSummary("By certificate number").Produces<VerifyResponse>();
         // POST, so the registration number is never written into URLs or server logs.
-        group.MapPost("/verify/search", VerifyBySearchAsync);
-        group.MapPost("/verify/qr", VerifyByQrAsync);
+        group.MapPost("/verify/search", VerifyBySearchAsync).WithSummary("By exam type, year, roll and registration number").Produces<VerifyResponse>();
+        group.MapPost("/verify/qr", VerifyByQrAsync).WithSummary("By the text inside the QR").Produces<VerifyResponse>();
 
         return app;
     }

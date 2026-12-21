@@ -24,16 +24,16 @@ internal static class CertificateEndpoints
     {
         var group = app.MapGroup("/api/v1/certificates").WithTags("Certificates").RequireAuthorization();
 
-        group.MapGet("", ListAsync);
-        group.MapGet("/{id:guid}", GetAsync);
-        group.MapPost("", CreateDraftAsync).RequireAuthorization(StaffRoles.Issuer);
-        group.MapPut("/{id:guid}", UpdateDraftAsync).RequireAuthorization(StaffRoles.Issuer);
-        group.MapDelete("/{id:guid}", DeleteDraftAsync).RequireAuthorization(StaffRoles.Issuer);
-        group.MapPost("/{id:guid}/submit", SubmitDraftAsync).RequireAuthorization(StaffRoles.Issuer);
-        group.MapPost("/{id:guid}/approve", ApproveAsync).RequireAuthorization(StaffRoles.Approver);
-        group.MapPost("/{id:guid}/reject", RejectAsync).RequireAuthorization(StaffRoles.Approver);
-        group.MapGet("/{id:guid}/qr.png", QrPngAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover);
-        group.MapGet("/{id:guid}/certificate.pdf", PdfAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover);
+        group.MapGet("", ListAsync).WithSummary("List, newest first. status: Draft, PendingApproval, Issued or Revoked").Produces<PagedResult<CertificateSummary>>();
+        group.MapGet("/{id:guid}", GetAsync).WithSummary("One certificate. The ETag header is needed to edit it").Produces<CertificateDetails>();
+        group.MapPost("", CreateDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: create a draft").Produces<StatusResponse>(StatusCodes.Status201Created);
+        group.MapPut("/{id:guid}", UpdateDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: edit your own draft. Send the ETag in If-Match").Produces<StatusResponse>();
+        group.MapDelete("/{id:guid}", DeleteDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: delete your own draft").Produces(StatusCodes.Status204NoContent);
+        group.MapPost("/{id:guid}/submit", SubmitDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: send a draft for approval").Produces<StatusResponse>();
+        group.MapPost("/{id:guid}/approve", ApproveAsync).RequireAuthorization(StaffRoles.Approver).WithSummary("Approver: sign and issue. Never your own draft").Produces<ApprovedResponse>();
+        group.MapPost("/{id:guid}/reject", RejectAsync).RequireAuthorization(StaffRoles.Approver).WithSummary("Approver: send back with a reason").Produces<StatusResponse>();
+        group.MapGet("/{id:guid}/qr.png", QrPngAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover).WithSummary("QR image of an issued certificate").Produces(StatusCodes.Status200OK, contentType: "image/png");
+        group.MapGet("/{id:guid}/certificate.pdf", PdfAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover).WithSummary("PDF of an issued certificate").Produces(StatusCodes.Status200OK, contentType: "application/pdf");
 
         return app;
     }

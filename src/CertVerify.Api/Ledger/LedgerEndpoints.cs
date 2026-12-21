@@ -28,11 +28,11 @@ internal static class LedgerEndpoints
         var group = app.MapGroup("/api/v1/ledger").WithTags("Ledger");
 
         group.MapGet("/health", async (ILedgerChecks checks, IMapper mapper, CancellationToken ct) => TypedResults.Ok(ToResponse(await checks.LatestAsync(ct), mapper)))
-            .RequireAuthorization(StaffRoles.Auditor);
+            .RequireAuthorization(StaffRoles.Auditor).WithSummary("Auditor: the last ledger check");
 
         group.MapPost("/check", async (CheckLedgerHandler handler, ICurrentUser user, IMapper mapper, CancellationToken ct) =>
                 TypedResults.Ok(ToResponse(await handler.HandleAsync(user.UserId, ct), mapper)))
-            .RequireAuthorization(StaffRoles.SuperAdmin);
+            .RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: check the whole ledger now");
 
         return app;
     }

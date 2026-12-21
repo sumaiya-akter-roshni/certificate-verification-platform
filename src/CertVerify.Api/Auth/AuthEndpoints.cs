@@ -13,14 +13,14 @@ internal static class AuthEndpoints
     {
         var auth = app.MapGroup("/api/v1/auth").WithTags("Auth").AllowAnonymous();
 
-        auth.MapPost("/login", LoginAsync).RequireRateLimiting(RateLimits.LoginPolicy);
-        auth.MapPost("/2fa", VerifyTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy);
-        auth.MapPost("/2fa/setup", GetTwoFactorSetupAsync).RequireRateLimiting(RateLimits.LoginPolicy);
-        auth.MapPost("/2fa/enable", EnableTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy);
-        auth.MapPost("/refresh", RefreshAsync);
-        auth.MapPost("/logout", LogoutAsync);
+        auth.MapPost("/login", LoginAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("Step 1: email and password").Produces<LoginResponse>();
+        auth.MapPost("/2fa", VerifyTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("Step 2: the 6-digit code; returns the access token").Produces<AccessTokenResponse>();
+        auth.MapPost("/2fa/setup", GetTwoFactorSetupAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("First login: get the key for the authenticator app").Produces<TwoFactorSetupResponse>();
+        auth.MapPost("/2fa/enable", EnableTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("First login: confirm the first code; returns the access token").Produces<AccessTokenResponse>();
+        auth.MapPost("/refresh", RefreshAsync).WithSummary("New access token from the refresh cookie").Produces<AccessTokenResponse>();
+        auth.MapPost("/logout", LogoutAsync).WithSummary("End the session").Produces(StatusCodes.Status204NoContent);
 
-        app.MapGet("/api/v1/me", MeAsync).WithTags("Auth").RequireAuthorization();
+        app.MapGet("/api/v1/me", MeAsync).WithTags("Auth").RequireAuthorization().WithSummary("Who is logged in").Produces<MeResponse>();
         return app;
     }
 
