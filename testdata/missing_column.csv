@@ -1,2 +1,21 @@
 ExamType,PassingYear,RollNo,RegistrationNo,StudentName,FatherName,MotherName,DateOfBirth,Group,InstituteEIIN
-HSC,2019,000501,4455290097,Fahim Khan,Maliha Chowdhury,Farzana Chowdhury,2002-01-01,Science,108021,SSC,2018,000502,3007490625,Adnan Ahmed,Maliha Rahman,Adnan Hasan,2004-01-01,BusinessStudies,108024,HSC,2017,000503,7770607867,Nabila Ahmed,Ishrat Islam,Nabila Rahman,2003-01-01,BusinessStudies,108029,HSC,2020,000504,9489090428,Zarif Hossain,Fahim Rahman,Farzana Hossain,2000-01-01,Science,108003,SSC,2016,000505,5751883099,Rumana Chowdhury,Rumana Khan,Zarif Islam,2001-01-01,BusinessStudies,108007,HSC,2026,000506,2614421276,Sajid Hossain,Fahim Ahmed,Sajid Islam,2006-01-01,Humanities,108027,SSC,2016,000507,3872621829,Zarif Hossain,Sajid Akter,Farzana Rahman,1999-01-01,Science,108018,SSC,2025,000508,9598758784,Sajid Hasan,Ishrat Khan,Sajid Islam,2009-01-01,Humanities,108023,HSC,2023,000509,5388363361,Farzana Khan,Sajid Hasan,Ishrat Ahmed,2004-01-01,Humanities,108005,HSC,2018,000510,1041033557,Rumana Khan,Rumana Chowdhury,Sajid Hasan,2001-01-01,Science,108022,HSC,2021,000511,5689780266,Fahim Hossain,Rumana Hossain,Adnan Chowdhury,2006-01-01,Science,108014,HSC,2020,000512,1936305825,Fahim Rahman,Adnan Chowdhury,Sajid Akter,2000-01-01,Science,108019,SSC,2025,000513,1371104853,Adnan Chowdhury,Ishrat Akter,Araf Rahman,2010-01-01,Science,108007,SSC,2015,000514,4912099725,Sajid Islam,Rumana Hasan,Fahim Khan,1997-01-01,BusinessStudies,108018,HSC,2021,000515,9059229063,Farzana Khan,Farzana Rahman,Sajid Rahman,2001-01-01,Science,108025,SSC,2020,000516,4477798373,Zarif Chowdhury,Adnan Rahman,Zarif Akter,2002-01-01,Humanities,108008,HSC,2025,000517,7210603130,Zarif Rahman,Zarif Islam,Fahim Hasan,2011-01-01,Humanities,108006,SSC,2020,000518,4135083986,Nabila Hasan,Sajid Khan,Adnan Chowdhury,2004-01-01,Humanities,108025,SSC,2026,000519,1736262410,Sajid Islam,Sajid Rahman,Adnan Chowdhury,2008-01-01,Humanities,108029,HSC,2025,000520,2587703771,Adnan Hasan,Nabila Hasan,Zarif Hossain,2009-01-01,Science,108005
+HSC,2019,000501,4455290097,Fahim Khan,Maliha Chowdhury,Farzana Chowdhury,2002-01-01,Science,108021
+SSC,2018,000502,3007490625,Adnan Ahmed,Maliha Rahman,Adnan Hasan,2004-01-01,BusinessStudies,108024
+HSC,2017,000503,7770607867,Nabila Ahmed,Ishrat Islam,Nabila Rahman,2003-01-01,BusinessStudies,108029
+HSC,2020,000504,9489090428,Zarif Hossain,Fahim Rahman,Farzana Hossain,2000-01-01,Science,108003
+SSC,2016,000505,5751883099,Rumana Chowdhury,Rumana Khan,Zarif Islam,2001-01-01,BusinessStudies,108007
+HSC,2026,000506,2614421276,Sajid Hossain,Fahim Ahmed,Sajid Islam,2006-01-01,Humanities,108027
+SSC,2016,000507,3872621829,Zarif Hossain,Sajid Akter,Farzana Rahman,1999-01-01,Science,108018
+SSC,2025,000508,9598758784,Sajid Hasan,Ishrat Khan,Sajid Islam,2009-01-01,Humanities,108023
+HSC,2023,000509,5388363361,Farzana Khan,Sajid Hasan,Ishrat Ahmed,2004-01-01,Humanities,108005
+HSC,2018,000510,1041033557,Rumana Khan,Rumana Chowdhury,Sajid Hasan,2001-01-01,Science,108022
+HSC,2021,000511,5689780266,Fahim Hossain,Rumana Hossain,Adnan Chowdhury,2006-01-01,Science,108014
+HSC,2020,000512,1936305825,Fahim Rahman,Adnan Chowdhury,Sajid Akter,2000-01-01,Science,108019
+SSC,2025,000513,1371104853,Adnan Chowdhury,Ishrat Akter,Araf Rahman,2010-01-01,Science,108007
+SSC,2015,000514,4912099725,Sajid Islam,Rumana Hasan,Fahim Khan,1997-01-01,BusinessStudies,108018
+HSC,2021,000515,9059229063,Farzana Khan,Farzana Rahman,Sajid Rahman,2001-01-01,Science,108025
+SSC,2020,000516,4477798373,Zarif Chowdhury,Adnan Rahman,Zarif Akter,2002-01-01,Humanities,108008
+HSC,2025,000517,7210603130,Zarif Rahman,Zarif Islam,Fahim Hasan,2011-01-01,Humanities,108006
+SSC,2020,000518,4135083986,Nabila Hasan,Sajid Khan,Adnan Chowdhury,2004-01-01,Humanities,108025
+SSC,2026,000519,1736262410,Sajid Islam,Sajid Rahman,Adnan Chowdhury,2008-01-01,Humanities,108029
+HSC,2025,000520,2587703771,Adnan Hasan,Nabila Hasan,Zarif Hossain,2009-01-01,Science,108005
