@@ -1,6 +1,7 @@
 using System.Globalization;
 using CertVerify.Application.BulkUploads;
 using CertVerify.Application.Certificates;
+using CertVerify.Application.MasterData;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Exams;
 
@@ -46,6 +47,19 @@ public class UploadColumnsTests
         Assert.True(Enum.TryParse<StudentGroup>(Example(UploadColumns.StudentGroup), ignoreCase: false, out _));
         Assert.Matches("^[0-9]{6}$", Example(UploadColumns.Eiin));
         Assert.InRange(int.Parse(Example(UploadColumns.ExamYear), CultureInfo.InvariantCulture), 2000, DateTime.UtcNow.Year);
+    }
+
+    [Fact]
+    public void The_help_text_takes_its_limits_from_the_rules_so_it_cannot_drift()
+    {
+        string Rule(string column) => UploadColumns.All.Single(c => c.Name == column).Rule;
+
+        Assert.Contains($"up to {DraftFieldsValidator.IdMaxDigits}", Rule(UploadColumns.RollNo));
+        Assert.Contains($"up to {DraftFieldsValidator.IdMaxDigits}", Rule(UploadColumns.RegistrationNo));
+        Assert.Contains($"at least {DraftFieldsValidator.MinimumAgeAtExam} years", Rule(UploadColumns.DateOfBirth));
+        Assert.Contains($"{InstitutionFieldsValidator.EiinLength}-digit", Rule(UploadColumns.Eiin));
+        Assert.All(Enum.GetNames<StudentGroup>(), group => Assert.Contains(group, Rule(UploadColumns.StudentGroup)));
+        Assert.All(Enum.GetNames<ExamType>(), type => Assert.Contains(type.ToUpperInvariant(), Rule(UploadColumns.ExamType)));
     }
 
     [Fact]

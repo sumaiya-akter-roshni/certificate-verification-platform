@@ -66,8 +66,7 @@ test("the list filters by status and goes to other pages", async ({ page }) => {
 });
 
 test("an Issuer downloads the upload template from the list", async ({ page }) => {
-  let answer = problem(503, "unavailable", "The template cannot be made right now.");
-  const api = await fakeStaffApi(page, ["Issuer"], { "GET /bulk-uploads/template": () => answer });
+  const api = await fakeStaffApi(page, ["Issuer"], { "GET /bulk-uploads/template": problem(503, "unavailable", "The template cannot be made right now.") });
   await page.goto("/staff/certificates/");
   const button = page.getByRole("button", { name: "Download the upload template" });
 
@@ -75,10 +74,18 @@ test("an Issuer downloads the upload template from the list", async ({ page }) =
   const message = page.getByRole("alert").filter({ hasText: "The template cannot be made right now." });
   await expect(message).toBeVisible();
 
-  answer = { body: Buffer.from("PK"), headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } };
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  api.answers["GET /bulk-uploads/template"] = async () => {
+    await held;
+    return { body: Buffer.from("PK"), headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } };
+  };
   const download = page.waitForEvent("download");
   await button.click();
+  await expect(page.getByRole("button", { name: "Preparing…" })).toBeDisabled();
+  release();
   expect((await download).suggestedFilename()).toBe("certificate-upload-template.xlsx");
+  await expect(button).toBeEnabled();
   await expect(message).toHaveCount(0);
   expect(api.calls.filter((call) => call.path === "/bulk-uploads/template")).toHaveLength(2);
 });

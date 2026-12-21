@@ -49,7 +49,7 @@ export function CertificateList() {
           <div className="flex flex-wrap gap-2">
             {/* US-11: the columns of a bulk upload. Uploading the file comes with US-12. */}
             <button type="button" disabled={template.isBusy} onClick={() => void template.download(getUploadTemplate, "certificate-upload-template.xlsx")} className="button-outline">
-              Download the upload template
+              {template.isBusy ? "Preparing…" : "Download the upload template"}
             </button>
             <Link href="/staff/certificates/new/" className="button">+ New certificate draft</Link>
           </div>

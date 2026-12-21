@@ -1,4 +1,7 @@
 using CertVerify.Application.Certificates;
+using CertVerify.Application.MasterData;
+using ExamTypes = CertVerify.Domain.Exams.ExamType;
+using Groups = CertVerify.Domain.Certificates.StudentGroup;
 
 namespace CertVerify.Application.BulkUploads;
 
@@ -30,16 +33,23 @@ public static class UploadColumns
 
     public static IReadOnlyList<UploadColumn> All { get; } =
     [
-        new(ExamType, "SSC or HSC.", "SSC"),
+        new(ExamType, $"{OneOf(Enum.GetNames<ExamTypes>().Select(type => type.ToUpperInvariant()))}.", "SSC"),
         new(ExamYear, "The year of the exam. The exam must be listed under Exams and institutes, where a Super Admin adds it.", "2026"),
-        new(Eiin, "The 6-digit EIIN of the institute. It must be listed under Exams and institutes, where a Super Admin adds it.", "100417", IsText: true),
-        new(RollNo, "Digits only, up to 20. A roll number appears once in an exam.", "104520", IsText: true),
-        new(RegistrationNo, "Digits only, up to 20.", "2122334455", IsText: true),
-        new(StudentGroup, "Science, Humanities or BusinessStudies.", "Science"),
+        new(Eiin, $"The {InstitutionFieldsValidator.EiinLength}-digit EIIN of the institute. It must be listed under Exams and institutes, where a Super Admin adds it.", "100417", IsText: true),
+        new(RollNo, $"Digits only, up to {DraftFieldsValidator.IdMaxDigits}. A roll number appears once in an exam.", "104520", IsText: true),
+        new(RegistrationNo, $"Digits only, up to {DraftFieldsValidator.IdMaxDigits}.", "2122334455", IsText: true),
+        new(StudentGroup, $"{OneOf(Enum.GetNames<Groups>())}.", "Science"),
         new(Gpa, FormattableString.Invariant($"From {DraftFieldsValidator.MinGpa:0.00} to {DraftFieldsValidator.MaxGpa:0.00}, with at most 2 decimal places."), "4.83"),
         new(StudentName, NameRule, "Nusrat Jahan"),
         new(FatherName, NameRule, "Abdul Karim"),
         new(MotherName, NameRule, "Salma Begum"),
-        new(DateOfBirth, "Year-month-day, at least 10 years before today.", "2010-05-14", IsText: true),
+        new(DateOfBirth, $"Year-month-day, at least {DraftFieldsValidator.MinimumAgeAtExam} years before today.", "2010-05-14", IsText: true),
     ];
+
+    /// <summary>"A, B or C".</summary>
+    private static string OneOf(IEnumerable<string> names)
+    {
+        var list = names.ToList();
+        return list.Count == 1 ? list[0] : $"{string.Join(", ", list[..^1])} or {list[^1]}";
+    }
 }

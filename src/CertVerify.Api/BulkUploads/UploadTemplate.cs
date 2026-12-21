@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Security;
 using System.Text;
@@ -15,11 +16,15 @@ internal static class UploadTemplate
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     public const string FileName = "certificate-upload-template.xlsx";
 
-    // Cell formats in styles.xml: 0 normal, 1 bold heading, 2 text ("@"), so Excel keeps a value as typed.
+    // Cell formats in styles.xml: 0 normal, 1 bold heading, 2 text ("@"), so Excel keeps a value as typed, 3 wrapped text.
     private const int Bold = 1;
     private const int Text = 2;
+    private const int Wrap = 3;
 
-    public static byte[] Create()
+    /// <summary>The file. It never changes while the API runs, so it is made once.</summary>
+    public static byte[] File { get; } = Create();
+
+    private static byte[] Create()
     {
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
@@ -68,10 +73,11 @@ internal static class UploadTemplate
                   <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
                   <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
                   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-                  <cellXfs count="3">
+                  <cellXfs count="4">
                     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
                     <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
                     <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+                    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
                   </cellXfs>
                   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
                 </styleSheet>
@@ -85,14 +91,17 @@ internal static class UploadTemplate
             Add(zip, "xl/worksheets/sheet2.xml", Sheet(widths, formats, [headings, [.. columns.Select(column => column.Example)]]));
             Add(zip, "xl/worksheets/sheet3.xml", Sheet(
                 [16, 90],
-                [0, 0],
+                [0, Wrap],
                 [["Column", "What to enter"], .. columns.Select(column => new[] { column.Name, column.Rule })]));
         }
         return memory.ToArray();
     }
 
-    /// <summary>A sheet whose first row is a bold heading that stays in view. <paramref name="formats"/>: one per column.</summary>
-    private static string Sheet(IEnumerable<int> widths, IEnumerable<int> formats, IReadOnlyList<string[]> rows)
+    /// <summary>
+    /// A sheet whose first row is a bold heading that stays in view. <paramref name="formats"/>: one per column, for
+    /// its empty cells and its filled ones. A value that reads as a number, in a column that is not text, is a number.
+    /// </summary>
+    private static string Sheet(int[] widths, int[] formats, IReadOnlyList<string[]> rows)
     {
         var sheet = new StringBuilder("""
             <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -100,9 +109,9 @@ internal static class UploadTemplate
             <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
             <cols>
             """);
-        foreach (var (width, format, index) in widths.Zip(formats, (width, format) => (width, format)).Select((pair, index) => (pair.width, pair.format, index + 1)))
+        for (var column = 0; column < widths.Length; column++)
         {
-            sheet.Append($"""<col min="{index}" max="{index}" width="{width}" customWidth="1" style="{format}"/>""");
+            sheet.Append($"""<col min="{column + 1}" max="{column + 1}" width="{widths[column]}" customWidth="1" style="{formats[column]}"/>""");
         }
         sheet.Append("</cols><sheetData>");
         for (var row = 0; row < rows.Count; row++)
@@ -110,8 +119,13 @@ internal static class UploadTemplate
             sheet.Append($"""<row r="{row + 1}">""");
             for (var column = 0; column < rows[row].Length; column++)
             {
-                var style = row == 0 ? $" s=\"{Bold}\"" : "";
-                sheet.Append($"""<c r="{ColumnName(column + 1)}{row + 1}"{style} t="inlineStr"><is><t>{SecurityElement.Escape(rows[row][column])}</t></is></c>""");
+                var value = rows[row][column];
+                var format = row == 0 ? Bold : formats[column];
+                var reference = $"{ColumnName(column + 1)}{row + 1}";
+                var style = format == 0 ? "" : $" s=\"{format}\"";
+                sheet.Append(row > 0 && format != Text && decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _)
+                    ? $"""<c r="{reference}"{style}><v>{value}</v></c>"""
+                    : $"""<c r="{reference}"{style} t="inlineStr"><is><t>{SecurityElement.Escape(value)}</t></is></c>""");
             }
             sheet.Append("</row>");
         }

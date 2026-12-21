@@ -15,5 +15,5 @@ internal static class BulkUploadEndpoints
         return app;
     }
 
-    private static IResult DownloadTemplate() => Results.File(UploadTemplate.Create(), UploadTemplate.ContentType, UploadTemplate.FileName);
+    private static IResult DownloadTemplate() => Results.File(UploadTemplate.File, UploadTemplate.ContentType, UploadTemplate.FileName);
 }
