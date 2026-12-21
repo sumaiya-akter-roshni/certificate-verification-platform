@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
@@ -25,6 +26,11 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <!-- The upload files of tools/CertVerify.Tools.TestData, read by the tests of the file reader. -->
+  <ItemGroup>
+    <None Include="..\..\testdata\*.csv;..\..\testdata\*.xlsx" LinkBase="testdata" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
