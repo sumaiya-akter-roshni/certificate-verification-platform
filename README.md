@@ -6,8 +6,8 @@ Advanced .NET course project.
 
 ## How it works
 
-- Every issued certificate is **digitally signed** (ECDSA P-256) with the Board's private key, kept in Azure Key Vault.
-- The certificate's **QR code** carries the public data and the signature, so the mobile app can verify it offline.
+- Every issued certificate is **digitally signed** (ECDSA P-256) with the Board's private key. Today the API reads that key from a secret setting; a key vault is planned.
+- The certificate's **QR code** carries the public data and the signature, so a phone can verify it offline (the mobile app is planned).
 - Every issue and revoke event goes into a **hash-chained ledger**. Changing any old record breaks the chain, and a nightly job detects it.
 - **Maker–checker:** one staff member creates a certificate, a different one approves it.
 
@@ -21,14 +21,15 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 | Database | PostgreSQL 16, EF Core 10 |
 | Public site | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
 | Admin portal | Blazor, moves to Next.js next |
-| Mobile app | .NET MAUI, ZXing.Net.Maui |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
-| Background jobs | Hangfire |
-| Cache and rate limiting | Redis |
-| File storage | MinIO / Azure Blob |
-| Logging | Serilog, Seq |
-| Tests | xUnit, Moq, FluentAssertions, Testcontainers, Playwright |
-| Delivery | Docker, GitHub Actions, Nginx |
+| Nightly ledger check | .NET `BackgroundService` in `CertVerify.Worker` |
+| Rate limiting | ASP.NET Core rate limiter, in memory |
+| PDF and QR code | QuestPDF, QRCoder |
+| Tests | xUnit, Testcontainers |
+| Delivery | Docker, Nginx |
+| Planned, not built yet | Mobile app (.NET MAUI), key vault, file storage for bulk upload, GitHub Actions |
+
+**Next step:** Next.js for the staff pages too, and SQL Server for the database, in [document 15](docs/15_Three_Tier_Architecture_Plan.md). The table above is what the code uses today.
 
 ## Documents
 
@@ -46,6 +47,18 @@ Read these on GitHub (click to open):
 | 10 | [Backup and restore](docs/10_Backup_and_Restore.md) |
 | 12 | [Deployment with Docker](docs/12_Deployment.md) |
 | 13 | [Postman collection](docs/13_Postman.md) |
+| 14 | [Solution research](docs/14_Solution_Research.md): the options that were compared, with sources |
+| 15 | [3-tier architecture plan](docs/15_Three_Tier_Architecture_Plan.md): Next.js, ASP.NET Core API, SQL Server |
+| 16 | [Proposal traceability](docs/16_Proposal_Traceability.md): every module of the proposal and its status |
+
+Guides for daily work:
+
+| Guide | For |
+|---|---|
+| [Contributing](docs/CONTRIBUTING.md) | Developers: set-up, commands, settings, tests |
+| [Runbook](docs/RUNBOOK.md) | Whoever runs the platform: checks, updates, problems |
+| [Code maps](docs/CODEMAPS/architecture.md) | A short map of the code, one page per part |
+| [Decision records](docs/adr/README.md) | Why each big choice was made |
 
 Download these and open them on your computer (GitHub cannot preview them):
 
@@ -149,7 +162,7 @@ dotnet run --project src/CertVerify.Worker
 
 Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
 
-The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
+The admin portal passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
 
 AutoMapper runs without a license key but logs a warning. To remove it, get a key from [automapper.io](https://automapper.io) and set it in the `AUTOMAPPER_LICENSE_KEY` environment variable, never in the code.
 
@@ -166,12 +179,15 @@ The migration also creates the `certverify_app` database role. It can read and a
 | `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, and the old Blazor PublicPortal |
 | `web/` | The public site in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
-| `deploy/` | Database backup and restore scripts |
+| `deploy/` | Docker Compose files, Nginx, first set-up, database backup and restore |
+| `postman/` | Postman collection for the API |
 
 The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI workload.
 
 ## Status
 
-Planning and design are done. Implementation has started with the solution structure.
+The main path works from start to end: log in with 2FA, create a draft, approve and sign it, download the PDF and QR code, verify it in public, and check the ledger every night. 11 of the 27 user stories are done.
+
+Still open: revoking, search, bulk upload, staff accounts, the audit log page and the mobile app. [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
 
 Work is tracked on the [project board](https://github.com/users/sumaiya-akter-roshni/projects/1): 27 user stories and 4 setup tasks, split into 6 sprints. Each user story is an [issue](../../issues) with the same number (US-06 is issue #6).

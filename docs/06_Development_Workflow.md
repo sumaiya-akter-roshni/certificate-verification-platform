@@ -4,7 +4,7 @@
 **Document:** 06 — How work is planned, written, tested, reviewed and merged
 **Board:** [GitHub project board](https://github.com/users/sumaiya-akter-roshni/projects/1)
 
-Every change follows the same path: **issue → branch → commits → pull request → checks → merge → card moves to Done**. Nothing goes into `main` without a pull request and green checks.
+Every change follows the same path: **issue → branch → commits → pull request → checks → merge → card moves to Done**. Nothing goes into `main` without a pull request and passing tests. There is no automatic build yet ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)), so everyone runs the tests on their own computer. Set-up, commands and settings are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -16,7 +16,7 @@ flowchart LR
     B --> C["Create branch<br/>feature/6-approve"]
     C --> D["Write tests,<br/>then code"]
     D --> E["Push and open<br/>pull request"]
-    E --> F{"CI green and<br/>DoD checklist done?"}
+    E --> F{"Tests pass and<br/>DoD checklist done?"}
     F -- no --> D
     F -- yes --> G["Squash merge<br/>into main"]
     G --> H["Issue closes,<br/>card → Done"]
@@ -26,7 +26,7 @@ flowchart LR
 2. **Branch** from the latest `main` (section 2).
 3. **Write the test first**, watch it fail, then write the code that makes it pass (section 5).
 4. **Push and open a pull request.** The description says `Closes #6`. The PR template fills in the Definition of Done checklist.
-5. **Checks:** GitHub Actions builds, runs every test and checks coverage. Fix until green.
+5. **Checks:** run `dotnet build` and `dotnet test` on your computer and fix what fails. Later, GitHub Actions will do this on every pull request and also check coverage ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)).
 6. **Review:** go through the PR diff line by line on GitHub, as if someone else wrote it. Tick the checklist.
 7. **Squash merge.** The branch is deleted, issue #6 closes, and its card moves to Done on its own.
 
@@ -98,7 +98,7 @@ A card is Done only when **all** of these are true. The same list is in the pull
 **Tested**
 - [ ] Unit tests for the new rules (Domain, Application).
 - [ ] Integration test for each new or changed endpoint (real PostgreSQL via Testcontainers).
-- [ ] All tests pass in CI; line coverage of changed projects ≥ 80%.
+- [ ] All tests pass (in CI, once it exists); line coverage of changed projects ≥ 80%.
 
 **Safe**
 - [ ] Every new endpoint has the right role policy; public endpoints return public fields only.
@@ -121,12 +121,12 @@ A card is Done only when **all** of these are true. The same list is in the pull
 
 | Level | What it tests | Tools | Runs |
 |---|---|---|---|
-| **Unit** | Domain rules (status changes, maker–checker), validators, canonical JSON and signature code, ledger hash chain. No database, no network. | xUnit, FluentAssertions, Moq | Every build, seconds |
+| **Unit** | Domain rules (status changes, maker–checker), validators, canonical JSON and signature code, ledger hash chain. No database, no network. | xUnit with plain `Assert` | Every build, seconds |
 | **Integration** | API endpoints end to end with a real PostgreSQL in Docker: auth, roles, transactions, constraints and triggers from the ERD. | WebApplicationFactory, Testcontainers | Every PR, ~1–2 min |
 | **Contract** | Known test vectors: a fixed certificate must always produce the same canonical bytes, hash and a signature that verifies. The API and the mobile app run the same vectors. | xUnit | Every build |
-| **End-to-end** | The main user journeys in a real browser: issue → approve → verify Authentic; revoke → verify Revoked; edit DB row → verify Tampered. | Playwright | Every PR to `main` |
+| **End-to-end** | The main user journeys in a real browser: issue → approve → verify Authentic; revoke → verify Revoked; edit DB row → verify Tampered. | Playwright (planned) | By hand today |
 | **Manual** | Mobile app on a real phone: camera scan, offline mode, bad QR messages. | Android phone / emulator | Before each sprint review |
-| **Security** | Dependency vulnerability scan; secrets scan. | `dotnet list package --vulnerable`, GitHub secret scanning | Every PR |
+| **Security** | Dependency vulnerability scan; secrets scan. | `dotnet list package --vulnerable`. Secrets scan: planned | By hand today |
 
 The most important tests are the **tamper tests**: change one character in a QR payload, change one field in the database, change one ledger row — each must be caught. They are the proof that the system works without blockchain.
 
@@ -151,4 +151,4 @@ Coverage target: **80%** lines overall, and **100%** for the `Verification` libr
 - **.NET 10 SDK**, Visual Studio 2026 or Rider, Docker Desktop.
 - Secrets in **user secrets** (`dotnet user-secrets`) or environment variables, never in `appsettings.json`.
 - `Nullable` enabled and `TreatWarningsAsErrors` on in every project (set once in `Directory.Build.props`).
-- One `.editorconfig` at the root decides formatting; run `dotnet format` before committing.
+- Run `dotnet format` before committing. There is no `.editorconfig` yet, so it uses the standard .NET rules.
