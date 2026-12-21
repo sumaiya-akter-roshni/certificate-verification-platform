@@ -223,6 +223,18 @@ public class LoginTests(ApiFactory api) : IClassFixture<ApiFactory>
 
     /// <summary>The audit log is kept for good, so a password typed into the wrong box must not get into it.</summary>
     [Fact]
+    public async Task Wrong_passwords_at_the_same_moment_are_all_counted()
+    {
+        var user = await api.CreateUserAsync();
+        var clients = Enumerable.Range(0, 5).Select(_ => api.CreateHttpsClient()).ToList();
+
+        await Task.WhenAll(clients.Select(client => client.LoginAsync(user.Email, "wrong")));
+
+        var rightPassword = await clients[0].LoginAsync(user.Email, ApiFactory.Password);
+        Assert.Equal(HttpStatusCode.Locked, rightPassword.StatusCode);
+    }
+
+    [Fact]
     public async Task Text_that_is_no_email_address_is_not_kept_in_the_audit_log()
     {
         var client = api.CreateHttpsClient();

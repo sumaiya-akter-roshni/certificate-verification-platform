@@ -191,12 +191,14 @@ public class StaffAccountsTests(ApiFactory api) : IClassFixture<ApiFactory>
             var (first, firstUser) = await api.SignedInAsync(StaffRoles.SuperAdmin);
             var (second, secondUser) = await api.SignedInAsync(StaffRoles.SuperAdmin);
 
-            await Task.WhenAll(
+            var answers = await Task.WhenAll(
                 first.PatchAsJsonAsync($"{Url}/{secondUser.Id}", new { isActive = false }),
                 second.PatchAsJsonAsync($"{Url}/{firstUser.Id}", new { isActive = false }));
 
             var stillOn = await api.QueryAsync(db => db.Users.CountAsync(u => u.IsActive && (u.Id == firstUser.Id || u.Id == secondUser.Id)));
             Assert.Equal(1, stillOn);
+            Assert.Single(answers, a => a.StatusCode == HttpStatusCode.OK);
+            Assert.Single(answers, a => a.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized); // refused, not broken
         }
     }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Problem } from "@/lib/problem";
 import { acceptInvite } from "@/lib/session";
-import { Field, invalid } from "./field";
+import { Field } from "./field";
 import { Loading } from "./load-state";
 import { Message } from "./message";
 
@@ -44,7 +44,7 @@ export function InviteForm() {
         <>
           <Message kind="success">Your password is saved.</Message>
           <p className="mb-4">Sign in now. The first time, you also connect an authenticator app on your phone.</p>
-          <Link href="/staff/login/" className="button block text-center">Sign in</Link>
+          <Link ref={(link) => link?.focus()} href="/staff/login/" className="button block text-center">Sign in</Link>
         </>
       )}
       {!isDone && token === undefined && <Loading />}
@@ -53,9 +53,9 @@ export function InviteForm() {
         <form onSubmit={submit} noValidate>
           {problem && !errors && <Message kind="error">{problem.message}</Message>}
           <Field id="password" label="New password" errors={errors}>
-            <input id="password" name="password" type="password" autoComplete="new-password" className="field" {...invalid("password", errors)} />
+            <input id="password" name="password" type="password" autoComplete="new-password" className="field" aria-invalid={!!errors} aria-describedby="password-rules password-error" />
           </Field>
-          <p className="mt-2 text-sm text-muted">At least 10 characters, with a capital letter, a small letter, a digit and a sign.</p>
+          <p id="password-rules" className="mt-2 text-sm text-muted">At least 10 characters, with a capital letter, a small letter, a digit and a sign.</p>
           <button type="submit" disabled={isBusy} className="button mt-4 w-full">{isBusy ? "Saving…" : "Save the password"}</button>
         </form>
       )}

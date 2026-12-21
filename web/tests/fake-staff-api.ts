@@ -29,7 +29,7 @@ export const problem = (status: number, code: string, title: string, errors?: Re
  * The staff API with made-up answers. Every renewal gives a new access token, and only the newest one works.
  * `answers` sets or replaces an answer: "POST /certificates" → what to send.
  */
-export async function fakeStaffApi(page: Page, roles: string[], answers: Record<string, Answer | ((call: Call) => Answer)> = {}) {
+export async function fakeStaffApi(page: Page, roles: string[], answers: Record<string, Answer | ((call: Call) => Answer | Promise<Answer>)> = {}) {
   const api = { calls: [] as Call[], isSignedIn: true, expiresIn: 900, renewals: 0, answers: { ...answers } };
   const all: typeof answers = {
     "GET /me": { json: { id: ME, fullName: "Demo Person", email: "demo@example.com", roles } },
@@ -68,7 +68,7 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
       return send(route, { status: 401 });
     }
     const answer = api.answers[`${call.method} ${path}`] ?? all[`${call.method} ${path}`];
-    return send(route, typeof answer === "function" ? answer(call) : (answer ?? problem(404, "not-found", `No answer for ${path}`)));
+    return send(route, typeof answer === "function" ? await answer(call) : (answer ?? problem(404, "not-found", `No answer for ${path}`)));
   });
   return api;
 }

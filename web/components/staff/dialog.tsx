@@ -26,7 +26,8 @@ export function Dialog({ title, onClose, isBusy = false, children }: Props) {
     <dialog
       ref={dialog}
       aria-labelledby={headingId}
-      onClose={onClose}
+      // Browsers let a second Escape through. The answer that is on its way must have a place to go.
+      onClose={() => (isBusy ? dialog.current?.showModal() : onClose())}
       onCancel={(event) => isBusy && event.preventDefault()}
       className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl p-6 shadow-2xl backdrop:bg-slate-900/50"
     >

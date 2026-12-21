@@ -23,8 +23,8 @@ export function CertificateHistory({ id, version }: { id: string; version: strin
               <span className="font-semibold">{actionName(action)}</span>
               {userName && ` by ${userName}`} <time dateTime={occurredAt} className="text-sm text-muted">· {dhakaTime(occurredAt)}</time>
             </p>
-            {describeDetails(details).map((line) => (
-              <p key={line} className="text-sm break-words text-muted">{line}</p>
+            {describeDetails(details).map((line, index) => (
+              <p key={index} className="text-sm break-words text-muted">{line}</p>
             ))}
           </li>
         ))}

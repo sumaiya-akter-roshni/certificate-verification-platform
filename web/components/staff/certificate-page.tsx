@@ -15,7 +15,7 @@ import { LoadProblem, Loading } from "./load-state";
 import { Message, type MessageKind } from "./message";
 import { ReviewPanel } from "./review-panel";
 import { RevokePanel } from "./revoke-panel";
-import { useStaff } from "./staff-frame";
+import { focusPage, useStaff } from "./staff-frame";
 import { StatusBadge } from "./status-badge";
 import { StudentFiles } from "./student-files";
 
@@ -31,11 +31,11 @@ function OneCertificate({ id }: { id: string }) {
   const { data, problem, reload } = useLoad(id, () => getCertificate(id));
   const [note, setNote] = useState<{ kind: MessageKind; text: string }>();
 
-  if (problem) {
-    return problem.status === 404 ? <NotFound /> : <LoadProblem problem={problem} onRetry={reload} />;
+  if (problem?.status === 404) {
+    return <NotFound />;
   }
   if (!data) {
-    return <Loading />;
+    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />;
   }
 
   const { certificate, etag } = data;
@@ -49,6 +49,7 @@ function OneCertificate({ id }: { id: string }) {
     setNote({ kind, text });
     reload();
     window.scrollTo(0, 0);
+    focusPage(); // the button that was used may be gone
   };
 
   const save = async (fields: DraftFields, sendForApproval: boolean): Promise<Result<null>> => {
@@ -83,6 +84,7 @@ function OneCertificate({ id }: { id: string }) {
         <StatusBadge status={certificate.status} />
       </div>
       {note && <Message kind={note.kind}>{note.text}</Message>}
+      {problem && <LoadProblem problem={problem} onRetry={reload} />}
       {certificate.status === "Draft" && certificate.rejectionReason && (
         <Message kind="warning">
           <strong>Rejected by the Approver:</strong> &quot;{certificate.rejectionReason}&quot; Fix it and submit again.

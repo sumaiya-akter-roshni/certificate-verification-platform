@@ -227,7 +227,7 @@ internal sealed partial class AuthService(
         }
 
         var user = await users.FindByIdAsync(step.Value.UserId.ToString());
-        if (user is null || !user.IsActive || (checkStamp && user.SecurityStamp != step.Value.Stamp))
+        if (user is null || !user.IsActive || TokenService.PasswordMark(user) != step.Value.PasswordMark || (checkStamp && user.SecurityStamp != step.Value.Stamp))
         {
             return null;
         }
@@ -267,11 +267,21 @@ internal sealed partial class AuthService(
             .Where(u => u.Id == userId && (u.LastTwoFactorStep == null || u.LastTwoFactorStep < step))
             .ExecuteUpdateAsync(set => set.SetProperty(u => u.LastTwoFactorStep, step), cancellationToken) == 1;
 
-    /// <summary>Counts a failed password or code. The fifth failure locks the account (Identity lockout options).</summary>
+    /// <summary>
+    /// Counts a failed password or code. The fifth failure locks the account (Identity lockout options). One UPDATE
+    /// counts, because UserManager.AccessFailedAsync loses all but one of the failures that arrive at the same moment.
+    /// </summary>
     private async Task<AuthStatus> CountFailureAsync(ApplicationUser user, string reason, CancellationToken cancellationToken)
     {
-        await users.AccessFailedAsync(user);
-        var locked = await users.IsLockedOutAsync(user);
+        var now = clock.GetUtcNow();
+        var lockout = users.Options.Lockout;
+        DateTimeOffset? lockedUntil = now + lockout.DefaultLockoutTimeSpan;
+        await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(u => u.LockoutEnd, u => u.AccessFailedCount + 1 >= lockout.MaxFailedAccessAttempts ? lockedUntil : u.LockoutEnd)
+                .SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1 >= lockout.MaxFailedAccessAttempts ? 0 : u.AccessFailedCount + 1),
+            cancellationToken);
+        var locked = await db.Users.AnyAsync(u => u.Id == user.Id && u.LockoutEnd > now, cancellationToken);
         await AuditFailureAsync(user, user.Email, locked ? $"{reason}, now locked" : reason, cancellationToken);
         return locked ? AuthStatus.LockedOut : AuthStatus.InvalidCode;
     }

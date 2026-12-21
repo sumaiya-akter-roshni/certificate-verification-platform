@@ -8,6 +8,9 @@ internal sealed class DailyLedgerCheck(IServiceScopeFactory scopes, TimeProvider
 {
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
 
+    // A long wait does not count the time that a sleeping computer slept, so look at the clock in between.
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(30);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -26,8 +29,8 @@ internal sealed class DailyLedgerCheck(IServiceScopeFactory scopes, TimeProvider
             var wait = LedgerCheckSchedule.WaitTime(clock.GetUtcNow(), latest?.CheckedAt);
             if (wait > TimeSpan.Zero)
             {
-                logger.LogInformation("Next ledger check in {Wait}.", wait);
-                return wait;
+                logger.LogDebug("Next ledger check in {Wait}.", wait);
+                return wait < LongestWait ? wait : LongestWait;
             }
 
             await scope.ServiceProvider.GetRequiredService<CheckLedgerHandler>().HandleAsync(checkedById: null, cancellationToken);

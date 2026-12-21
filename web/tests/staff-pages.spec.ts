@@ -157,7 +157,7 @@ test("an approver rejects with a reason or approves", async ({ page }) => {
   await expect(page.getByLabel("Reason for rejecting")).toHaveAccessibleDescription("Write the reason.");
   await page.getByRole("button", { name: "Approve and issue" }).click();
 
-  await expect(page.getByRole("status")).toContainText("Approved and issued.");
+  await expect(page.getByRole("status").first()).toContainText("Approved and issued.");
   await expect(page.getByText("DEB-2026-0000001", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "QR code of certificate DEB-2026-0000001" })).toBeVisible();
   const download = page.waitForEvent("download");

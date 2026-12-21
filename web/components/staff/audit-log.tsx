@@ -50,7 +50,7 @@ export function AuditLog() {
       </div>
       {exportError && <Message kind="error">{exportError}</Message>}
 
-      <form ref={form} onSubmit={submit((next) => withQuery(PAGE, next), reload)} noValidate role="search" aria-label="Audit log" className="mb-5 rounded-xl border border-slate-300 bg-slate-50 p-4">
+      <form ref={form} onSubmit={submit((next) => withQuery(PAGE, next), reload)} noValidate role="search" aria-label="Find entries" className="mb-5 rounded-xl border border-slate-300 bg-slate-50 p-4">
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-5">
           <Field id="user" label="Name or email" errors={errors.user}>
             <input id="user" name="user" maxLength={256} autoComplete="off" className="field" {...invalid("user", errors.user)} />
@@ -110,7 +110,7 @@ function Entries({ list }: { list: PagedList<AuditEntry> }) {
               <td className="px-3 py-2">{actionName(entry.action)}</td>
               <td className="px-3 py-2 whitespace-nowrap"><Subject entry={entry} /></td>
               <td className="max-w-md px-3 py-2 text-sm break-words">
-                {describeDetails(entry.details).map((line) => <span key={line} className="block">{line}</span>)}
+                {describeDetails(entry.details).map((line, index) => <span key={index} className="block">{line}</span>)}
               </td>
               <td className="px-3 py-2 text-sm">{entry.ipAddress}</td>
             </tr>

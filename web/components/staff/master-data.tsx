@@ -9,7 +9,7 @@ import { useFilters, withQuery } from "@/lib/use-filters";
 import { useLoad } from "@/lib/use-load";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
-import { Message } from "./message";
+import { Message, type MessageKind } from "./message";
 import { Pager, readPage } from "./pager";
 
 const PAGE = "/staff/master-data/";
@@ -89,15 +89,18 @@ function Institutes() {
   const { form, filters, submit: search } = useFilters(FILTERS);
   const page = readPage(useSearchParams().get("page"));
   const { data, problem, reload } = useLoad(`${filters}/${page}`, () => listInstitutions(filters, page));
-  const [changeError, setChangeError] = useState("");
+  const [change, setChange] = useState<{ kind: MessageKind; text: string }>();
+  const [changingId, setChangingId] = useState("");
   const { submit, isBusy, errors, message } = useAdding(
     (fields) => addInstitution({ eiin: String(fields.get("eiin")), name: String(fields.get("name")), district: String(fields.get("district")) }),
     reload,
   );
 
-  const setActive = async ({ id, isActive }: Institution) => {
+  const setActive = async ({ id, name, isActive }: Institution) => {
+    setChangingId(id);
     const result = await setInstitutionActive(id, !isActive);
-    setChangeError(result.ok ? "" : result.problem.message);
+    setChangingId("");
+    setChange(result.ok ? { kind: "success", text: `${name} is ${isActive ? "closed" : "open again"}.` } : { kind: "error", text: result.problem.message });
     reload();
   };
 
@@ -120,7 +123,7 @@ function Institutes() {
         </div>
       </form>
 
-      <form ref={form} onSubmit={search((next) => withQuery(PAGE, next), reload)} role="search" aria-label="Institutes" className="mb-3 flex flex-wrap items-end gap-2">
+      <form ref={form} onSubmit={search((next) => withQuery(PAGE, next), reload)} role="search" aria-label="Find an institute" className="mb-3 flex flex-wrap items-end gap-2">
         <Field id="search" label="Find an institute">
           <input id="search" name="search" type="search" maxLength={100} autoComplete="off" className="field" />
         </Field>
@@ -128,19 +131,19 @@ function Institutes() {
         {filters.size > 0 && <Link href={PAGE} className="button-outline">Clear</Link>}
       </form>
 
-      {changeError && <Message kind="error">{changeError}</Message>}
+      {change && <Message kind={change.kind}>{change.text}</Message>}
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
       {!data && !problem && <Loading />}
       {data?.items.length === 0 && <p role="status" className="text-muted">No institutes match.</p>}
       {data && data.items.length > 0 && (
-        <div role="region" aria-label="Institutes" tabIndex={0} className="overflow-x-auto">
+        <div role="region" aria-label="List of institutes" tabIndex={0} className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b-2 border-slate-300">
                 {["EIIN", "Name", "District", "For new drafts"].map((heading) => (
                   <th key={heading} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{heading}</th>
                 ))}
-                <td />
+                <th><span className="sr-only">Close or open</span></th>
               </tr>
             </thead>
             <tbody>
@@ -152,7 +155,7 @@ function Institutes() {
                   <td className="px-3 py-2">{institute.isActive ? "Open" : "Closed"}</td>
                   <td className="px-3 py-2 text-right">
                     <button
-                      type="button" onClick={() => void setActive(institute)} className="button-outline px-3 py-1"
+                      type="button" onClick={() => void setActive(institute)} disabled={changingId === institute.id} className="button-outline px-3 py-1"
                       aria-label={institute.isActive ? `Close ${institute.name}` : `Open ${institute.name} again`}
                     >
                       {institute.isActive ? "Close" : "Open again"}

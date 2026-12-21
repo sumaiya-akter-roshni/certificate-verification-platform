@@ -32,14 +32,14 @@ export function StaffAccounts() {
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
       {!data && !problem && <Loading />}
       {data && (
-        <div role="region" aria-label="Accounts" tabIndex={0} className="overflow-x-auto">
+        <div role="region" aria-label="Accounts" tabIndex={0} className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b-2 border-slate-300">
                 {["Name", "Roles", "State", "Last sign-in"].map((heading) => (
                   <th key={heading} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{heading}</th>
                 ))}
-                <td />
+                <th><span className="sr-only">Change</span></th>
               </tr>
             </thead>
             <tbody>
@@ -237,7 +237,7 @@ function InviteLink({ invite, onDone }: { invite: Invite; onDone: () => void }) 
     <>
       <Message kind="success">The invitation is ready. It is shown only now.</Message>
       <Field id="invite-link" label="Invitation link">
-        <input id="invite-link" ref={input} readOnly value={`${window.location.origin}/staff/invite/#${invite.inviteToken}`} className="field" />
+        <input id="invite-link" ref={input} readOnly autoFocus value={`${window.location.origin}/staff/invite/#${invite.inviteToken}`} className="field" />
       </Field>
       <p className="mt-2 mb-4 text-muted">
         Give it only to this person: whoever opens it first sets the password. It works once, until {dhakaTime(invite.expiresAt)} (Dhaka time).

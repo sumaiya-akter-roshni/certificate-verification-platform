@@ -39,6 +39,25 @@ test("an approver revokes only with a reason and the number typed again", async 
   expect(api.calls.filter((call) => call.path.endsWith("/revoke")).at(-1)?.body).toEqual({ reason: "Issued with a wrong GPA.", confirmCertificateNo: NUMBER });
 });
 
+test("when the page cannot load again after revoking, it still says that the certificate is revoked", async ({ page }) => {
+  const api = await fakeStaffApi(page, ["Approver"], {
+    [`GET /certificates/${ID}`]: loaded(issued, 3),
+    [`POST /certificates/${ID}/revoke`]: () => {
+      api.answers[`GET /certificates/${ID}`] = { status: 500 };
+      return { json: { id: ID, status: "Revoked", certificateNo: NUMBER } };
+    },
+  });
+  await page.goto(PAGE);
+  await page.getByRole("button", { name: "Revoke this certificate" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke for good" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Revoked. Everyone who checks it now sees");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Something went wrong");
+  api.answers[`GET /certificates/${ID}`] = loaded({ ...issued, status: "Revoked" }, 4);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Revoke this certificate" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
 test("the revoke dialog closes with Cancel and Escape, and nothing is sent", async ({ page }) => {
   const api = await fakeStaffApi(page, ["Approver"], { [`GET /certificates/${ID}`]: loaded(issued, 3) });
   await page.goto(PAGE);

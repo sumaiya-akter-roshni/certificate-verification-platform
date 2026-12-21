@@ -12,10 +12,11 @@ public sealed class StaffFieldsValidator : AbstractValidator<StaffFields>
         RuleFor(f => f.FullName)
             .NotEmpty().WithMessage("Enter the name.")
             .MaximumLength(150).WithMessage("The name is too long.");
+        // The email is also the user name, and Identity allows only these characters in it.
         RuleFor(f => f.Email)
             .NotEmpty().WithMessage("Enter the email address.")
             .MaximumLength(256).WithMessage("The email address is too long.")
-            .Matches(@"^[^@\s]+@[^@\s]+\.[^@\s]+$").WithMessage("This is not an email address.");
+            .Matches(@"^\s*[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\s*$").WithMessage("This is not an email address.");
         RuleFor(f => f.Roles).IsRoles();
     }
 }

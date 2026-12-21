@@ -15,6 +15,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
     public const string InvitePurpose = "invite";
 
     private const string PurposeClaim = "purpose";
+    private const string PasswordClaim = "pwd";
 
     private readonly JwtOptions _options = options.Value;
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
@@ -46,14 +47,22 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(PurposeClaim, purpose),
             new Claim(AccessTokenValidation.StampClaim, user.SecurityStamp ?? ""),
+            new Claim(PasswordClaim, PasswordMark(user)),
         };
         return Create(claims, StepAudience(purpose), clock.GetUtcNow() + (lifetime ?? StepTokenLifetime));
     }
 
     public TimeSpan StepTokenLifetime => TimeSpan.FromMinutes(_options.StepTokenMinutes);
 
-    /// <summary>Returns the user ID and security stamp, or null if the token is wrong, expired or for another purpose.</summary>
-    public async Task<(Guid UserId, string Stamp)?> ReadStepTokenAsync(string token, string purpose)
+    /// <summary>
+    /// A step token ends when the password is set, changed or removed. The security stamp alone does not say that:
+    /// setting up 2FA also changes it, in the middle of the login.
+    /// </summary>
+    public static string PasswordMark(ApplicationUser user) =>
+        Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(user.PasswordHash ?? "")));
+
+    /// <summary>Returns what the token says about the user, or null if the token is wrong, expired or for another purpose.</summary>
+    public async Task<(Guid UserId, string Stamp, string PasswordMark)?> ReadStepTokenAsync(string token, string purpose)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -68,7 +77,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
             return null;
         }
 
-        return (userId, ClaimValue(result, AccessTokenValidation.StampClaim) ?? "");
+        return (userId, ClaimValue(result, AccessTokenValidation.StampClaim) ?? "", ClaimValue(result, PasswordClaim) ?? "");
     }
 
     public static (string Token, byte[] Hash) NewRefreshToken()

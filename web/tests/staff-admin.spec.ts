@@ -46,6 +46,35 @@ test("the list is searched and filtered, and the status tabs keep the search", a
   await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("");
 });
 
+test("an address with filters fills the form, also with slow choices and after Back", async ({ page }) => {
+  let sendChoices = () => {};
+  const choices = new Promise<void>((resolve) => (sendChoices = resolve));
+  const api = await fakeStaffApi(page, ["Auditor"], { "GET /exams": async () => { await choices; return { json: [{ id: "e0", displayName: "HSC 2026" }, { id: "e1", displayName: "SSC 2026" }] }; } });
+  await page.goto("/staff/certificates/?search=Rahim&examId=e1&institutionId=closed-one");
+  await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Rahim");
+  sendChoices();
+  await expect(page.getByLabel("Exam", { exact: true })).toHaveValue("e1");
+  // An institute that is not among the choices must not be lost by the next search.
+  await expect(page.getByLabel("Institute")).toHaveValue("closed-one");
+  await page.getByLabel("Number, name, roll or registration").fill("Karim");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL("/staff/certificates/?search=Karim&examId=e1&institutionId=closed-one");
+  await page.goBack();
+  await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Rahim");
+  await expect(page.getByLabel("Exam", { exact: true })).toHaveValue("e1");
+  expect(api.calls.at(-1)?.path).toContain("search=Rahim&examId=e1&institutionId=closed-one");
+});
+
+test("the keyboard stays in the page after going to another page of a list", async ({ page }) => {
+  await fakeStaffApi(page, ["Auditor"], {
+    "GET /certificates": ({ path }) => ({ json: { items: [certificate], page: path.includes("page=2&") ? 2 : 1, pageSize: 20, totalCount: 21 } }),
+  });
+  await page.goto("/staff/certificates/");
+  await page.getByRole("link", { name: "Next" }).press("Enter");
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
 const person = { id: OTHER, fullName: "Example Person", email: "person@example.com", roles: ["Auditor"], state: "Active", createdAt: "2026-12-01T00:00:00Z", lastLoginAt: null };
 const me = { ...person, id: ME, fullName: "Demo Person", email: "demo@example.com", roles: ["SuperAdmin"] };
 const staff = (...items: object[]) => ({ json: { items, page: 1, pageSize: 20, totalCount: items.length } });
@@ -112,6 +141,24 @@ test("roles are changed, an account is switched off, and a new invitation is mad
   await expect(page.getByRole("dialog").getByLabel("Invitation link")).toHaveValue(/#new\.one$/);
 });
 
+test("Escape does not throw away an invitation that is being made", async ({ page }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await fakeStaffApi(page, ["SuperAdmin"], {
+    "GET /users": staff(me),
+    "POST /users": async () => { await answered; return { status: 201, json: { id: OTHER, inviteToken: "abc.def", expiresAt: "2026-12-25T04:00:00Z" } }; },
+  });
+  await page.goto("/staff/accounts/");
+  await page.getByRole("button", { name: "+ Invite a person" }).click();
+  await page.getByRole("button", { name: "Create the invitation" }).click();
+  await expect(page.getByRole("button", { name: "Saving…" })).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Escape");
+  }
+  answer();
+  await expect(page.getByRole("dialog").getByLabel("Invitation link")).toBeFocused();
+});
+
 test("an invited person sets a password without being signed in", async ({ page }) => {
   const chosen = "a made-up Example 9";
   const api = await fakeStaffApi(page, [], {
@@ -121,7 +168,8 @@ test("an invited person sets a password without being signed in", async ({ page 
   await page.goto("/staff/invite/#abc.def");
   await page.getByLabel("New password").fill("short");
   await page.getByRole("button", { name: "Save the password" }).click();
-  await expect(page.getByLabel("New password")).toHaveAccessibleDescription("Passwords must be at least 10 characters.");
+  await expect(page.getByLabel("New password")).toHaveAccessibleDescription(/a capital letter.* Passwords must be at least 10 characters\.$/);
+  await expect(page.getByLabel("New password")).toBeFocused();
 
   api.answers["POST /auth/invite/accept"] = problem(401, "invite-invalid", "This invitation was used already or is too old.");
   await page.getByRole("button", { name: "Save the password" }).click();
@@ -131,6 +179,7 @@ test("an invited person sets a password without being signed in", async ({ page 
   await page.getByLabel("New password").fill(chosen);
   await page.getByRole("button", { name: "Save the password" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/staff/login/");
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeFocused();
   await expect(page).toHaveURL("/staff/invite/");
   expect(api.calls.map((call) => call.path)).toEqual(Array(3).fill("/auth/invite/accept"));
   expect(api.calls.at(-1)?.body).toEqual({ token: "abc.def", password: chosen });
@@ -164,6 +213,7 @@ test("a Super Admin adds an exam and an institute, and closes one", async ({ pag
   await expect(page.getByLabel("EIIN")).toHaveAccessibleDescription("The EIIN has 6 digits.");
 
   await page.getByRole("button", { name: "Close Sample School" }).click();
+  await expect(page.getByText("Sample School is closed.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Sample School again" })).toBeVisible();
   expect(api.calls.find((call) => call.method === "PATCH")?.body).toEqual({ isActive: false });
 });
