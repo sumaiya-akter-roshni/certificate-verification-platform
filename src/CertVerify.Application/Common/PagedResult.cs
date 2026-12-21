@@ -6,5 +6,5 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
     public const int MaxPageSize = 100;
 
     public static (int Page, int PageSize) Clamp(int? page, int? pageSize) =>
-        (Math.Max(page ?? 1, 1), Math.Clamp(pageSize ?? 20, 1, MaxPageSize));
+        (Math.Clamp(page ?? 1, 1, int.MaxValue / MaxPageSize), Math.Clamp(pageSize ?? 20, 1, MaxPageSize));
 }

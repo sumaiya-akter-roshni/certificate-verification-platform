@@ -31,43 +31,44 @@ erDiagram
     CERTIFICATE ||--o{ LEDGER_ENTRY : &quot;events of&quot;
     CERTIFICATE |o--o{ VERIFICATION_LOG : &quot;checked in&quot;
     USER |o--o{ AUDIT_LOG : &quot;acts in&quot;
+    USER |o--o{ LEDGER_CHECK : &quot;asks for&quot;
 
     USER {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Email UK
         string PasswordHash &quot;Identity, hashed&quot;
         string FullName
         bool TwoFactorEnabled
         int AccessFailedCount
-        timestamptz LockoutEnd
+        datetimeoffset LockoutEnd
         bool IsActive
-        timestamptz CreatedAt
-        timestamptz LastLoginAt
+        datetimeoffset CreatedAt
+        datetimeoffset LastLoginAt
     }
 
     ROLE {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Name UK &quot;SuperAdmin, Issuer, Approver, Auditor&quot;
     }
 
     USER_ROLE {
-        uuid UserId PK, FK
-        uuid RoleId PK, FK
+        uniqueidentifier UserId PK, FK
+        uniqueidentifier RoleId PK, FK
     }
 
     REFRESH_TOKEN {
-        uuid Id PK
-        uuid UserId FK
-        bytea TokenHash UK &quot;SHA-256 of token&quot;
-        timestamptz ExpiresAt
-        timestamptz CreatedAt
-        inet CreatedByIp
-        timestamptz RevokedAt
-        uuid ReplacedByTokenId FK
+        uniqueidentifier Id PK
+        uniqueidentifier UserId FK
+        varbinary TokenHash UK &quot;SHA-256 of token&quot;
+        datetimeoffset ExpiresAt
+        datetimeoffset CreatedAt
+        nvarchar CreatedByIp
+        datetimeoffset RevokedAt
+        uniqueidentifier ReplacedByTokenId FK
     }
 
     INSTITUTION {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Eiin UK &quot;Board&#x27;s institute code&quot;
         string Name
         string District
@@ -75,18 +76,18 @@ erDiagram
     }
 
     EXAM {
-        uuid Id PK
+        uniqueidentifier Id PK
         smallint Type &quot;SSC or HSC&quot;
         smallint Year
         string DisplayName &quot;SSC 2025&quot;
     }
 
     CERTIFICATE {
-        uuid Id PK
+        uniqueidentifier Id PK
         string CertificateNo UK &quot;DEB-YYYY-NNNNNNN, set on approval&quot;
         string VerificationToken UK &quot;random, for short link&quot;
-        uuid ExamId FK
-        uuid InstitutionId FK
+        uniqueidentifier ExamId FK
+        uniqueidentifier InstitutionId FK
         string RollNo &quot;UK with ExamId&quot;
         string RegistrationNo
         string StudentName
@@ -97,18 +98,18 @@ erDiagram
         numeric Gpa &quot;0.00 to 5.00&quot;
         smallint Status &quot;Draft, Pending, Issued, Revoked&quot;
         string RejectionReason &quot;last rejection&quot;
-        uuid BulkUploadId FK &quot;null if typed by hand&quot;
-        uuid CreatedById FK
-        timestamptz CreatedAt
-        timestamptz UpdatedAt
-        timestamptz SubmittedAt
-        uuid ApprovedById FK &quot;never equals CreatedById&quot;
-        timestamptz IssuedAt
-        bytea PrivateSalt &quot;16 random bytes, for private digest&quot;
-        bytea CanonicalHash &quot;SHA-256, 32 bytes&quot;
-        bytea Signature &quot;ECDSA P-256, 64 bytes&quot;
-        uuid SigningKeyId FK
-        uint RowVersion &quot;concurrency (xmin)&quot;
+        uniqueidentifier BulkUploadId FK &quot;null if typed by hand&quot;
+        uniqueidentifier CreatedById FK
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+        datetimeoffset SubmittedAt
+        uniqueidentifier ApprovedById FK &quot;never equals CreatedById&quot;
+        datetimeoffset IssuedAt
+        varbinary PrivateSalt &quot;16 random bytes, for private digest&quot;
+        varbinary CanonicalHash &quot;SHA-256, 32 bytes&quot;
+        varbinary Signature &quot;ECDSA P-256, 64 bytes&quot;
+        uniqueidentifier SigningKeyId FK
+        rowversion RowVersion &quot;concurrency&quot;
     }
 
     CERTIFICATE_NUMBER_COUNTER {
@@ -117,42 +118,42 @@ erDiagram
     }
 
     SIGNING_KEY {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Kid UK &quot;key ID in QR, e.g. deb-2026-01&quot;
         string Algorithm &quot;ES256&quot;
-        text PublicKeyPem
+        nvarchar PublicKeyPem
         string KeyVaultKeyRef &quot;where private key lives&quot;
         smallint Status &quot;Active, Retired, Compromised&quot;
-        timestamptz CreatedAt
-        timestamptz RetiredAt
+        datetimeoffset CreatedAt
+        datetimeoffset RetiredAt
     }
 
     REVOCATION {
-        uuid Id PK
-        uuid CertificateId FK, UK
+        uniqueidentifier Id PK
+        uniqueidentifier CertificateId FK, UK
         string Reason
-        uuid RevokedById FK
-        timestamptz RevokedAt
+        uniqueidentifier RevokedById FK
+        datetimeoffset RevokedAt
     }
 
     BULK_UPLOAD {
-        uuid Id PK
+        uniqueidentifier Id PK
         string FileName
-        string StoragePath &quot;MinIO / Blob path&quot;
-        bytea FileHash
-        uuid UploadedById FK
+        string StoragePath &quot;where the file is kept&quot;
+        varbinary FileHash
+        uniqueidentifier UploadedById FK
         smallint Status &quot;Validating, Previewed, Importing, Completed, Failed&quot;
         int TotalRows
         int ValidRows
         int InvalidRows
         int ImportedRows
-        timestamptz UploadedAt
-        timestamptz CompletedAt
+        datetimeoffset UploadedAt
+        datetimeoffset CompletedAt
     }
 
     BULK_UPLOAD_ROW_ERROR {
         bigint Id PK
-        uuid BulkUploadId FK
+        uniqueidentifier BulkUploadId FK
         int RowNumber
         string ColumnName
         string Message
@@ -161,42 +162,52 @@ erDiagram
     LEDGER_ENTRY {
         bigint Sequence PK &quot;1, 2, 3 ... no gaps&quot;
         smallint EventType &quot;Issued, Revoked&quot;
-        uuid CertificateId FK
+        uniqueidentifier CertificateId FK
         string CertificateNo
-        bytea PayloadHash &quot;SHA-256 of event data&quot;
-        bytea PreviousHash &quot;EntryHash of Sequence-1&quot;
-        bytea EntryHash UK &quot;SHA-256(Payload + Previous)&quot;
-        timestamptz CreatedAt
+        varbinary PayloadHash &quot;certificate or revocation&quot;
+        varbinary PreviousHash &quot;EntryHash of Sequence-1&quot;
+        varbinary EntryHash UK &quot;SHA-256 of all other columns&quot;
+        datetimeoffset CreatedAt
+    }
+
+    LEDGER_CHECK {
+        bigint Id PK
+        datetimeoffset CheckedAt
+        bigint EntriesChecked &quot;good entries, from the first&quot;
+        varbinary LastEntryHash &quot;of the last good entry&quot;
+        bigint BrokenSequence &quot;null when healthy&quot;
+        smallint Problem &quot;null when healthy&quot;
+        uniqueidentifier CheckedById FK &quot;null for the nightly check&quot;
     }
 
     MERKLE_ROOT {
         date Day PK
-        bytea RootHash
+        varbinary RootHash
         bigint FirstSequence
         bigint LastSequence
         int EntryCount
-        timestamptz CreatedAt
+        datetimeoffset CreatedAt
     }
 
     AUDIT_LOG {
         bigint Id PK
-        uuid UserId FK &quot;null for failed login&quot;
+        uniqueidentifier UserId FK &quot;null for failed login&quot;
         string Action &quot;Login, Create, Submit, Approve ...&quot;
         string EntityType
         string EntityId
-        jsonb Details
-        inet IpAddress
-        timestamptz OccurredAt
+        nvarchar Details
+        nvarchar IpAddress
+        datetimeoffset OccurredAt
     }
 
     VERIFICATION_LOG {
         bigint Id PK
-        uuid CertificateId FK &quot;null if not found&quot;
+        uniqueidentifier CertificateId FK &quot;null if not found&quot;
         smallint Channel &quot;Web, QrLink, Mobile&quot;
         smallint Method &quot;Qr, CertificateNo, RollSearch&quot;
         smallint Result &quot;Authentic, Revoked, Invalid, Tampered&quot;
-        bytea IpHash &quot;salted SHA-256, not raw IP&quot;
-        timestamptz VerifiedAt
+        varbinary IpHash &quot;keyed SHA-256, not raw IP&quot;
+        datetimeoffset VerifiedAt
     }
 </pre></div>
 <script>/* Mermaid 11.17.2, MIT license */

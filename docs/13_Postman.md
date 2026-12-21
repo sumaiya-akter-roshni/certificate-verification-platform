@@ -9,7 +9,7 @@
 
 | File | What it is |
 |---|---|
-| `postman/CertVerify.postman_collection.json` | All 25 endpoints in 7 folders, 36 requests, each with tests |
+| `postman/CertVerify.postman_collection.json` | All 29 endpoints in 8 folders, 45 requests, each with tests |
 | `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords |
 
 | Folder | What it shows |
@@ -21,6 +21,7 @@
 | 5. Public verify | What anybody can check, without login |
 | 6. Ledger | Is the history unchanged? |
 | 7. Refused requests | Wrong role, wrong fields, duplicate roll number and other errors |
+| 8. Revoke and audit log | Revoke for good, history, and who did what |
 
 **You do not copy tokens.** Before each request the collection logs in with the right account, also with 2FA, and keeps the token until it expires.
 
@@ -28,7 +29,7 @@
 
 ## 2. Start the API for Postman
 
-First do step 1 of [Deployment](12_Deployment.md) once; it makes `deploy/.env`. Then run this one line from the project folder:
+First do step 1 of [Deployment](12_Deployment.md) once, with the demo accounts; it makes `deploy/.env`. Then run this one line from the project folder:
 
 ```bash
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.postman.yml up -d --build
@@ -45,7 +46,7 @@ It starts the whole platform and also opens the API at `http://localhost:5283`, 
 3. Open the environment and fill in two values from `deploy/.env`: `adminPassword` (`ADMIN_PASSWORD`) and `demoPassword` (`DEMO_PASSWORD`).
 4. Press the three dots next to the collection, then **Run**, and start the run. Every test must be green.
 
-You can also send one request at a time. Run folder 2 before 3, and folder 3 before 5 and 7, because they use the saved IDs.
+You can also send one request at a time. Run folder 2 before 3, and folder 3 before 5 and 7, because they use the saved IDs. Run folder 8 last: afterwards the certificate is Revoked.
 
 **To see Authentic from a QR:** scan the QR image with a phone, and paste the whole text in the variable `qrText`. Without it, the two QR requests send made-up text and expect Invalid.
 

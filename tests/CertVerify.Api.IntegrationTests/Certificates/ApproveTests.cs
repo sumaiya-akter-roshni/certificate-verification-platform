@@ -57,7 +57,7 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(body.GetProperty("ledgerSequence").GetInt64(), ledger.Sequence);
         Assert.Equal(LedgerEventType.Issued, ledger.EventType);
         Assert.Equal(saved.CanonicalHash, ledger.PayloadHash);
-        Assert.Equal(LedgerChain.EntryHash(ledger.PayloadHash, ledger.PreviousHash), ledger.EntryHash);
+        Assert.Equal(LedgerChain.EntryHash(ledger), ledger.EntryHash);
 
         var audit = await api.QueryAsync(db => db.AuditLogs.SingleAsync(a => a.EntityId == id.ToString() && a.Action == AuditActions.Approve));
         Assert.Equal(approverUser.Id, audit.UserId);
@@ -161,6 +161,25 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Single(answers, r => r.StatusCode == HttpStatusCode.OK);
         Assert.Single(answers, r => r.StatusCode == HttpStatusCode.Conflict);
         Assert.Equal(1, await api.QueryAsync(db => db.LedgerEntries.CountAsync(e => e.CertificateId == id)));
+    }
+
+    [Fact]
+    public async Task Forty_approvals_at_once_give_forty_numbers_in_a_row_and_an_unbroken_ledger()
+    {
+        const int count = 40;
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var (approver, _) = await api.SignedInAsync(StaffRoles.Approver);
+        var ids = await Task.WhenAll(Enumerable.Range(0, count).Select(_ => issuer.CreatePendingAsync()));
+
+        var answers = await Task.WhenAll(ids.Select(id => ApproveAsync(approver, id)));
+
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
+        var numbers = await api.QueryAsync(db => db.Certificates.Where(c => ids.Contains(c.Id)).Select(c => c.CertificateNo!).ToListAsync());
+        var serials = numbers.Select(n => int.Parse(n[^7..], System.Globalization.CultureInfo.InvariantCulture)).Order().ToList();
+        Assert.Equal(Enumerable.Range(serials[0], count), serials);
+        var (superAdmin, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+        var check = await (await superAdmin.PostAsync("/api/v1/ledger/check", null)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Healthy", check.GetProperty("status").GetString());
     }
 
     [Fact]

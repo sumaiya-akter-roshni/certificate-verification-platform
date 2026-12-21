@@ -73,7 +73,7 @@ flowchart TB
     end
 
     subgraph data["Data"]
-        pg[("PostgreSQL 16<br/>certificates, ledger, logs")]
+        pg[("SQL Server 2025<br/>certificates, ledger, logs")]
         redis[("Redis (planned)<br/>shared counters, cache")]
         minio[("MinIO / Blob (planned)<br/>uploaded files")]
     end
@@ -104,7 +104,7 @@ flowchart TB
 | Nginx | Nginx | HTTPS termination, routes requests, request size limit. (The apps add the security headers themselves, [09](09_Security_Checklist.md).) |
 | Web API | ASP.NET Core 10 | All business rules. Only the API and the worker talk to the database. |
 | Worker | .NET Worker Service | Nightly ledger check. Planned: bulk import, daily Merkle root, cleanup. Runs apart so heavy jobs do not slow down verification. |
-| PostgreSQL | PostgreSQL 16 | All tables from the ERD. |
+| Database | SQL Server 2025 | All tables from the ERD. |
 | Redis *(planned)* | Redis | Shared request counters and a cache. Today the API counts requests in its own memory (30 a minute per IP on public endpoints). |
 | MinIO / Blob *(planned)* | MinIO in development, Azure Blob in production | Uploaded Excel/CSV files. The PDF and QR code are made on request and not stored. |
 | Key Vault *(planned)* | Azure Key Vault | Holds the private key. Signing happens inside it. |
@@ -117,7 +117,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     api["<b>Api</b><br/>endpoints, auth, rate limit,<br/>error handling, Swagger"]
-    infra["<b>Infrastructure</b><br/>EF Core, PostgreSQL, login,<br/>signing key, QR, PDF, email"]
+    infra["<b>Infrastructure</b><br/>EF Core, SQL Server, login,<br/>signing key, QR, PDF, email"]
     app["<b>Application</b><br/>use cases (one handler each),<br/>validation, interfaces"]
     domain["<b>Domain</b><br/>Certificate entity, status rules,<br/>maker-checker rule, enums"]
     verif["<b>Verification</b> (shared library)<br/>canonical JSON, SHA-256,<br/>signature check, QR payload"]
@@ -171,7 +171,7 @@ flowchart TB
         infra["<b>Infrastructure</b><br/>repositories, EF Core<br/>DbContext, migrations"]
     end
 
-    db[("PostgreSQL")]
+    db[("SQL Server")]
 
     user -- "HTTPS" --> t1
     t1 -- "the API calls a handler" --> t2
@@ -183,11 +183,11 @@ flowchart TB
 |---|---|---|---|
 | 1. Presentation | `web/`, `CertVerify.Api` | Shows pages, receives requests, checks the login and the role, sends DTOs | decides a business rule, or reads a table |
 | 2. Business Logic | `CertVerify.Application`, `CertVerify.Domain`, `CertVerify.Verification` | Checks fields, applies the rules (for example: nobody approves their own draft), signs, maps models to DTOs | knows about HTTP, SQL or EF Core |
-| 3. Data Access | `CertVerify.Infrastructure` | Reads and writes PostgreSQL through EF Core. Also email, PDF and QR | decides who may do what with a certificate |
+| 3. Data Access | `CertVerify.Infrastructure` | Reads and writes SQL Server through EF Core. Also email, PDF and QR | decides who may do what with a certificate |
 
 Two more projects are outside the three tiers: `CertVerify.Worker` starts the nightly ledger check (it uses tiers 2 and 3), and `CertVerify.WebDefaults` holds the security headers.
 
-When it runs, the parts are separate too: the pages run in the browser, the API and PostgreSQL in different containers, and only the API and the worker can reach the database ([12](12_Deployment.md)).
+When it runs, the parts are separate too: the pages run in the browser, the API and SQL Server in different containers, and only the API and the worker can reach the database ([12](12_Deployment.md)).
 
 **One request through all tiers: an Issuer creates a draft.**
 
@@ -198,7 +198,7 @@ sequenceDiagram
     participant E as Api: CertificateEndpoints
     participant H as Application: CreateDraftHandler
     participant R as Infrastructure: CertificateRepository
-    participant D as PostgreSQL
+    participant D as SQL Server
 
     Note over P,E: Tier 1: Presentation
     Note over H: Tier 2: Business Logic
@@ -234,7 +234,7 @@ sequenceDiagram
 
 Because of this, `CertVerify.Api` also references `CertVerify.Infrastructure`: at start-up it connects each interface to its implementation (`AddInfrastructure`), sets up the login and prepares the database. No endpoint uses Infrastructure.
 
-**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure or Verification references a project it should not.
+**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure or Verification references a project it should not, and `EndpointLayerTests` fails if an endpoint uses Infrastructure.
 
 ---
 
@@ -256,8 +256,8 @@ certificate-verification-platform/
 │   ├── CertVerify.Domain.Tests/           ledger rules
 │   ├── CertVerify.Application.Tests/      input rules, mapping
 │   ├── CertVerify.Verification.Tests/     exact signed bytes, signatures
-│   ├── CertVerify.Infrastructure.Tests/   database rules (real PostgreSQL)
-│   └── CertVerify.Api.IntegrationTests/   WebApplicationFactory + Testcontainers (real PostgreSQL)
+│   ├── CertVerify.Infrastructure.Tests/   database rules (real SQL Server)
+│   └── CertVerify.Api.IntegrationTests/   WebApplicationFactory + Testcontainers (real SQL Server)
 ├── deploy/
 │   ├── docker-compose.yml
 │   ├── setup.yml                          makes the secrets, once
@@ -283,7 +283,7 @@ sequenceDiagram
     actor A as Approver
     participant UI as Admin Portal
     participant API as Web API
-    participant DB as PostgreSQL
+    participant DB as SQL Server
     participant KV as Signing service
 
     I->>UI: Fill certificate form
@@ -317,12 +317,12 @@ If any step fails (for example the signing key is not available), the whole tran
 sequenceDiagram
     autonumber
     actor V as Verifier
-    participant P as Public Portal
+    participant P as Public site
     participant API as Web API
-    participant DB as PostgreSQL
+    participant DB as SQL Server
 
     V->>P: Scan QR (opens link) or enter number
-    P->>API: GET /api/v1/public/verify/{token}<br/>or ?certificateNo={number}
+    P->>API: POST /api/v1/public/verify/qr (the whole link)<br/>or GET ?certificateNo={number}
     API->>API: Rate limit check (30 per minute per IP)
     API->>DB: Find certificate and its ledger entries
     alt Not found or not issued
@@ -384,7 +384,7 @@ sequenceDiagram
     participant API as Web API
     participant S as MinIO
     participant W as Worker
-    participant DB as PostgreSQL
+    participant DB as SQL Server
 
     I->>UI: Upload .xlsx / .csv (max 10 MB)
     UI->>API: POST /api/v1/bulk-uploads
@@ -427,7 +427,7 @@ flowchart TB
         nginx["nginx<br/>:443"]
         api["api<br/>and the web pages"]
         worker["worker"]
-        pg[("postgres<br/>volume")]
+        pg[("SQL Server<br/>volume")]
         redis[("redis")]
         minio[("minio<br/>volume")]
         seq["seq"]
@@ -445,15 +445,15 @@ flowchart TB
     api -.-> kv
     worker --> pg
     worker -.-> minio
-    pg -. "pg_dump" .-> backup
+    pg -. "backup.sh" .-> backup
 ```
 
 | Environment | How it runs |
 |---|---|
-| Development | PostgreSQL runs in Docker. The API and the worker run from Visual Studio or `dotnet run`, the pages with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
-| Demo / production | Every part is a Docker image, built on the server by Docker Compose. The same `docker-compose.yml` runs on one Linux VM. Only Nginx is open to the internet (ports 80 and 443). PostgreSQL is reachable only inside the Docker network. |
+| Development | SQL Server runs in Docker. The API and the worker run from Visual Studio or `dotnet run`, the pages with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
+| Demo / production | Every part is a Docker image, built on the server by Docker Compose. The same `docker-compose.yml` runs on one Linux VM. Only Nginx is open to the internet (ports 80 and 443). SQL Server is reachable only inside the Docker network. |
 
-**CI/CD (GitHub Actions)** is planned ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)). On every pull request: restore → build → unit tests → integration tests (Testcontainers) → coverage check (80% minimum) → build Docker images. On merge to `main`: push images and deploy.
+**CI (GitHub Actions)**, in `.github/workflows/checks.yml`, runs on every pull request: known security problems in packages → build → all tests (Testcontainers) → coverage check (80% minimum) → build and browser tests of `web/` → search for secrets. Deploying is still done by hand.
 
 The test levels (unit, integration, contract test vectors, end-to-end, tamper tests) are described in [06_Development_Workflow.md](06_Development_Workflow.md) section 6. The endpoints and the exact signed QR format are in [05_API_Design.md](05_API_Design.md).
 
@@ -484,7 +484,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Trust mechanism | ECDSA signature + hash-chained ledger | Blockchain (Hyperledger Fabric) | The teacher asked for no blockchain. One trusted issuer (the Board) does not need consensus between many parties; a signature proves who issued it, and the hash chain proves nothing was changed. Much simpler to run. |
 | Signature algorithm | ECDSA P-256 (ES256) | RSA-2048 | A 64-byte signature instead of 256 bytes, so the QR stays small and easy to scan. Built into .NET and supported by Key Vault. |
 | Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
-| Database | PostgreSQL | SQL Server | Free, runs well in Docker, good EF Core support, `jsonb` and `inet` types. A change is proposed: [ADR 0009](adr/0009-use-sql-server.md). |
+| Database | SQL Server 2025 | PostgreSQL | Append-only ledger tables that refuse changes even from the owner, and free hosting. The first version used PostgreSQL: [ADR 0009](adr/0009-use-sql-server.md). |
 | Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
 | Mobile | .NET MAUI | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
 | Background jobs | Plain `BackgroundService` | Hangfire | One daily job does not need a job queue. Look at it again for bulk import. |

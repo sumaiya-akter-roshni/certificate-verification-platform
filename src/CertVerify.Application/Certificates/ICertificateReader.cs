@@ -31,7 +31,7 @@ public sealed record CertificateDetails
     public DateTimeOffset? IssuedAt { get; init; }
     public string? ApprovedByName { get; init; }
     public string? KeyId { get; init; }
-    public required uint Version { get; init; }
+    public required ulong Version { get; init; }
 }
 
 public sealed record CertificateSummary

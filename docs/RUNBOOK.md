@@ -15,7 +15,7 @@ Look at these every morning:
 
 | Check | How | Good answer |
 |---|---|---|
-| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `admin`, `worker` and `nginx` are up; `database-setup` shows `Exited (0)` |
+| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `worker` and `nginx` are up; `database-setup` and `database-user` show `Exited (0)` |
 | Public check | Open the QR link of a certificate you know | **Authentic** |
 | Ledger | Dashboard of the admin portal, as Auditor or Super Admin | "Ledger healthy", checked last night after 02:00 |
 | Backup | Newest file in the backup folder | Made last night |
@@ -131,7 +131,7 @@ Problems at the first start are in [document 12, section 6](12_Deployment.md#6-i
 
 ## 8. Planned: MonsterASP.NET
 
-[Document 15](15_Three_Tier_Architecture_Plan.md) plans one website on MonsterASP.NET's free plan with SQL Server. It is not done yet. For the operator, two things change:
+[Document 15](15_Three_Tier_Architecture_Plan.md) plans one website on MonsterASP.NET's free plan . It is not done yet. For the operator, two things change:
 
 - **The nightly check.** The site sleeps after 3 hours without visitors, and the free plan has no scheduled tasks. The API runs the check itself when it is awake, so a scheduled GitHub Action opens the site once a night.
 - **Backups.** The free plan makes none. Export the database by hand, before every update and at least once a week.

@@ -87,7 +87,7 @@ The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The othe
 - [x] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one, an older browser cannot renew the session.
 - [x] Nginx allows TLS 1.2 and 1.3 only.
 - [x] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
-- [x] The apps connect to the database as `certverify_app`, not as `postgres`.
+- [x] The apps connect to the database as `certverify_app`, not as `sa`.
 - [x] `ASPNETCORE_ENVIRONMENT` is `Production` (the default in the images).
 - [ ] Set up the nightly backup and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
 - [ ] Replace the self-signed HTTPS certificate with a real one.

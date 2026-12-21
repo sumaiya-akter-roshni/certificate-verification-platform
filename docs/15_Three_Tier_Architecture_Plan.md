@@ -3,7 +3,9 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Phase 3 (Next.js) is done: the pages are in `web/`, and the Blazor projects are deleted. The other phases are proposed. "Today" and "replaces" below mean the system before phase 3.
+**Status:** Decided on 22 December 2026. **Built:** Next.js for all pages, SQL Server, trusted keys and the ledger comparison. **Not built yet:** the rest of section 4 and the hosting. "Today" and "replaces" below mean the system before these changes.
+
+This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
 ---
 
@@ -17,7 +19,7 @@ Most of the project stays as it is: the certificate rules, the signing code, the
 flowchart TB
     subgraph t1["Tier 1: Presentation"]
         direction LR
-        web["<b>Next.js pages</b> (new)<br/>public site and staff site,<br/>run in the browser"]
+        web["<b>Next.js pages</b><br/>public site, and staff site (new),<br/>run in the browser"]
         api["<b>Api</b><br/>endpoints, login, roles,<br/>request limits"]
         web -- "HTTPS, JSON" --> api
     end
@@ -40,12 +42,12 @@ flowchart TB
     t3 -- "SQL" --> db
 ```
 
-### Before the team starts
+### What was decided
 
-1. **Ask the course teacher about Next.js.** The [requirements](01_SRS_and_User_Stories.md) (section 2.4) name ".NET 10 and C#" as a course requirement, and Next.js is TypeScript. If the answer is no, keep Blazor; section 11 says how.
-2. **SQL Server is a choice, not a need.** The free plan also offers PostgreSQL 18. Staying with PostgreSQL would save phase 1.
+1. **Next.js is allowed.** The [assignment](17_Assignment_Requirements.md) says "any frontend framework". The older rule in the [requirements](01_SRS_and_User_Stories.md) (section 2.4), ".NET 10 and C#", still holds for the API.
+2. **SQL Server and MonsterASP.NET are the project's choice.** PostgreSQL would also run there, without the work of section 6.
 3. **The free plan is only for a demo** with made-up students. Its [terms](https://www.monsterasp.net/Terms/) forbid production use and real personal data.
-4. **Decide before more Blazor pages are built.** The open pull requests [#53] and [#54] add a layout, error pages, a landing page and "How it works" in Blazor. With this plan, they are built again in phase 3.
+4. **No more Blazor pages.** The public site in Next.js is merged ([#56]). The open pull requests [#53] and [#54] add pages to the old Blazor site, so those pages are written again in `web/`, see the [plan, section 7](../plan.md#7-open-pull-requests).
 
 ---
 
@@ -55,7 +57,7 @@ flowchart TB
 
 | Tier | Where | Its job | It never |
 |---|---|---|---|
-| 1. Presentation | `web/` (new) and `src/CertVerify.Api` | Shows pages, receives requests, checks the login and the role | decides a business rule, or reads a table |
+| 1. Presentation | `web/` and `src/CertVerify.Api` | Shows pages, receives requests, checks the login and the role | decides a business rule, or reads a table |
 | 2. Business Logic | `src/CertVerify.Application`, `src/CertVerify.Domain`, `src/CertVerify.Verification` | Checks fields, applies the rules, signs | knows about HTTP, SQL or EF Core |
 | 3. Data Access | `src/CertVerify.Infrastructure` | Reads and writes SQL Server. Also email, PDF and QR code | decides who may do what with a certificate |
 
@@ -75,10 +77,10 @@ The browser never reaches the database. Only the web server knows the database p
 
 | Part | Today | Target |
 |---|---|---|
-| Websites | Two Blazor programs | One Next.js app, made into static files |
-| API | `CertVerify.Api` | The same addresses, and it also serves the page files |
-| Rules and signing | `Application`, `Domain`, `Verification` | The same, plus a comparison with the ledger in every check |
-| Database | PostgreSQL 16 | SQL Server 2025, with append-only ledger tables |
+| Websites | One Next.js app for both, made into static files | The same |
+| API | `CertVerify.Api`. It also sends all pages | The same |
+| Rules and signing | `Application`, `Domain`, `Verification`, with a comparison with the ledger in every check | The same |
+| Database | SQL Server 2025, with append-only ledger tables | The same |
 | Nightly check | Its own program, `Worker` | Runs inside the API |
 | Outside copy of the ledger's end | None | One copy every night, in the GitHub repository |
 | Hosting | Docker Compose with Nginx | MonsterASP.NET for the demo; Docker stays for a real installation |
@@ -92,72 +94,66 @@ The reasons for each change are in the [decision records](adr/README.md) 0009 to
 
 ### 3.1 Pages
 
-| Page | Address | Replaces |
+| Page | Address | State |
 |---|---|---|
-| Check a certificate | `/` | `PublicPortal`: `Home.razor` |
-| Result of a QR link | `/v/{token}` | `PublicPortal`: `VerifyResultPage.razor` |
-| Staff login with 2FA | `/staff/login/` | `AdminPortal`: `Login.razor` |
-| Dashboard | `/staff/` | `AdminPortal`: `Home.razor` |
-| Certificates | `/staff/certificates/` | `AdminPortal`: `CertificateList.razor` |
-| New draft | `/staff/certificates/new/` | `AdminPortal`: `NewDraft.razor` |
-| One certificate | `/staff/certificate/?id={id}` | `AdminPortal`: `CertificateDetail.razor` |
-| Approval queue | `/staff/approvals/` | `AdminPortal`: `ApprovalQueue.razor` |
+| Check a certificate | `/` | **Built** |
+| Result of a QR link | `/v/{token}` | **Built** |
+| Staff login with 2FA | `/staff/login/` | **Built.** Replaced `Login.razor` of `AdminPortal` |
+| Dashboard | `/staff/` | **Built.** Replaced `Home.razor` of `AdminPortal` |
+| Certificates | `/staff/certificates/` | **Built.** Replaced `CertificateList.razor` of `AdminPortal` |
+| New draft | `/staff/certificates/new/` | **Built.** Replaced `NewDraft.razor` of `AdminPortal` |
+| One certificate | `/staff/certificate/?id={id}` | **Built.** Replaced `CertificateDetail.razor` of `AdminPortal` |
+| Approval queue | `/staff/approvals/` | **Built.** Replaced `ApprovalQueue.razor` of `AdminPortal` |
+
+The new features add more, each built by the owner of the model (step 10 of the [plan](../plan.md)):
+
+| New page | Address | Feature |
+|---|---|---|
+| How it works | `/how-it-works/` | Landing page texts |
+| Revoke, history | on the page of one certificate | Revocation, audit log |
+| Audit log | `/staff/audit/` | Filter and export |
+| Bulk upload | `/staff/uploads/`, `/staff/upload/?id={id}` | Upload, preview, import, batch approval |
 
 Static files cannot have one page for each certificate, so the certificate page reads the ID from `?id=`. The address `/v/{token}` must stay as it is, because it is printed in every QR code. The API sends the same file for every token (section 4).
 
-Pull request [#54] makes `/` a landing page, moves the check to `/verify` and adds `/how-it-works`. If it is merged first, the Next.js app takes over these addresses.
+Pull request [#54] planned to move the check to `/verify`. The merged site has it on the first page, `/`, and it stays there.
 
 ### 3.2 Folder
 
 ```text
 web/
 ├── app/
-│   ├── layout.tsx                 fonts, colours, "Demo" banner
+│   ├── layout.tsx                 frame and colours; new: "Demo" banner
 │   ├── page.tsx                   check a certificate
 │   ├── v/page.tsx                 result of a QR link
-│   └── staff/
+│   ├── not-found.tsx
+│   ├── how-it-works/page.tsx      new
+│   └── staff/                     new
 │       ├── layout.tsx             asks for the login, menu by role
 │       ├── page.tsx               dashboard
 │       ├── login/page.tsx
 │       ├── approvals/page.tsx
 │       ├── certificate/page.tsx   one certificate
-│       └── certificates/
-│           ├── page.tsx           list
-│           └── new/page.tsx
-├── components/                    result, certificate form, table
+│       ├── certificates/
+│       │   ├── page.tsx           list
+│       │   └── new/page.tsx
+│       ├── audit/page.tsx
+│       ├── uploads/page.tsx       list of uploads
+│       └── upload/page.tsx        one upload
+├── components/                    forms, result; new: certificate form, table
 ├── lib/
 │   ├── api.ts                     every call to the API
-│   ├── session.ts                 access token and silent renewal
-│   └── text.ts                    all texts, so Bangla can be added
+│   └── session.ts                 new: access token and silent renewal
+├── tests/                         browser tests (Playwright)
 ├── next.config.ts
 └── package.json
 ```
 
-### 3.3 `next.config.ts`
+If the public pages get Bangla texts (open question Q3), collect all texts in one file, `lib/text.ts`.
 
-Tried with Next.js 16.5: the build makes static files, and `next dev` passes the API calls to a local API.
+### 3.3 Build and development
 
-```ts
-import type { NextConfig } from 'next';
-
-const api = process.env.API_URL ?? 'http://localhost:5283';
-const shared: NextConfig = { trailingSlash: true, images: { unoptimized: true } };
-
-const config: NextConfig = process.env.NODE_ENV === 'development'
-  ? {
-      ...shared,
-      skipTrailingSlashRedirect: true,
-      rewrites: async () => [
-        { source: '/api/:path*', destination: `${api}/api/:path*` },
-        { source: '/v/:token', destination: '/v/' },
-      ],
-    }
-  : { ...shared, output: 'export' };
-
-export default config;
-```
-
-For development, start the API with `dotnet run --project src/CertVerify.Api --launch-profile http`, and the pages with `npx next dev` in `web/`.
+The settings are in `web/next.config.ts`. `npm run build` makes static files in `web/out`. `npm run dev` starts the pages at `http://localhost:7171` and passes the API calls to a local API, so start that one with `dotnet run --project src/CertVerify.Api --launch-profile http`.
 
 ### 3.4 Rules for the pages
 
@@ -173,16 +169,18 @@ For development, start the API with `dotnet run --project src/CertVerify.Api --l
 5. **Only static features.** No server actions, no redirects or headers from Next.js ([full list](https://nextjs.org/docs/app/guides/static-exports)).
 6. **Results use colour, icon and text** together, and every page works from 360 px width (NFR-USE-01, 02).
 
+Rules 1, 4, 5 and 6 are kept by the public pages today. Rules 2 and 3 are for the staff pages.
+
 ---
 
 ## 4. Tiers 1 and 2: changes in the API
 
-Existing addresses and answers stay the same, so the Postman collection and most API tests stay valid.
+Existing addresses and answers stay the same, so the Postman collection and most API tests stay valid. One exception: the search by certificate number may ask for a second detail ([plan](../plan.md#3-decisions), Q1).
 
 | Change | Why | Where |
 |---|---|---|
-| Serve the page files, and one file for every `/v/{token}` | One website for everything | `src/CertVerify.Api/Program.cs` |
-| Content policy for each page | A static page cannot carry a nonce. At the start, the API reads the pages and allows each inline script by its hash | New class in `src/CertVerify.Api/` |
+| Serve the page files, and one file for every `/v/{token}` | One website for everything | **Built:** `src/CertVerify.Api/Site/StaticSite.cs`. A new address that is not a page and not under `/api` must be added to its list `NotPages` |
+| Content policy for each page | A static page cannot carry a nonce. At the start, the API reads the pages and allows each inline script by its hash | **Built:** the same class, and `ContentPolicies.cs` |
 | Run the nightly check inside the API | The free plan runs only one program | Move `DailyLedgerCheck` from `src/CertVerify.Worker/` |
 | `/health` also asks the database | Today it says `Healthy` when the database is down (NFR-REL-03) | `src/CertVerify.Api/Program.cs` |
 | **Done:** compare with the ledger in every public check | The requirements ask for it (section 5.2, rule 2). Before, only the nightly check did it. An owner of the database who switched the trigger off could set a revoked certificate back to Issued, and it showed Authentic until the night | `VerifyCertificateHandler.cs`, `IssuedRecordReader.cs` |
@@ -278,7 +276,7 @@ If the ledger is broken, the API also sends the email alarm that exists today.
 
 ## 6. Tier 3: from PostgreSQL to SQL Server
 
-This part was tried on a copy of the code. 16 source files changed, 11 of them in `src/CertVerify.Infrastructure`. 141 API tests passed, which is all except the 8 for PostgreSQL backups. 40 certificates that were approved at the same moment got the numbers 1 to 40, without a gap or a double.
+**Built on 22 December 2026.** "Today" in this section is the version before. First it was tried on a copy of the code. 16 source files changed, 11 of them in `src/CertVerify.Infrastructure`. 141 API tests passed, which is all except the 8 for PostgreSQL backups. 40 certificates that were approved at the same moment got the numbers 1 to 40, without a gap or a double.
 
 ### 6.1 What replaces what
 
@@ -298,7 +296,7 @@ This part was tried on a copy of the code. 16 source files changed, 11 of them i
 
 All rules R1 to R8 of [document 02](02_Database_Design_ERD.md) stay in the database.
 
-EF Core must be told about the trigger (`HasTrigger`), or saving fails. The tests get a SQL Server container instead of PostgreSQL. Backup and restore change from the scripts in `deploy/database/` to an export with `sqlpackage` ([Runbook, section 8](RUNBOOK.md#8-planned-monsteraspnet)). In Docker, the image is `mcr.microsoft.com/mssql/server:2025-latest`, which needs 2 GB of memory. It starts the Developer edition, which is not allowed in production; set `MSSQL_PID=Express` there.
+EF Core must be told about the trigger (`HasTrigger`), or saving fails. The tests get a SQL Server container instead of PostgreSQL. In Docker, backup and restore still use the scripts in `deploy/database/`; on MonsterASP.NET an export with `sqlpackage` replaces them ([Runbook, section 8](RUNBOOK.md#8-planned-monsteraspnet)). In Docker, the image is `mcr.microsoft.com/mssql/server:2025-latest`, which needs 2 GB of memory. It starts the Developer edition, which is not allowed in production; set `MSSQL_PID=Express` there.
 
 ### 6.2 The ledger tables
 
@@ -324,10 +322,10 @@ What document 03 says about signing, roles, 2FA and public data stays. These poi
 
 | Topic | What changes | Answer |
 |---|---|---|
-| Staff endpoints | Today Nginx opens only `/api/v1/public/` to the internet. Now every endpoint can be reached | Login, 2FA, roles and limits are already checked by the API. Go through the [security checklist](09_Security_Checklist.md) again before phase 4 ends |
+| Staff endpoints | Today Nginx opens only `/api/v1/public/` to the internet. Now every endpoint can be reached | Login, 2FA, roles and limits are already checked by the API. Go through the [security checklist](09_Security_Checklist.md) again in step 7 of the [plan](../plan.md) |
 | Login in the browser | Today the tokens stay on the server | Access token in memory, 15 minutes. Refresh cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, only sent to `/api/v1/auth` |
 | Forged requests (CSRF) | Forms no longer use an anti-forgery token | Every call needs the access token in a header, which another website cannot add. Only `refresh` and `logout` work with the cookie alone, see the next row |
-| Neighbours on the same host | Addresses like `other.runasp.net` belong to strangers. `runasp.net` is not on the [public suffix list](https://publicsuffix.org/list/public_suffix_list.dat), so a browser counts them as the same site, and `SameSite=Strict` does not stop them | `refresh` and `logout` accept only requests whose `Origin` is our own address. The cookie gets a name that starts with `__Host-`, which a neighbour cannot set |
+| Neighbours on the same host | Addresses like `other.runasp.net` belong to strangers. `runasp.net` is not on the [public suffix list](https://publicsuffix.org/list/public_suffix_list.dat), so a browser counts them as the same site, and `SameSite=Strict` does not stop them | `refresh` and `logout` refuse a request whose `Origin` is another address. Browsers always send it with such a request; Postman sends none and still works. The cookie gets a name that starts with `__Host-`, which a neighbour cannot set |
 | Injected scripts (XSS) | Pages are static | The content policy allows only our own files and known inline scripts. In a test, Chrome blocked an injected script |
 | Signing key | It is an environment variable at a shared hosting company | Make a key only for the demo. **The Board's real key must never be put there.** A real installation uses a key vault behind `ISigningService` |
 | Database password | The website needs it | A second database user with "Read+Write" only. The owner's password stays with the person who updates the tables |
@@ -415,53 +413,18 @@ Then upload the folder `publish` (65 MB in the trial). `PublishReadyToRun` makes
 
 ---
 
-## 9. Phases
+## 9. Steps
 
-Each phase ends with a working `main`. Every point becomes a normal pull request ([document 06](06_Development_Workflow.md)).
+The steps, their owners and their tests are in [plan.md](../plan.md). The API is finished first, because the assignment asks for it. The staff pages come after it.
 
-### Phase 1: SQL Server
-
-- Start with the automatic build ([#30]), so every later change is tested.
-- Change the database code (section 6), make a new first migration, move the tests to SQL Server.
-- Decide what the ledger hash covers (section 12, point 5). After real data exists, it cannot be changed.
-- Protect the audit log like the ledger (section 12, point 6).
-- Change the Docker files and the backup guide.
-
-**Done when** all tests pass on SQL Server, a change of a ledger row is refused for the administrator too, and the Docker set-up starts.
-
-### Phase 2: the API is ready for one website
-
-- All changes of section 4.
-- **Done:** repair the PDF for names in Bangla (section 12, point 4). The free font [Noto Sans Bengali](https://github.com/notofonts/bengali) is part of the program.
-
-**Done when** `/health` fails while the database is stopped, a changed status and a forged key both show Tampered at once, a certificate with a Bangla name gives a PDF, and the API shows a test page with the right content policy.
-
-### Phase 3: Next.js
-
-- Make `web/` and the 8 pages of section 3. Add no new features here. Add `web/.next/` and `web/out/` to `.gitignore`.
-- Add browser tests with Playwright: log in, create, approve, check; a changed QR code shows Tampered.
-- Then delete `AdminPortal`, `PublicPortal` and `CertVerify.Portals.Tests` in one pull request.
-
-**Done when** the browser tests pass, the pages work in Chrome, Edge, Firefox and Safari from 360 px width, and the browser reports nothing blocked by the content policy.
-
-### Phase 4: MonsterASP.NET
-
-- Section 8, and the GitHub Action of section 5.3.
-
-**Done when** the teacher can open the site, staff can log in over HTTPS, a phone shows Authentic for a scanned code, the Postman collection passes, and the first outside copy is saved.
-
-### Phase 5: remaining features, only in Next.js
-
-| Order | Feature | Issues |
-|---|---|---|
-| 1 | Revoke, and show Revoked. Without it, a wrong certificate cannot be stopped | [#22], [#18] |
-| 2 | Landing page: introduction, "How it works", staff login link | none yet. In Blazor: pull requests [#53], [#54] |
-| 3 | Search, filters, history of a certificate | [#8], [#9] |
-| 4 | Bulk upload and batch approval | [#11], [#12], [#13], [#14] |
-| 5 | Staff accounts, audit log page, dashboard | [#1], [#24], [#27] |
-| 6 | Change of the signing key, daily root page, receipt | [#25], [#26], [#21] |
-| 7 | Pages for exams and schools. Today a new exam year needs SQL | none yet |
-| 8 | Mobile app with .NET MAUI | [#19], [#20] |
+| Part of this document | Step in the plan |
+|---|---|
+| Section 6: SQL Server | 2, **built** |
+| Section 4: ledger comparison, trusted keys | 3, **built** |
+| Section 4: all other changes in the API; section 7 | 7 |
+| Section 8: hosting; section 5.3: the nightly copy | 8 |
+| Section 3: public pages | **Built**. The rest in 9 |
+| Section 3: staff pages | 10, **built** for the features that had a page before |
 
 Redis, MinIO and Seq from document 03 are not needed for one server. Issue [#29] still asks for them, so the team should change or close it.
 
@@ -469,12 +432,12 @@ Redis, MinIO and Seq from document 03 are not needed for one server. Issue [#29]
 
 ## 10. Conflicts with the requirements
 
-The [requirements document](01_SRS_and_User_Stories.md) is not changed here, because its Word file is the formal version. If the team accepts this plan, these points need a new text:
+The [requirements document](01_SRS_and_User_Stories.md) is not changed here, because its Word file is the formal version. These points need a new text:
 
 | Requirement | It says | This plan |
 |---|---|---|
-| 2.4 | .NET 10 and C# are a course requirement | Pages in TypeScript. **Ask the teacher** |
-| 2.2 | Blazor websites, PostgreSQL | Next.js, SQL Server |
+| 2.4 | .NET 10 and C# are a course requirement | The API stays .NET 10 and C#. The pages are in TypeScript, which the assignment allows |
+| 2.2 | Blazor websites, PostgreSQL | Next.js (public part built), SQL Server |
 | 2.2, 2.4 | Azure Key Vault; the key never leaves it | Demo: an environment variable with a demo key. Real use: a key vault |
 | 2.3 | Linux containers behind Nginx | Demo: IIS at MonsterASP.NET. Real use: Docker |
 | 2.4 | PDFs are kept in file storage | PDFs are made on request and not kept, as today |
@@ -482,7 +445,7 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 | NFR-SEC-06 | Anti-forgery tokens on web forms | Not needed: no form is sent with a cookie alone |
 | NFR-PERF-01, 03 | 100 users at once; lists with 1 million records | Cannot be shown on the free plan: 1 million certificates need more than 1 GB |
 | NFR-REL-01, 02 | 99.5% availability; daily backups for 30 days | Not promised for the demo |
-| NFR-REL-03 | Health check for API, database and key store | Phase 2 adds the database. The key store is still open |
+| NFR-REL-03 | Health check for API, database and key store | Step 7 adds the database. The key store is still open |
 | NFR-OBS-01 | Serilog with a number for each request | Not built today and not in this plan. The team decides |
 
 ---
@@ -491,11 +454,10 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 
 | Risk | What we do |
 |---|---|
-| The teacher does not allow Next.js | Keep Blazor and skip phase 3. Three programs do not fit into one website, so use [Azure's free App Service](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits), which takes up to 10 apps |
 | HTTPS comes late or not at all | Ask on the first day. Nobody enters a password before it works. Second choice: Azure, which has HTTPS from the start, or the own server that pull request [#52] prepares |
 | The program needs more than 256 MB | Look at the memory after bulk upload is built, and read files in small parts. Second choice: Azure, with 1,024 MB |
 | The free plan changes or ends | Weekly export; the set-up in 8.2 works for any host with IIS and SQL Server |
-| Two websites live side by side for months | Phase 3 has no new features, and ends with deleting the Blazor projects |
+| Two websites live side by side for months | Steps 9 and 10 end with deleting the Blazor projects |
 | Someone enters a real student | "Demo" banner, made-up start data, and one sentence in the staff login |
 | The GitHub Action stops without notice | Add the date of the last saved copy to the daily tasks in the [Runbook](RUNBOOK.md) |
 
@@ -503,37 +465,21 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 
 ## 12. Faults found in today's code
 
-Found while preparing this plan. None of them was repaired here, because this change contains documents only.
+Found while preparing this document. R-16 is repaired, the others are not. The numbers R-01 to R-20 are the full list in [arc42, section 11](02-arc42/11-risks-and-technical-debt.md).
 
-| # | Fault | Effect | Repair in |
+| Risk | Fault | Effect | Step |
 |---|---|---|---|
-| 1 | The trusted public keys are only a table in the same database | Who can write to the database can add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | **Done** |
-| 2 | The public check does not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it shows Authentic until the nightly check | **Done** |
-| 3 | The page behind a QR link ignores the signed data | A changed QR code with a genuine token shows Authentic | Phase 3 |
-| 4 | The PDF font had no Bangla letters | A certificate with a Bangla name could be issued and was then locked, but its PDF failed with error 500 | **Done** |
-| 5 | The ledger hash does not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time is never found | Phase 1 |
-| 6 | The audit log is not protected | The website's database user can change and delete its rows | Phase 1 |
-| 7 | `/health` does not test the database | It says `Healthy` while nothing works | Phase 2 |
-| 8 | Four links of the staff menu lead to pages that do not exist | Bulk upload, audit log, users, signing keys | Phase 3 |
+| R-01 | The trusted public keys were only a table in the same database | Who can write to the database could add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | **Repaired** |
+| R-17 | The public check did not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it showed Authentic until the nightly check | **Repaired** |
+| R-16 | The page behind a QR link ignored the signed data | A changed QR code with a genuine token showed Authentic | **Repaired** in [#56] |
+| R-19 | The PDF font had no Bangla letters | A certificate with a Bangla name could be issued and was then locked, but its PDF failed with error 500 | **Repaired** with [Noto Sans Bengali](https://github.com/notofonts/bengali) |
+| R-02 | The ledger hash did not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time was never found | **Repaired** |
+| R-03 | The audit log was not protected | The website's database user could change and delete its rows | **Repaired** |
+| R-18 | `/health` does not test the database | It says `Healthy` while nothing works | 7 |
+| R-15 | Four links of the staff menu led to pages that did not exist | Bulk upload, audit log, users, signing keys | **Repaired**: the Next.js menu shows only pages that exist |
 
-[#1]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/1
-[#8]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/8
-[#9]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/9
-[#11]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11
-[#12]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12
-[#13]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13
-[#14]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/14
-[#18]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/18
-[#19]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/19
-[#20]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/20
-[#21]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/21
-[#22]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/22
-[#24]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/24
-[#25]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25
-[#26]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/26
-[#27]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/27
 [#29]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/29
-[#30]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30
 [#52]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/52
 [#53]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/53
 [#54]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/54
+[#56]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/56

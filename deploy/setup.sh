@@ -15,21 +15,22 @@ password() { echo "Cv-1$(secret 8)"; } # upper, lower, digit and symbol, as the 
 
 signing_key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | tr '\n' ' ')
 admin_password=$(password)
-demo_password=$(password)
+demo_password=""
+[ "${DEMO_ACCOUNTS:-}" != yes ] || demo_password=$(password)
 
 cat > .env.new <<EOF
 # Secrets of this installation. Never commit or share this file. Keep a copy in a safe place.
 PUBLIC_HOST=$PUBLIC_HOST
 ADMIN_HOST=$ADMIN_HOST
 
-DB_OWNER_PASSWORD=$(secret 24)
-DB_APP_PASSWORD=$(secret 24)
+DB_OWNER_PASSWORD=$(password)$(secret 12)
+DB_APP_PASSWORD=$(password)$(secret 12)
 JWT_SIGNING_KEY=$(secret 32)
 IP_HASH_KEY=$(secret 32)
 SIGNING_KID=deb-$(date -u +%Y-%m)
 SIGNING_PRIVATE_KEY="$signing_key"
 
-# First accounts. Clear DEMO_PASSWORD to have no demo accounts.
+# First accounts. An empty DEMO_PASSWORD means: no demo accounts.
 ADMIN_EMAIL=$ADMIN_EMAIL
 ADMIN_PASSWORD=$admin_password
 DEMO_PASSWORD=$demo_password
@@ -51,7 +52,7 @@ Ready. The secrets are in deploy/.env.
   Admin portal  https://$ADMIN_HOST
 
   $ADMIN_EMAIL           $admin_password
-  issuer@certverify.test    $demo_password
-  approver@certverify.test  $demo_password
-  auditor@certverify.test   $demo_password
 EOF
+if [ -n "$demo_password" ]; then
+    for role in issuer approver auditor; do echo "  $role@certverify.test    $demo_password"; done
+fi

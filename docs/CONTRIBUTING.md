@@ -12,7 +12,7 @@ How work is planned, named, reviewed and merged is in [06_Development_Workflow.m
 | Tool | For |
 |---|---|
 | **.NET 10 SDK** | Everything. `global.json` accepts 10.0.100 or a later 10.0 version. With only another version installed, for example .NET 11, every `dotnet` command in this folder fails. |
-| **Docker Desktop** | PostgreSQL 16, and two of the five test projects |
+| **Docker Desktop** | SQL Server 2025, and two of the five test projects. Give Docker at least 4 GB of memory |
 | **An authenticator app** | Every staff login needs a 6-digit code |
 | **Postman** (optional) | Calling the API by hand: [13_Postman.md](13_Postman.md) |
 
@@ -155,7 +155,7 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 
 **Add a page**
 
-Read [15_Three_Tier_Architecture_Plan.md](15_Three_Tier_Architecture_Plan.md) first. All pages are in `web/`.
+Read [document 15, section 3.4](15_Three_Tier_Architecture_Plan.md#34-rules-for-the-pages) first. All pages, public and staff, are in `web/`.
 
 ---
 

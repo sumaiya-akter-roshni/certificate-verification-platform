@@ -6,7 +6,7 @@
 
 | Service | Used for | Setting | If missing |
 |---|---|---|---|
-| PostgreSQL 16 | all data | `ConnectionStrings:CertVerify` | the API does not start |
+| SQL Server 2025 | all data | `ConnectionStrings:CertVerify` | the API does not start |
 | SMTP server | email when the ledger check fails | `Email:*` | email is off, a warning is logged |
 
 Nothing else: no cloud storage, cache, queue, outside login or payment. The signing key is a PEM in `Signing:PrivateKeyPem`, not in a key vault.
@@ -15,7 +15,7 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 
 | Package | Version | Project | For |
 |---|---|---|---|
-| `Npgsql.EntityFrameworkCore.PostgreSQL` | 10.0.4 | Infrastructure | database access |
+| `Microsoft.EntityFrameworkCore.SqlServer` | 10.0.16 | Infrastructure | database access |
 | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | 10.0.16 | Infrastructure | accounts, lockout, 2FA |
 | `Microsoft.IdentityModel.JsonWebTokens` | 8.19.2 | Infrastructure | login tokens |
 | `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.16 | Api | checks the access token |
@@ -26,7 +26,7 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 | `AutoMapper` | 16.3.0 | Application | entity to DTO |
 | `FluentValidation` | 12.2.0 | Application | input rules |
 | `Swashbuckle.AspNetCore.SwaggerUI` | 11.0.1 | Api | `/swagger` in Development |
-| `Testcontainers.PostgreSql` | 4.17.0 | two test projects | real database in tests, needs Docker |
+| `Testcontainers.MsSql` | 4.17.0 | two test projects | real database in tests, needs Docker |
 | `xunit` | 2.9.3 | all test projects | tests |
 
 `Domain` and `Verification` use no package at all. Keep it that way: the mobile app will share `Verification`.
@@ -41,7 +41,7 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 
 - SDK 10.0.100 or a later 10.0 feature version (`global.json`), `dotnet-ef` 10.0.16 (`dotnet-tools.json`)
 - `deploy/Dockerfile`: `dotnet/sdk:10.0` builds, `dotnet/aspnet:10.0` runs
-- `deploy/docker-compose.yml`: `postgres:16-alpine`, `nginx:1.28-alpine`. `deploy/setup.yml`: `alpine:3.22`
+- `deploy/docker-compose.yml`: `mcr.microsoft.com/mssql/server:2025-latest`, `nginx:1.28-alpine`. `deploy/setup.yml`: `alpine:3.22`
 - Websites: Bootstrap 5.3.3, stored in the repository
 
 Which project references which: [architecture](architecture.md)

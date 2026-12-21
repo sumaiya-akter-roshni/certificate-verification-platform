@@ -9,7 +9,7 @@
 ```
 browser --HTTPS--> Nginx --+-- ADMIN_HOST /   (staff pages, API) --------------------+
                            +-- PUBLIC_HOST /  (pages)            --------------------+
-                           +-- PUBLIC_HOST /api/v1/public/       --------------------+--> Api --> PostgreSQL 16
+                           +-- PUBLIC_HOST /api/v1/public/       --------------------+--> Api --> SQL Server
                                                                      Worker (nightly) ------------^
 ```
 

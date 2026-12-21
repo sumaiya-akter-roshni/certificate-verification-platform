@@ -1,3 +1,4 @@
+using CertVerify.Application.Auditing;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Certificates;
 using CertVerify.Verification;
@@ -14,19 +15,27 @@ public enum DocumentStatus
     RecordMismatch,
 }
 
+/// <summary>The file a staff member downloads.</summary>
+public enum DocumentFile
+{
+    Qr,
+    Pdf,
+}
+
 public sealed record DocumentResult(DocumentStatus Status, CertificateDocument? Document = null, string? Message = null);
 
 /// <summary>
 /// US-10: the QR and PDF of an issued certificate. The signed payload is rebuilt from the stored record and
-/// must hash to the stored CanonicalHash; if it does not, the record was changed after signing and no
-/// QR is handed out (it would not verify).
+/// must hash to the stored CanonicalHash and agree with the ledger; if not, the record was changed after signing and no
+/// QR is handed out (it would not verify). Every download is written to the audit log.
 /// </summary>
 public sealed class GetCertificateDocumentHandler(
     IIssuedRecordReader records,
+    IAuditLog audit,
     IOptions<VerificationLinkOptions> links,
     ILogger<GetCertificateDocumentHandler> logger)
 {
-    public async Task<DocumentResult> HandleAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<DocumentResult> HandleAsync(Guid id, DocumentFile file, CancellationToken cancellationToken = default)
     {
         var record = await records.FindAsync(id, cancellationToken);
         if (record is null)
@@ -42,14 +51,16 @@ public sealed class GetCertificateDocumentHandler(
 
         var issueDate = BoardCalendar.Today(c.IssuedAt!.Value);
         var canonical = SignedRecord.Canonical(record);
-        if (!SignedRecord.MatchesStoredHash(record, canonical))
+        if (!SignedRecord.MatchesStoredHash(record, canonical) || !record.AgreesWithLedger())
         {
-            logger.LogCritical("Certificate {CertificateId} ({CertificateNo}) no longer matches its signed hash.", c.Id, c.CertificateNo);
+            logger.LogCritical("Certificate {CertificateId} ({CertificateNo}) no longer matches its signed hash or the ledger.", c.Id, c.CertificateNo);
             return new DocumentResult(
                 DocumentStatus.RecordMismatch,
                 Message: "The stored record no longer matches what was signed, so no QR is made. Report this to the Super Admin.");
         }
 
+        await audit.WriteAsync(
+            new AuditEntry(AuditActions.Download, AuditEntities.Certificate, id.ToString(), new { certificateNo = c.CertificateNo, file = file.ToString() }), cancellationToken);
         var jws = CertificateJws.Compact(CertificateJws.SigningInput(record.Kid!, canonical), c.Signature!);
         var verifyUrl = $"{links.Value.PublicBaseUrl.TrimEnd('/')}/v/{c.VerificationToken}";
 

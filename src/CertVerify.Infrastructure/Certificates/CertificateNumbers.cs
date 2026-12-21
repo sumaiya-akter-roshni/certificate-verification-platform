@@ -17,9 +17,11 @@ internal sealed class CertificateNumbers(CertVerifyDbContext db) : ICertificateN
         // A rolled-back approval gives its number back, so there are no gaps.
         var value = await db.Database
             .SqlQuery<int>($"""
-                INSERT INTO "CertificateNumberCounters" ("Year", "LastValue") VALUES ({(short)year}, 1)
-                ON CONFLICT ("Year") DO UPDATE SET "LastValue" = "CertificateNumberCounters"."LastValue" + 1
-                RETURNING "LastValue" AS "Value"
+                MERGE CertificateNumberCounters WITH (HOLDLOCK) AS counter
+                USING (SELECT {(short)year} AS Year) AS wanted ON counter.Year = wanted.Year
+                WHEN MATCHED THEN UPDATE SET LastValue = counter.LastValue + 1
+                WHEN NOT MATCHED THEN INSERT (Year, LastValue) VALUES (wanted.Year, 1)
+                OUTPUT inserted.LastValue AS Value;
                 """)
             .ToListAsync(cancellationToken);
 

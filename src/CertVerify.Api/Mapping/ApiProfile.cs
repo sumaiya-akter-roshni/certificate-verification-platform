@@ -1,11 +1,14 @@
+using System.Text.Json;
 using AutoMapper;
 using CertVerify.Api.Auth;
+using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
+using static CertVerify.Api.Auditing.AuditLogEndpoints;
 using static CertVerify.Api.Certificates.CertificateEndpoints;
 using static CertVerify.Api.Ledger.LedgerEndpoints;
 using static CertVerify.Api.MasterData.MasterDataEndpoints;
@@ -29,7 +32,18 @@ internal sealed class ApiProfile : Profile
             .ForCtorParam(nameof(ApprovedResponse.Status), o => o.MapFrom(_ => CertificateStatus.Issued))
             .ForCtorParam(nameof(ApprovedResponse.KeyId), o => o.MapFrom(c => c.Kid));
 
+        CreateMap<RevokedCertificate, RevokedResponse>()
+            .ForCtorParam(nameof(RevokedResponse.Status), o => o.MapFrom(_ => CertificateStatus.Revoked));
+
+        CreateMap<AuditLogItem, AuditLogResponse>()
+            .ForCtorParam(nameof(AuditLogResponse.Details), o => o.MapFrom(i => Json(i.Details)))
+            .ForCtorParam(nameof(AuditLogResponse.IpAddress), o => o.MapFrom(i => i.IpAddress == null ? null : i.IpAddress.ToString()));
+        CreateMap<AuditLogItem, HistoryResponse>()
+            .ForCtorParam(nameof(HistoryResponse.Details), o => o.MapFrom(i => Json(i.Details)));
+
         CreateMap<LedgerCheck, LedgerHealthResponse>()
             .ForCtorParam(nameof(LedgerHealthResponse.Status), o => o.MapFrom(c => c.IsHealthy ? LedgerStatus.Healthy : LedgerStatus.Broken));
     }
+
+    private static JsonElement? Json(string? document) => document is null ? null : JsonSerializer.Deserialize<JsonElement>(document);
 }

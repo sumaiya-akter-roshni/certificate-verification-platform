@@ -1,0 +1,25 @@
+# 9. Architecture Decisions
+
+The significant decisions, each with its options and consequences.
+
+| ADR | Decision | Status | Date |
+|-----|----------|--------|------|
+| [0001](../adr/0001-no-blockchain.md) | Digital signatures and a hash-chained ledger, no blockchain | accepted | 2026-12-17 |
+| [0002](../adr/0002-signed-qr-code.md) | ES256 signature inside the QR code | accepted | 2026-12-17 |
+| [0003](../adr/0003-three-tiers-clean-architecture.md) | One API in three tiers, with Clean Architecture references | accepted | 2026-12-17 |
+| [0004](../adr/0004-use-postgresql.md) | PostgreSQL as the database | superseded by 0009 | 2026-12-17 |
+| [0005](../adr/0005-use-blazor.md) | Blazor for both websites | superseded by 0010 | 2026-12-17 |
+| [0006](../adr/0006-use-maui.md) | .NET MAUI for the mobile app | accepted, not built yet | 2026-12-17 |
+| [0007](../adr/0007-run-with-docker-compose.md) | Docker Compose for the whole platform | accepted | 2026-12-17 |
+| [0008](../adr/0008-plain-background-service.md) | A plain background service for the nightly check | accepted | 2026-12-18 |
+| [0009](../adr/0009-use-sql-server.md) | SQL Server with append-only ledger tables | accepted | 2026-12-22 |
+| [0010](../adr/0010-use-nextjs-static-files.md) | Next.js, built to static files that the API serves | accepted | 2026-12-22 |
+| [0011](../adr/0011-host-demo-on-monsterasp.md) | MonsterASP.NET's free plan for the course demo | accepted | 2026-12-22 |
+| [0012](../adr/0012-publish-ledger-head.md) | Publish the end of the ledger every night, outside the database | accepted | 2026-12-22 |
+| [0013](../adr/0013-jwt-refresh-tokens-and-2fa.md) | Short JWT, refresh tokens that work once, and 2FA for all staff | accepted | 2026-12-17 |
+
+0009, 0011 and 0012 are decided but not built: the code still uses PostgreSQL and Docker Compose. 0010 is built for
+the public pages; the staff site is still Blazor. The steps are in
+[plan.md](../../plan.md).
+
+**Evidence:** `docs/00_Changes_From_Proposal.md`, `docs/03_System_Architecture.md`

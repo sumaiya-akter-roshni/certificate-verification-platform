@@ -16,7 +16,7 @@ The goal of the project is unchanged: the Board issues certificates that cannot 
 | Backend | NestJS (Node.js) | **ASP.NET Core 10** Web API, Clean Architecture | Advanced .NET course; one language across the whole system. |
 | Web portal | Next.js + Tailwind CSS | Next.js + Tailwind CSS, built to static files that the API sends | As proposed. Built in Blazor first, then moved: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
 | Mobile app | React Native / Flutter, "to be finalized" | **.NET MAUI** + ZXing.Net.Maui (not built yet) | Shares the C# verification library with the API, so offline and online checks use the same code. |
-| Database | PostgreSQL | **PostgreSQL** (unchanged), via EF Core 10 | — |
+| Database | PostgreSQL | **SQL Server 2025**, via EF Core 10 | Append-only ledger tables, and free hosting for .NET. Built on PostgreSQL first, then moved: [ADR 0009](adr/0009-use-sql-server.md). |
 | Offline verification | Not possible (needs the blockchain network) | **Possible**: the QR carries a signed payload the app checks with the Board's public key | Verifiers in places with poor internet. |
 | Approval | One issuer action | **Maker–checker**: one staff member creates, another approves | Stops a single insider from issuing a fake certificate. |
 | Key management | Fabric identities (MSP / CA) | Planned: **Azure Key Vault** holds the private key; key rotation with key IDs. Today the API reads the key from a secret setting | In a vault, the private key can never be copied out. |
@@ -59,7 +59,6 @@ The proposal had three statements that did not agree with each other. The SRS se
 - The users: Board staff (issue, approve, revoke, audit) and public verifiers.
 - Single and bulk (Excel/CSV) certificate issuing.
 - Revocation that cannot be undone, and a full audit trail.
-- PostgreSQL as the database.
 
 ---
 
@@ -78,6 +77,6 @@ The proposal had three statements that did not agree with each other. The SRS se
 
 ---
 
-## 6. Proposed next change
+## 6. Decided next change
 
-This document describes the system as it is built today. [Document 15](15_Three_Tier_Architecture_Plan.md) proposes two more changes: the websites move to **Next.js**, as in the original proposal, and the database moves to **SQL Server**. They are not accepted and not built yet.
+This document describes the system as it is built today. On 22 December 2026 two more changes were decided. The websites go back to **Next.js**, as in the original proposal: the public site is done, the staff site follows. The database moves to **SQL Server**, which is not built yet. How it will work: [document 15](15_Three_Tier_Architecture_Plan.md). The steps: [plan.md](../plan.md).

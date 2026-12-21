@@ -1,0 +1,57 @@
+# Documentation
+
+The Certificate Verification Platform lets the Dhaka Education Board issue digitally signed SSC and HSC certificates, and
+lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 Web API in three tiers.
+
+## Start here
+
+| Question | Read |
+|----------|------|
+| What does the teacher ask for, and is it done? | [17 Assignment requirements](17_Assignment_Requirements.md) |
+| What do we do next, and who does it? | [plan.md](../plan.md) |
+| How does the system work **today**? | [03 System architecture](03_System_Architecture.md) and the [code maps](CODEMAPS/architecture.md) |
+| How will the **finished** system work? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
+| Why was it decided this way? | [Decision records](adr/README.md) |
+| How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
+
+**Today and finished are different.** Today the platform runs with Docker; finished means MonsterASP.NET. SQL Server and Next.js are already in place. Each page says which one it describes.
+
+## The five pillars
+
+| # | Pillar | What it answers | Start here |
+|---|--------|-----------------|------------|
+| 1 | Docs as Code | How these docs are written, reviewed and kept current | [01-docs-as-code](01-docs-as-code/README.md) |
+| 2 | arc42 | The whole architecture as it is today, in 12 sections | [02-arc42](02-arc42/README.md) |
+| 3 | C4 model | Diagrams: context → containers → components → code | [03-c4-model](03-c4-model/README.md) |
+| 4 | ADR | Why each big decision was made | [adr](adr/README.md) |
+| 5 | RTM | Requirement → design → code → test, and the gaps | [05-rtm](05-rtm/README.md) |
+
+## All numbered documents
+
+| # | Document | Kind |
+|---|----------|------|
+| 00 | [Changes from the proposal](00_Changes_From_Proposal.md) | Course document |
+| 01 | [SRS and user stories](01_SRS_and_User_Stories.md) ([Word version](01_SRS_and_User_Stories.docx)) | Course document |
+| 02 | [Database design](02_Database_Design_ERD.md) ([diagram](02_ERD_Diagram.html)) | Course document |
+| 03 | [System architecture](03_System_Architecture.md) ([diagrams](03_Architecture_Diagrams.html)) | Course document |
+| 04 | [Wireframes](04_Wireframes.html) | Course document |
+| 05 | [API design](05_API_Design.md) | Course document |
+| 06 | [Development workflow](06_Development_Workflow.md) | Course document |
+| 09 | [Security checklist](09_Security_Checklist.md) | Guide |
+| 10 | [Backup and restore](10_Backup_and_Restore.md) | Guide |
+| 12 | [Deployment with Docker](12_Deployment.md) | Guide |
+| 13 | [Postman collection](13_Postman.md) | Guide |
+| 14 | [Solution research](14_Solution_Research.md): the options that were compared | Background |
+| 15 | [Three-tier architecture](15_Three_Tier_Architecture_Plan.md): how the finished system works | Design |
+| 16 | [Proposal traceability](16_Proposal_Traceability.md): every module of the proposal | Background |
+| 17 | [Assignment requirements](17_Assignment_Requirements.md): every point of the assignment | Proof |
+
+For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the short [code maps](CODEMAPS/architecture.md).
+
+## Status
+
+| Generated | Commit | Scope |
+|-----------|--------|-------|
+| 2026-12-21 | `4aec440` | Whole repository |
+| 2026-12-21 | `e35dbdd` | Deployment, backup, first accounts, API description, test count |
+| 2026-12-22 | `1daa6b2` | Two sets of documents merged into one; decisions, assignment requirements and plan; Next.js public site |

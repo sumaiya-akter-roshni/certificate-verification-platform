@@ -4,6 +4,7 @@ using System.Text.Json;
 using CertVerify.Api.IntegrationTests.Support;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Certificates.Documents;
+using CertVerify.Domain.Ledger;
 using CertVerify.Domain.Signing;
 using CertVerify.Domain.Users;
 using CertVerify.Verification;
@@ -111,12 +112,17 @@ public class ForgedKeyTests(ApiFactory api) : IClassFixture<ApiFactory>
         var signingInput = CertificateJws.SigningInput(record.Kid!, canonical);
         var signature = key.SignHash(CertificateJws.Digest(signingInput), DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
         var hash = SHA256.HashData(canonical);
-        await api.TamperAsync(async db =>
+        await api.TamperLedgerAsync(async db =>
         {
             await db.Certificates.Where(c => c.Id == id).ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.CanonicalHash, hash)
                 .SetProperty(c => c.Signature, signature));
-            await db.LedgerEntries.Where(e => e.CertificateId == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.PayloadHash, hash));
+            var entry = await db.LedgerEntries.AsNoTracking().SingleAsync(e => e.CertificateId == id);
+            var before = await db.LedgerEntries.AsNoTracking().SingleOrDefaultAsync(e => e.Sequence == entry.Sequence - 1);
+            var entryHash = LedgerChain.Next(before, entry.EventType, id, entry.CertificateNo, hash, entry.CreatedAt).EntryHash;
+            await db.LedgerEntries.Where(e => e.CertificateId == id).ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.PayloadHash, hash)
+                .SetProperty(e => e.EntryHash, entryHash));
         });
         return (token, CertificateJws.Compact(signingInput, signature));
     }

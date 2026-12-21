@@ -18,19 +18,23 @@ internal sealed class CertificateConfiguration : IEntityTypeConfiguration<Certif
             // R2: maker-checker.
             table.HasCheckConstraint(
                 "CK_Certificates_ApproverIsNotCreator",
-                "\"ApprovedById\" IS NULL OR \"ApprovedById\" <> \"CreatedById\"");
+                "[ApprovedById] IS NULL OR [ApprovedById] <> [CreatedById]");
 
             // R3: GPA range.
-            table.HasCheckConstraint("CK_Certificates_GpaRange", "\"Gpa\" BETWEEN 0 AND 5");
+            table.HasCheckConstraint("CK_Certificates_GpaRange", "[Gpa] BETWEEN 0 AND 5");
 
             // R4: an issued or revoked certificate has a number and a signature.
             table.HasCheckConstraint(
                 "CK_Certificates_IssuedHasSignature",
-                "\"Status\" < 2 OR (\"CertificateNo\" IS NOT NULL AND \"Signature\" IS NOT NULL AND \"SigningKeyId\" IS NOT NULL)");
+                "[Status] < 2 OR ([CertificateNo] IS NOT NULL AND [Signature] IS NOT NULL AND [SigningKeyId] IS NOT NULL)");
+
+            // R5: written in DatabaseScripts. EF Core must know about it, or it saves in a way that tables with triggers refuse.
+            table.HasTrigger(DatabaseScripts.CertificateGuard);
         });
 
         builder.Property(c => c.CertificateNo).HasMaxLength(20);
-        builder.Property(c => c.VerificationToken).HasMaxLength(64);
+        // Compared byte by byte. The usual comparison of SQL Server takes "aB3" and "Ab3" for the same token.
+        builder.Property(c => c.VerificationToken).HasMaxLength(64).UseCollation("Latin1_General_100_BIN2");
         builder.Property(c => c.RollNo).HasMaxLength(20);
         builder.Property(c => c.RegistrationNo).HasMaxLength(20);
         builder.Property(c => c.StudentName).HasMaxLength(150);
@@ -38,7 +42,7 @@ internal sealed class CertificateConfiguration : IEntityTypeConfiguration<Certif
         builder.Property(c => c.MotherName).HasMaxLength(150);
         builder.Property(c => c.RejectionReason).HasMaxLength(500);
         builder.Property(c => c.Gpa).HasPrecision(3, 2);
-        builder.Property(c => c.RowVersion).IsRowVersion();
+        builder.Property(c => c.RowVersion).IsRowVersion().HasConversion<byte[]>();
 
         builder.HasIndex(c => c.CertificateNo).IsUnique();
         builder.HasIndex(c => c.VerificationToken).IsUnique();
@@ -91,7 +95,7 @@ internal sealed class SigningKeyConfiguration : IEntityTypeConfiguration<Signing
         // R7: only one active key.
         builder.HasIndex(k => k.Status)
             .IsUnique()
-            .HasFilter("\"Status\" = 0")
+            .HasFilter("[Status] = 0")
             .HasDatabaseName("IX_SigningKeys_OneActive");
     }
 }

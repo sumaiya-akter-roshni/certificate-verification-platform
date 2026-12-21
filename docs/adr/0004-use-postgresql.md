@@ -1,7 +1,7 @@
 # ADR-0004: PostgreSQL as the database
 
 **Date:** 2026-12-17 (written down on 2026-12-21)
-**Status:** accepted. [ADR-0009](0009-use-sql-server.md) proposes to replace it.
+**Status:** superseded by [ADR-0009](0009-use-sql-server.md).
 **Deciders:** project team
 
 ## Context

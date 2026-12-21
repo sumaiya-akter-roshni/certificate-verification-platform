@@ -26,7 +26,7 @@ public sealed class SubmitDraftHandler(ICertificateRepository certificates, IAud
         try
         {
             await audit.WriteAsync(
-                new AuditEntry(AuditActions.Submit, "Certificate", id.ToString(), new { rollNo = certificate.RollNo, resubmitted = earlierRejection is not null }),
+                new AuditEntry(AuditActions.Submit, AuditEntities.Certificate, id.ToString(), new { rollNo = certificate.RollNo, resubmitted = earlierRejection is not null }),
                 cancellationToken);
         }
         catch (ConcurrencyConflictException)

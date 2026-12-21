@@ -99,7 +99,7 @@ public sealed class LedgerCheckTests : IAsyncLifetime
     {
         await IssueAsync(3);
         var switchedOff = await _api.CreateUserAsync(active: false, role: StaffRoles.SuperAdmin);
-        await _api.TamperAsync(db => db.LedgerEntries.Where(e => e.Sequence == 2).ExecuteUpdateAsync(s => s.SetProperty(e => e.PayloadHash, new byte[32])));
+        await _api.TamperLedgerAsync(db => db.LedgerEntries.Where(e => e.Sequence == 2).ExecuteUpdateAsync(s => s.SetProperty(e => e.PayloadHash, new byte[32])));
 
         AssertBroken(await CheckNowAsync(), 2, LedgerProblem.ChangedEntry);
 
@@ -124,7 +124,7 @@ public sealed class LedgerCheckTests : IAsyncLifetime
     public async Task An_entry_deleted_from_the_end_is_found_without_any_earlier_check()
     {
         await IssueAsync(3);
-        await _api.TamperAsync(db => DeleteEntriesFrom(db, 3));
+        await _api.TamperLedgerAsync(db => DeleteEntriesFrom(db, 3));
 
         AssertBroken(await CheckNowAsync(), 3, LedgerProblem.MissingEntry);
     }
@@ -134,7 +134,7 @@ public sealed class LedgerCheckTests : IAsyncLifetime
     {
         var ids = await IssueAsync(3);
         await CheckNowAsync();
-        await _api.TamperAsync(async db =>
+        await _api.TamperLedgerAsync(async db =>
         {
             await DeleteEntriesFrom(db, 3);
             await db.Certificates.Where(c => c.Id == ids[2]).ExecuteDeleteAsync();
@@ -148,19 +148,17 @@ public sealed class LedgerCheckTests : IAsyncLifetime
     {
         await IssueAsync(3);
         await CheckNowAsync();
-        await _api.TamperAsync(async db =>
+        await _api.TamperLedgerAsync(async db =>
         {
             var entries = await db.LedgerEntries.AsNoTracking().OrderBy(e => e.Sequence).ToListAsync();
             var payload = Enumerable.Repeat((byte)7, 32).ToArray();
-            var previous = LedgerChain.Genesis;
+            LedgerEntry? previous = null;
             foreach (var entry in entries)
             {
-                var newPayload = entry.Sequence == 1 ? payload : entry.PayloadHash;
-                var newPrevious = previous;
-                var newHash = LedgerChain.EntryHash(newPayload, newPrevious);
+                var rewritten = LedgerChain.Next(previous, entry.EventType, entry.CertificateId, entry.CertificateNo, entry.Sequence == 1 ? payload : entry.PayloadHash, entry.CreatedAt);
                 await db.LedgerEntries.Where(e => e.Sequence == entry.Sequence).ExecuteUpdateAsync(s => s
-                    .SetProperty(e => e.PayloadHash, newPayload).SetProperty(e => e.PreviousHash, newPrevious).SetProperty(e => e.EntryHash, newHash));
-                previous = newHash;
+                    .SetProperty(e => e.PayloadHash, rewritten.PayloadHash).SetProperty(e => e.PreviousHash, rewritten.PreviousHash).SetProperty(e => e.EntryHash, rewritten.EntryHash));
+                previous = rewritten;
             }
             await db.Certificates.Where(c => c.Id == entries[0].CertificateId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CanonicalHash, payload));
         });
@@ -181,7 +179,7 @@ public sealed class LedgerCheckTests : IAsyncLifetime
     public async Task The_daily_run_has_no_user_and_a_mail_failure_does_not_hide_the_result()
     {
         await IssueAsync(1);
-        await _api.TamperAsync(db => DeleteEntriesFrom(db, 1));
+        await _api.TamperLedgerAsync(db => DeleteEntriesFrom(db, 1));
         _email.Fails = true;
 
         await using (var scope = _app.Services.CreateAsyncScope())

@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<ICertificateReader, CertificateReader>();
         services.AddScoped<ICertificateNumbers, CertificateNumbers>();
         services.AddScoped<ILedgerWriter, LedgerWriter>();
+        services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddOptions<SigningOptions>()
             .Bind(configuration.GetSection(SigningOptions.SectionName))
@@ -77,7 +78,7 @@ public static class DependencyInjection
                 $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
         }
 
-        services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<CertVerifyDbContext>(options => options.UseCertVerifyDatabase(connectionString));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuditLog, AuditLogWriter>();
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));

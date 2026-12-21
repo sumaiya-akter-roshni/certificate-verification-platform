@@ -1,8 +1,8 @@
 namespace CertVerify.Domain.Ledger;
 
 /// <summary>
-/// One event in the append-only hash chain:
-/// EntryHash = SHA-256(PayloadHash + PreviousHash). The database refuses updates and deletes.
+/// One event in the append-only hash chain. <see cref="LedgerChain"/> makes entries and says what EntryHash covers.
+/// The database refuses updates and deletes.
 /// </summary>
 public class LedgerEntry
 {
