@@ -1,3 +1,4 @@
+
 using System.Globalization;
 using CsvHelper;
 using CertVerify.Tools.TestData.Models;
@@ -77,6 +78,7 @@ public class CsvFileWriter
         foreach (var student in students)
         {
             WriteStudentFieldsWithoutGPA(csv, student);
+            csv.EndRecord();
         }
     }
 
