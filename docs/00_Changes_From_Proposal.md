@@ -12,14 +12,14 @@ The goal of the project is unchanged: the Board issues certificates that cannot 
 
 | Area | Proposal | Now | Why |
 |---|---|---|---|
-| Trust layer | Private blockchain: Hyperledger Fabric, 4 peer nodes + 2–3 ordering nodes, chaincode, Fabric CA | ECDSA P-256 **digital signature** on every certificate + **hash-chained ledger** table + optional daily **Merkle root** published | Teacher's instruction. Also a better fit (section 2). |
+| Trust layer | Private blockchain: Hyperledger Fabric, 4 peer nodes + 2–3 ordering nodes, chaincode, Fabric CA | ECDSA P-256 **digital signature** on every certificate + **hash-chained ledger** table + optional daily **Merkle root** published (not built yet) | Teacher's instruction. Also a better fit (section 2). |
 | Backend | NestJS (Node.js) | **ASP.NET Core 10** Web API, Clean Architecture | Advanced .NET course; one language across the whole system. |
 | Web portal | Next.js + Tailwind CSS | **Blazor** (admin portal + public portal) | Same C# code and models as the API. |
-| Mobile app | React Native / Flutter, "to be finalized" | **.NET MAUI** + ZXing.Net.Maui | Shares the C# verification library with the API, so offline and online checks use the same code. |
+| Mobile app | React Native / Flutter, "to be finalized" | **.NET MAUI** + ZXing.Net.Maui (not built yet) | Shares the C# verification library with the API, so offline and online checks use the same code. |
 | Database | PostgreSQL | **PostgreSQL** (unchanged), via EF Core 10 | — |
 | Offline verification | Not possible (needs the blockchain network) | **Possible**: the QR carries a signed payload the app checks with the Board's public key | Verifiers in places with poor internet. |
 | Approval | One issuer action | **Maker–checker**: one staff member creates, another approves | Stops a single insider from issuing a fake certificate. |
-| Key management | Fabric identities (MSP / CA) | **Azure Key Vault** holds the private key; key rotation with key IDs | The private key can never be copied out. |
+| Key management | Fabric identities (MSP / CA) | Planned: **Azure Key Vault** holds the private key; key rotation with key IDs. Today the API reads the key from a secret setting | In a vault, the private key can never be copied out. |
 
 ---
 
@@ -30,12 +30,14 @@ The goal of the project is unchanged: the Board issues certificates that cannot 
 | Who issues certificates? | One party: the Board | One party: the Board |
 | Is consensus between several organisations needed? | That is what Fabric is for | Not needed: only the Board writes |
 | Proof that a certificate is genuine | Record exists on the ledger | Board's digital signature verifies with its public key |
-| Proof that nothing was changed later | Ledger is replicated on many nodes | Hash chain breaks if any old row changes; nightly check; daily root published publicly |
+| Proof that nothing was changed later | Ledger is replicated on many nodes | Hash chain breaks if any old row changes; nightly check; daily root published publicly (not built yet) |
 | Works offline in the app | No | Yes |
-| Servers to run | 6–7 blockchain nodes + CA + API + DB | 1 API + 1 DB (+ worker, cache) |
+| Servers to run | 6–7 blockchain nodes + CA + API + DB | 1 API + 1 DB (+ worker) |
 | Skills needed | Go/Node chaincode, Fabric operations | C# and SQL only |
 
 A blockchain solves the problem of **many parties who do not trust each other** writing to one shared record. Here only one party, the Board, writes. What verifiers need is proof that **the Board** issued the certificate and that **nobody changed it** afterwards. A digital signature proves the first, and the hash chain with a published daily root proves the second. The same guarantees with far less to build and run.
+
+The daily root is not published yet ([issue #26](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/26)). Until something is published outside the database, a person with full control of the database could rewrite the ledger and its saved checks together.
 
 ---
 
@@ -71,3 +73,11 @@ The proposal had three statements that did not agree with each other. The SRS se
 | Screens | [04_Wireframes.html](04_Wireframes.html) |
 | Endpoints and the signed QR format | [05_API_Design.md](05_API_Design.md) |
 | How work is done and tested | [06_Development_Workflow.md](06_Development_Workflow.md) |
+| The options that were compared | [14_Solution_Research.md](14_Solution_Research.md) |
+| Every module of the proposal and its status | [16_Proposal_Traceability.md](16_Proposal_Traceability.md) |
+
+---
+
+## 6. Proposed next change
+
+This document describes the system as it is built today. [Document 15](15_Three_Tier_Architecture_Plan.md) proposes two more changes: the websites move to **Next.js**, as in the original proposal, and the database moves to **SQL Server**. They are not accepted and not built yet.

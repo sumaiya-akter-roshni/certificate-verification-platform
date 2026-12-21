@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 02 — Database design
-**Database:** PostgreSQL 16, accessed through EF Core 10
+**Database:** PostgreSQL 16, accessed through EF Core 10. A move to SQL Server is proposed in [15](15_Three_Tier_Architecture_Plan.md), section 6.
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md)
 
 ---
@@ -47,6 +47,7 @@ erDiagram
     CERTIFICATE ||--o{ LEDGER_ENTRY : "events of"
     CERTIFICATE |o--o{ VERIFICATION_LOG : "checked in"
     USER |o--o{ AUDIT_LOG : "acts in"
+    USER |o--o{ LEDGER_CHECK : "asks for"
 
     USER {
         uuid Id PK
@@ -154,7 +155,7 @@ erDiagram
     BULK_UPLOAD {
         uuid Id PK
         string FileName
-        string StoragePath "MinIO / Blob path"
+        string StoragePath "where the file is kept"
         bytea FileHash
         uuid UploadedById FK
         smallint Status "Validating, Previewed, Importing, Completed, Failed"
@@ -185,6 +186,16 @@ erDiagram
         timestamptz CreatedAt
     }
 
+    LEDGER_CHECK {
+        bigint Id PK
+        timestamptz CheckedAt
+        bigint EntriesChecked "good entries, from the first"
+        bytea LastEntryHash "of the last good entry"
+        bigint BrokenSequence "null when healthy"
+        smallint Problem "null when healthy"
+        uuid CheckedById FK "null for the nightly check"
+    }
+
     MERKLE_ROOT {
         date Day PK
         bytea RootHash
@@ -211,12 +222,14 @@ erDiagram
         smallint Channel "Web, QrLink, Mobile"
         smallint Method "Qr, CertificateNo, RollSearch"
         smallint Result "Authentic, Revoked, Invalid, Tampered"
-        bytea IpHash "salted SHA-256, not raw IP"
+        bytea IpHash "keyed SHA-256, not raw IP"
         timestamptz VerifiedAt
     }
 ```
 
 `CERTIFICATE_NUMBER_COUNTER` and `MERKLE_ROOT` have no lines because they are not linked to other tables by a foreign key. They are helper tables.
+
+**Still empty:** `REVOCATION`, `BULK_UPLOAD`, `BULK_UPLOAD_ROW_ERROR` and `MERKLE_ROOT` exist in the database, but no code writes to them yet. They are for [issue #22](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/22), issues 11 to 14 and [issue #26](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/26).
 
 ---
 
@@ -255,14 +268,14 @@ erDiagram
 
 | Table | What it stores | Notes |
 |---|---|---|
-| `SIGNING_KEY` | The Board's public keys and their key IDs (`Kid`). | **The private key is never stored in the database.** `KeyVaultKeyRef` only says where it is (Azure Key Vault in production, a protected file in development). Only one key can be `Active` at a time. Retired keys stay, so old certificates still verify (FR-SIGN-08). |
+| `SIGNING_KEY` | The Board's public keys and their key IDs (`Kid`). | **The private key is never stored in the database.** `KeyVaultKeyRef` only says where it is: `local` today, because the API reads the key from a secret setting. A key vault is planned. Only one key can be `Active` at a time. Retired keys stay, so old certificates still verify (FR-SIGN-08). |
 | `REVOCATION` | Who revoked a certificate, when and why. | One certificate can be revoked only once (`CertificateId` is unique). Revocation cannot be undone. |
 
 ### 3.5 Bulk upload
 
 | Table | What it stores | Notes |
 |---|---|---|
-| `BULK_UPLOAD` | One row per uploaded Excel/CSV file, with its progress. | The file itself goes to MinIO/Blob storage, not the database. `FileHash` proves which file was imported. |
+| `BULK_UPLOAD` | One row per uploaded Excel/CSV file, with its progress. | Planned: the file itself is kept outside the database. `FileHash` proves which file was imported. |
 | `BULK_UPLOAD_ROW_ERROR` | Why each bad row was rejected. | Used for the preview screen and the downloadable error report. |
 
 Certificates imported from a file keep their `BulkUploadId`. This is how an Approver approves a whole batch at once (FR-BULK-07).
@@ -275,7 +288,7 @@ Certificates imported from a file keep their `BulkUploadId`. This is how an Appr
 | `LEDGER_CHECK` | One row per integrity check: time, good entries, hash of the last good entry, and the first broken entry with the reason. | Kept forever. The next check must still find the same hash at the same place, so a chain rewritten from the start is noticed too. `CheckedById` is empty for the nightly job. |
 | `MERKLE_ROOT` | One summary hash per day of ledger entries. | Published on a public page (FR-LED-04, a "Could" item). |
 | `AUDIT_LOG` | Every staff action: login, create, edit, submit, approve, reject, revoke, bulk upload, key rotation. | The certificate history page reads from here. |
-| `VERIFICATION_LOG` | Every public verification attempt. | Stores a **salted hash** of the IP, not the IP itself (privacy). Offline checks in the mobile app are not logged because the phone is not connected. |
+| `VERIFICATION_LOG` | Every public verification attempt. | Stores a **keyed hash** of the IP, not the IP itself (privacy). Without the key (`Verification:IpHashKey`) nothing is stored. Offline checks in the mobile app are not logged because the phone is not connected. |
 
 **Ledger vs audit log:** the audit log answers "who did what". The ledger answers "has any issued or revoked record been changed". They do different jobs, so they are separate tables.
 
