@@ -47,9 +47,15 @@ public static class UploadColumns
     ];
 
     /// <summary>"A, B or C".</summary>
-    internal static string OneOf(IEnumerable<string> names)
+    /// <summary>"A", "A or B", "A, B or C".</summary>
+    internal static string OneOf(IEnumerable<string> names) => List(names, "or");
+
+    /// <summary>"A", "A and B", "A, B and C".</summary>
+    internal static string AllOf(IEnumerable<string> names) => List(names, "and");
+
+    private static string List(IEnumerable<string> names, string conjunction)
     {
         var list = names.ToList();
-        return list.Count == 1 ? list[0] : $"{string.Join(", ", list[..^1])} or {list[^1]}";
+        return list.Count == 1 ? list[0] : $"{string.Join(", ", list[..^1])} {conjunction} {list[^1]}";
     }
 }

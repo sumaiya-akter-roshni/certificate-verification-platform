@@ -1,5 +1,6 @@
 using System.Reflection;
 using CertVerify.Application.Auditing;
+using CertVerify.Application.BulkUploads;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Dashboard;
@@ -35,6 +36,8 @@ public static class DependencyInjection
         services.AddScoped<ManageMasterDataHandler>();
         services.AddScoped<CheckLedgerHandler>();
         services.AddScoped<ExportAuditLogHandler>();
+        services.AddScoped<BulkRowChecks>();
+        services.AddScoped<UploadFileHandler>();
         return services;
     }
 }

@@ -45,6 +45,9 @@ internal static class ApiProblems
         .GroupBy(e => JsonNamingPolicy.CamelCase.ConvertName(e.PropertyName))
         .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
 
+    public static IResult FileTooLarge(string title) =>
+        Problem("file-too-large", title, StatusCodes.Status413PayloadTooLarge);
+
     public static IResult NotFound(string title) =>
         Problem("not-found", title, StatusCodes.Status404NotFound);
 
