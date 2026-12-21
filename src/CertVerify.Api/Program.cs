@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Certificates;
-using CertVerify.Api.Development;
 using CertVerify.Api.Ledger;
 using CertVerify.Api.Mapping;
 using CertVerify.Api.MasterData;
@@ -33,6 +32,12 @@ builder.Services.AddApiRateLimits(builder.Configuration);
 
 var app = builder.Build();
 
+if (DatabaseSetup.IsRequested(args))
+{
+    await app.SetUpDatabaseAsync();
+    return;
+}
+
 app.UseWebSecurity(app.Environment.IsDevelopment() ? ApiDocumentation.ContentPolicy : ContentPolicies.Api);
 
 if (app.Environment.IsDevelopment())
@@ -57,6 +62,9 @@ app.MapCertificateEndpoints();
 app.MapLedgerEndpoints();
 app.MapPublicVerifyEndpoints();
 
-await app.SeedAdminAsync();
+if (app.Environment.IsDevelopment())
+{
+    await app.SeedStaffAsync();
+}
 await app.Services.RegisterSigningKeyAsync();
 app.Run();

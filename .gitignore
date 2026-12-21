@@ -492,3 +492,8 @@ keys/
 
 # Original proposal is kept locally only
 Secure_Digital_Certificate_Verification_Platform_Proposal.pdf
+
+# Deployment: secrets, HTTPS key and database backups of this machine
+/deploy/.env*
+/deploy/certs/
+/deploy/backups/

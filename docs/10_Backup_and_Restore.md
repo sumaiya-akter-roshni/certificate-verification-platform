@@ -26,7 +26,7 @@
 
 ## 2. Backup
 
-The commands below run on the server, in Bash, from the project folder. `certverify-db` is the name of the database container. The scripts run in a separate, short-lived container, so nothing is installed.
+The commands below run on the server, in Bash, from the project folder. `certverify-db` is the name of the database container; with our Docker Compose setup ([12](12_Deployment.md)) it is `certverify-db-1`, and the password is `DB_OWNER_PASSWORD` in `deploy/.env`. The scripts run in a separate, short-lived container, so nothing is installed.
 
 First put the database password in a file that only you can read, `/etc/certverify/backup.env`:
 

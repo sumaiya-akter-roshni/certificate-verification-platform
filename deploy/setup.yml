@@ -1,0 +1,12 @@
+# Run once, before the first start. Writes deploy/.env (secrets) and deploy/certs (HTTPS certificate).
+# docker compose -f deploy/setup.yml run --rm setup
+name: certverify-setup
+services:
+  setup:
+    image: alpine:3.22
+    entrypoint: ["sh", "-c", "apk add --quiet --no-progress openssl && sh /deploy/setup.sh"]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      ADMIN_HOST: ${ADMIN_HOST:-admin.localhost}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@certverify.test}
+    volumes: [".:/deploy"]
