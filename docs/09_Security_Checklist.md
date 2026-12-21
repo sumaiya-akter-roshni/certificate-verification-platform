@@ -51,7 +51,7 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 
 **A page that needs the camera** (QR scan in the browser) must first get `camera=(self)` in `SecurityHeadersMiddleware`.
 
-**CORS is not turned on.** Browsers never call the API directly: the portals call it from their own server. Without CORS, other websites cannot read the API's answers.
+**CORS is not turned on.** The admin portal calls the API from its own server, and the public pages have the same address as the API. Without CORS, other websites cannot read the API's answers.
 
 ---
 

@@ -15,7 +15,7 @@ Look at these every morning:
 
 | Check | How | Good answer |
 |---|---|---|
-| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `admin`, `public`, `worker` and `nginx` are up; `database-setup` shows `Exited (0)` |
+| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `admin`, `worker` and `nginx` are up; `database-setup` shows `Exited (0)` |
 | Public check | Open the QR link of a certificate you know | **Authentic** |
 | Ledger | Dashboard of the admin portal, as Auditor or Super Admin | "Ledger healthy", checked last night after 02:00 |
 | Backup | Newest file in the backup folder | Made last night |
