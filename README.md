@@ -114,6 +114,8 @@ dotnet run --project src/CertVerify.AdminPortal --launch-profile https
 dotnet run --project src/CertVerify.PublicPortal --launch-profile https
 ```
 
+Swagger opens at https://localhost:7071/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
+
 The worker checks the whole ledger every night at 02:00 Dhaka time, or at start-up if a night was missed. It needs only the connection string. If the ledger is broken, it emails every active Super Admin; without `Email:Host` it only writes a critical log:
 
 ```bash

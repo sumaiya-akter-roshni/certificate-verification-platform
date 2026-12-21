@@ -64,6 +64,7 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
     [InlineData("/health", HttpStatusCode.OK)]
     [InlineData("/api/v1/certificates", HttpStatusCode.Unauthorized)]
     [InlineData("/no-such-page", HttpStatusCode.NotFound)]
+    [InlineData("/swagger/index.html", HttpStatusCode.NotFound)]
     [InlineData("/openapi/v1.json", HttpStatusCode.NotFound)] // the API description is for development only
     public async Task Every_answer_has_the_security_headers(string path, HttpStatusCode expected)
     {

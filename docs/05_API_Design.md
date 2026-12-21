@@ -4,7 +4,7 @@
 **Document:** 05 — API design (written before the code, "API-first")
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md), [03_System_Architecture.md](03_System_Architecture.md)
 
-The REST API is the only way the admin portal, the public portal and the mobile app reach the data. This document fixes every endpoint, who may call it, and the shape of the most important requests and responses. The running API also publishes the same contract as OpenAPI (Swagger) at `/swagger`; if the two ever differ, this document is updated in the same pull request.
+The REST API is the only way the admin portal, the public portal and the mobile app reach the data. This document fixes every endpoint, who may call it, and the shape of the most important requests and responses. In development the running API also publishes the same contract as OpenAPI, shown by Swagger at `/swagger` (off in production); if the two ever differ, this document is updated in the same pull request.
 
 ---
 

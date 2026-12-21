@@ -39,7 +39,7 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 
 | Header | Value | Protects against |
 |---|---|---|
-| `Content-Security-Policy` | Portals: only our own files; inline scripts need a random nonce that changes with every answer. API: nothing may load. | Injected scripts (XSS) |
+| `Content-Security-Policy` | Portals: only our own files; inline scripts need a random nonce that changes with every answer. API: nothing may load, except the Swagger page, which exists only in development. | Injected scripts (XSS) |
 | `Strict-Transport-Security` | One year | Downgrade to HTTP |
 | `X-Frame-Options` and `frame-ancestors` | Never in a frame | Clickjacking |
 | `X-Content-Type-Options` | `nosniff` | Files run as another type |
