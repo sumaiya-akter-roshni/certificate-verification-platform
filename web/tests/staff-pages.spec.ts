@@ -5,10 +5,10 @@ const PAGE = `/staff/certificate/?id=${ID}`;
 const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 for (const [role, sees, not] of [
-  ["Issuer", ["Dashboard", "Certificates", "+ New certificate draft"], ["Approval queue", "Audit log"]],
-  ["Approver", ["Dashboard", "Certificates", "Approval queue"], ["+ New certificate draft", "Audit log"]],
-  ["Auditor", ["Dashboard", "Certificates", "Audit log"], ["Approval queue", "+ New certificate draft"]],
-  ["SuperAdmin", ["Dashboard", "Certificates", "Approval queue", "Audit log", "+ New certificate draft"], []],
+  ["Issuer", ["Dashboard", "Certificates", "Bulk upload", "+ New certificate draft"], ["Approval queue", "Audit log"]],
+  ["Approver", ["Dashboard", "Certificates", "Approval queue"], ["+ New certificate draft", "Audit log", "Bulk upload"]],
+  ["Auditor", ["Dashboard", "Certificates", "Audit log"], ["Approval queue", "+ New certificate draft", "Bulk upload"]],
+  ["SuperAdmin", ["Dashboard", "Certificates", "Bulk upload", "Approval queue", "Audit log", "+ New certificate draft"], []],
 ] as const) {
   test(`${role} sees only their links`, async ({ page }) => {
     await fakeStaffApi(page, [role], { "GET /ledger/health": { json: { status: "NotChecked", entriesChecked: 0 } } });
@@ -26,7 +26,7 @@ for (const [role, sees, not] of [
 
 test("a page of another role is refused", async ({ page }) => {
   await fakeStaffApi(page, ["Auditor"]);
-  for (const path of ["/staff/certificates/new/", "/staff/approvals/"]) {
+  for (const path of ["/staff/certificates/new/", "/staff/approvals/", "/staff/bulk-uploads/"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "You cannot use this page" })).toBeVisible();
   }

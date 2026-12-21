@@ -73,7 +73,18 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
   return api;
 }
 
-const readBody = (route: Route): unknown => (route.request().postData() ? route.request().postDataJSON() : null);
+/** JSON as an object, any other body (a CSV file) as its text. */
+function readBody(route: Route): unknown {
+  const text = route.request().postData();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
 
 const send = (route: Route, { status = 200, json, body, headers }: Answer) =>
   route.fulfill({ status, headers, ...(json === undefined ? { body } : { json }) });
