@@ -9,6 +9,7 @@ using CertVerify.Application.Common;
 using CertVerify.Application.Signing;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Exams;
+using CertVerify.Domain.Ledger;
 using CertVerify.Domain.VerificationLogs;
 using CertVerify.Verification;
 using Microsoft.Extensions.Logging;
@@ -18,7 +19,7 @@ namespace CertVerify.Application.PublicVerify;
 
 /// <summary>
 /// US-15 and US-16: public verification. The order is fixed (docs/05_API_Design.md 4.4):
-/// not found → Invalid; rebuilt payload ≠ stored hash, unknown or untrusted key, or bad signature → Tampered;
+/// not found → Invalid; rebuilt payload ≠ stored hash, unknown or untrusted key, bad signature, or not as in the ledger → Tampered;
 /// revoked → Revoked; otherwise Authentic. Every attempt is logged with a keyed hash of the IP.
 /// </summary>
 public sealed partial class VerifyCertificateHandler(
@@ -164,7 +165,9 @@ public sealed partial class VerifyCertificateHandler(
 
         var canonical = SignedRecord.Canonical(record);
         var payload = await VerifySignatureAsync(record, canonical, cancellationToken);
-        if (payload is null || !SignedRecord.MatchesStoredHash(record, canonical))
+        if (payload is null
+            || !SignedRecord.MatchesStoredHash(record, canonical)
+            || !new LedgerCertificate(c.CertificateNo, c.CanonicalHash, c.Status).AgreesWithAll(record.LedgerEntries))
         {
             logger.LogWarning("Certificate {CertificateId} failed verification as Tampered.", c.Id);
             return new VerificationAnswer(VerificationResult.Tampered, now);

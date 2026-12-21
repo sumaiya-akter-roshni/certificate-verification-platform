@@ -324,13 +324,14 @@ sequenceDiagram
     V->>P: Scan QR (opens link) or enter number
     P->>API: GET /api/v1/public/verify/{token}<br/>or ?certificateNo={number}
     API->>API: Rate limit check (30 per minute per IP)
-    API->>DB: Find certificate
+    API->>DB: Find certificate and its ledger entries
     alt Not found or not issued
         API-->>P: Invalid
     else Found
         API->>API: Rebuild canonical JSON from DB row, hash it
         API->>API: Check signature with public key (by key ID)
-        alt Hash or signature does not match
+        API->>API: Compare with the ledger entries
+        alt Hash, signature or ledger does not match
             API-->>P: Tampered
         else Status is Revoked
             API-->>P: Revoked (with date, never the reason)
@@ -342,7 +343,7 @@ sequenceDiagram
     P-->>V: Show result
 ```
 
-The check order is always **Invalid → Tampered → Revoked → Authentic** (SRS section 5). Because the API re-checks the signature against the stored data on every request, even someone who edits the database directly will be caught: a changed name, GPA or other signed field shows as Tampered. The status is not signed, so a changed status is found by the nightly ledger check, not at once.
+The check order is always **Invalid → Tampered → Revoked → Authentic** (SRS section 5). Because the API re-checks the signature against the stored data on every request, even someone who edits the database directly will be caught: a changed name, GPA or other signed field shows as Tampered. The status is not signed, so it is compared with the ledger: a revoked certificate set back to Issued shows as Tampered too. If its ledger entry is also deleted, the nightly check of the whole chain finds the gap.
 
 ### 6.3 Verify offline (mobile app, planned)
 

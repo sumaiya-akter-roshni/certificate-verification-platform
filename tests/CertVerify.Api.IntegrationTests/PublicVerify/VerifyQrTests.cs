@@ -7,7 +7,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CertVerify.Api.IntegrationTests.Support;
 using CertVerify.Application.Certificates.Documents;
-using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Signing;
 using CertVerify.Domain.Users;
 using CertVerify.Domain.VerificationLogs;
@@ -148,12 +147,7 @@ public class VerifyQrTests(ApiFactory api) : IClassFixture<ApiFactory>
     public async Task A_revoked_certificate_is_Revoked()
     {
         var issued = await IssuedAsync();
-        await api.TamperAsync(async db =>
-        {
-            db.Revocations.Add(new Revocation { Id = Guid.NewGuid(), CertificateId = issued.Id, Reason = "Reason", RevokedById = issued.ApproverId, RevokedAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
-            await db.Certificates.Where(c => c.Id == issued.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CertificateStatus.Revoked));
-        });
+        await api.RevokeAsync(issued.Id, issued.ApproverId);
 
         Assert.Equal("Revoked", Result(await VerifyAsync(new { payload = issued.QrText })));
     }
