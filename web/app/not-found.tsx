@@ -8,7 +8,7 @@ export default function NotFound() {
     <>
       <h1 className="text-2xl font-semibold">Page not found</h1>
       <p className="mt-2 text-muted">This page does not exist or has moved.</p>
-      <Link href="/verify" className="button-outline mt-4">Verify a certificate</Link>
+      <Link href="/" className="button-outline mt-4">Verify a certificate</Link>
     </>
   );
 }

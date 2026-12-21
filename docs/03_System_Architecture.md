@@ -60,7 +60,7 @@ flowchart LR
 flowchart TB
     subgraph clients["Clients"]
         adminui["Admin Portal<br/>Blazor Web App<br/>(staff only)"]
-        portal["Public Verify Portal<br/>Next.js"]
+        portal["Public Verify Portal<br/>Blazor static SSR"]
         mobile["Mobile Verifier App<br/>.NET MAUI + ZXing"]
     end
 
@@ -97,7 +97,7 @@ flowchart TB
 | Container | Technology | What it does |
 |---|---|---|
 | Admin Portal | Blazor Web App (interactive server) | Staff screens: drafts, approval queue, bulk upload, revoke, users, audit logs, dashboard. Served on a separate address (for example `admin.verify.example`) so it can be restricted. |
-| Public Verify Portal | Next.js, rendered on its own server | Landing page, verify by number or roll, QR link result page, QR image upload. No login, fast first load. |
+| Public Verify Portal | Blazor static server-side rendering | Landing page, verify by number or roll, QR link result page, QR image upload. No login, fast first load. |
 | Mobile Verifier App | .NET MAUI, ZXing.Net.Maui | Scans the QR, verifies the signature offline, checks revocation when online. |
 | Nginx | Nginx | HTTPS termination, routes requests, request size limit. (The apps add the security headers themselves, [09](09_Security_Checklist.md).) |
 | Web API | ASP.NET Core 10 | All business rules. The only part that talks to the database and Key Vault. |
@@ -153,7 +153,7 @@ flowchart TB
 
     subgraph t1["Tier 1: Presentation"]
         direction LR
-        portals["<b>Admin portal, public site</b><br/>Blazor and Next.js pages"]
+        portals["<b>AdminPortal, PublicPortal</b><br/>Blazor pages"]
         api["<b>Api</b><br/>endpoints, login, roles,<br/>request and response DTOs"]
         portals -- "HTTP, JSON" --> api
     end
@@ -179,7 +179,7 @@ flowchart TB
 
 | Tier | Projects | Its job | It never |
 |---|---|---|---|
-| 1. Presentation | `CertVerify.AdminPortal`, `frontend/public-site`, `CertVerify.Api` | Shows pages, receives requests, checks the login and the role, sends DTOs | decides a business rule, or reads a table |
+| 1. Presentation | `CertVerify.AdminPortal`, `CertVerify.PublicPortal`, `CertVerify.Api` | Shows pages, receives requests, checks the login and the role, sends DTOs | decides a business rule, or reads a table |
 | 2. Business Logic | `CertVerify.Application`, `CertVerify.Domain`, `CertVerify.Verification` | Checks fields, applies the rules (for example: nobody approves their own draft), signs, maps models to DTOs | knows about HTTP, SQL or EF Core |
 | 3. Data Access | `CertVerify.Infrastructure` | Reads and writes PostgreSQL through EF Core. Also email, PDF and QR | decides who may do what with a certificate |
 
@@ -249,10 +249,8 @@ Dot_Net_Project/
 │   ├── CertVerify.Api/
 │   ├── CertVerify.Worker/
 │   ├── CertVerify.AdminPortal/            Blazor, staff
-│   ├── CertVerify.PublicPortal/           Blazor, public; replaced by frontend/public-site
+│   ├── CertVerify.PublicPortal/           Blazor, public
 │   └── CertVerify.Mobile/                 .NET MAUI
-├── frontend/
-│   └── public-site/                       Next.js, public
 ├── tests/
 │   ├── CertVerify.Domain.Tests/           xUnit, pure rules
 │   ├── CertVerify.Application.Tests/      xUnit + Moq
@@ -485,7 +483,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Signature algorithm | ECDSA P-256 (ES256) | RSA-2048 | A 64-byte signature instead of 256 bytes, so the QR stays small and easy to scan. Built into .NET and supported by Key Vault. |
 | Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
 | Database | PostgreSQL | SQL Server | Free, runs well in Docker, good EF Core support, `jsonb` and `inet` types. |
-| Web UI | Next.js (the admin portal is still Blazor and moves next) | Blazor only | Named in the proposal. It uses only the Web API, so business rules and data access stay in .NET. Its own server calls the API, so the browser never does. |
+| Web UI | Blazor | React / Next.js | One language (C#) across the whole stack, matches an Advanced .NET course. |
 | Mobile | .NET MAUI | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
 | Background jobs | Hangfire | Plain `BackgroundService` | Retries, scheduling, a dashboard, and jobs survive a restart because they are stored in PostgreSQL. |
 | QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |

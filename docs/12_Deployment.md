@@ -12,9 +12,8 @@ Docker Compose starts everything on one machine, a laptop or a server. Only Ngin
 | Part | What it does | Reached at |
 |---|---|---|
 | `nginx` | HTTPS, sends each address to the right site | ports 80 and 443 |
-| `public` | Public verify site (Next.js) | `https://localhost` |
 | `admin` | Staff site | `https://admin.localhost` |
-| `api` | The API. From outside only `/api/v1/public/` is open, for the mobile app | inside only |
+| `api` | The public verify site and the API. From outside only the pages and `/api/v1/public/` are open | `https://localhost` |
 | `worker` | Checks the ledger every night | inside only |
 | `database-setup` | Creates or updates the tables and the first accounts, then stops | inside only |
 | `db` | PostgreSQL 16, data in the volume `certverify_db` | inside only |
@@ -72,7 +71,7 @@ Every command starts with `docker compose -f deploy/docker-compose.yml`.
 | Read the logs of one part | `logs -f api` |
 | Stop, keep the data | `down` |
 | Start again | `up -d` |
-| Update after `git pull` | `up -d --build` |
+| Update after `git pull` | `up -d --build --remove-orphans` |
 | Back up now, to `deploy/backups` | `run --rm backup` |
 
 **Never add `-v` to `down`** unless you want to lose every certificate: it deletes the database.

@@ -30,6 +30,18 @@ public static class ContentPolicies
             + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
 
+    /// <summary>
+    /// A page stored as a file: only our own files, and the inline scripts with these SHA-256 hashes (base64).
+    /// </summary>
+    public static string StaticPage(IEnumerable<string> scriptHashes)
+    {
+        ArgumentNullException.ThrowIfNull(scriptHashes);
+        return "default-src 'self'; "
+            + $"script-src 'self'{string.Concat(scriptHashes.Select(hash => $" 'sha256-{hash}'"))}; "
+            + "img-src 'self' data:; "
+            + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    }
+
     /// <summary>A random value for this response only; the same one for the header and the page.</summary>
     public static string GetCspNonce(this HttpContext http)
     {

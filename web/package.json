@@ -1,23 +1,23 @@
 {
-  "name": "certverify-public-site",
+  "name": "certverify-web",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --use-system-ca node_modules/next/dist/bin/next dev --port 7171",
+    "dev": "next dev --port 7171",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/site.test.mjs"
+    "test": "playwright test"
   },
   "dependencies": {
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",

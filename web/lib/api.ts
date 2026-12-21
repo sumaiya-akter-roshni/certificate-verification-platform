@@ -1,0 +1,73 @@
+/** Every call to the API (docs/05_API_Design.md). Pages and API have the same address, so no CORS is needed. */
+
+export type VerifyResult = "Authentic" | "Revoked" | "Invalid" | "Tampered";
+
+export interface PublicCertificate {
+  certificateNo: string;
+  studentName: string;
+  exam: string;
+  year: number;
+  group: string;
+  institute: string;
+  eiin: string;
+  gpa: number;
+  issuedAt: string;
+}
+
+export interface VerifyAnswer {
+  result: VerifyResult;
+  checkedAt: string;
+  certificate?: PublicCertificate;
+  revokedAt?: string;
+  keyId?: string;
+}
+
+export interface ExamSearch {
+  examType: string;
+  year: number;
+  rollNo: string;
+  registrationNo: string;
+}
+
+/** "too-many": too many checks this minute. "failed": no answer, so nothing is known about the certificate. */
+export type VerifyOutcome = VerifyAnswer | "too-many" | "failed";
+
+const TIMEOUT_MS = 15_000;
+
+export const verifyByNumber = (certificateNo: string) => verify(`verify?certificateNo=${encodeURIComponent(certificateNo)}`);
+
+/** A POST, so the registration number stays out of addresses and server logs. */
+export const verifyBySearch = (search: ExamSearch) => verify("verify/search", search);
+
+/**
+ * A QR link is {site}/v/{token}#{signed data}. With the signed data the whole link is checked, so a changed
+ * QR code shows Tampered. A link without it is checked by its token.
+ */
+export function verifyByLink(link: Location): Promise<VerifyOutcome> {
+  if (link.hash.length > 1) {
+    return verify("verify/qr", { payload: link.href });
+  }
+  const token = link.pathname.split("/")[2] ?? "";
+  return verify(`verify/${token || "-"}`);
+}
+
+async function verify(path: string, body?: object): Promise<VerifyOutcome> {
+  try {
+    const response = await fetch(`/api/v1/public/${path}`, {
+      ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.status === 429) {
+      return "too-many";
+    }
+    if (!response.ok) {
+      console.error(`The API answered ${response.status}.`);
+      return "failed";
+    }
+    return (await response.json()) as VerifyAnswer;
+  } catch (error) {
+    console.error("The API could not be reached.", error);
+    return "failed";
+  }
+}

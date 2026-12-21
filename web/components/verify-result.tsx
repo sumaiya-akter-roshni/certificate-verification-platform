@@ -1,4 +1,4 @@
-import type { VerifyOutcome, VerifyResult } from "@/lib/verify-api";
+import type { VerifyOutcome, VerifyResult } from "@/lib/api";
 
 // \uFE0E: show the sign as text in our colour, not as an emoji.
 const VIEWS: Record<VerifyResult, { icon: string; colors: string; text: string }> = {
@@ -29,15 +29,27 @@ const dhakaTime = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka",
 });
 
-export const headingFor = (outcome: VerifyOutcome) => (outcome === "too-many" ? "Too many checks" : outcome.result);
+const PROBLEMS = {
+  "too-many": {
+    heading: "Too many checks",
+    text: "Too many checks came from your network in the last minute. Wait a minute and try again.",
+  },
+  failed: {
+    heading: "The check did not work",
+    text: "There was no answer, so this says nothing about the certificate. Please try again in a minute.",
+  },
+};
+
+export const headingFor = (outcome: VerifyOutcome) =>
+  typeof outcome === "string" ? PROBLEMS[outcome].heading : outcome.result;
 
 /** One verification result. `invalidHint`: what to check when nothing was found; it differs between a QR link and typed details. */
 export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutcome; invalidHint: string }) {
-  if (outcome === "too-many") {
+  if (typeof outcome === "string") {
     return (
-      <div role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-950">
-        <h2 className="text-lg font-semibold">Too many checks</h2>
-        <p>Too many checks came from your network in the last minute. Wait a minute and try again.</p>
+      <div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-950">
+        <h2 className="text-lg font-semibold">{PROBLEMS[outcome].heading}</h2>
+        <p>{PROBLEMS[outcome].text}</p>
       </div>
     );
   }
@@ -58,7 +70,7 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
 
   return (
     <>
-      <section aria-labelledby="result-heading" aria-live="polite" className={`flex gap-4 rounded-xl border-2 px-6 py-5 ${view.colors}`}>
+      <section aria-labelledby="result-heading" className={`flex gap-4 rounded-xl border-2 px-6 py-5 ${view.colors}`}>
         <span aria-hidden="true" className="text-3xl leading-none font-bold">{view.icon}</span>
         <div>
           <h2 id="result-heading" className="text-2xl font-semibold">{outcome.result}</h2>

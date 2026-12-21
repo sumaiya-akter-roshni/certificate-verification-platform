@@ -14,7 +14,7 @@ The goal of the project is unchanged: the Board issues certificates that cannot 
 |---|---|---|---|
 | Trust layer | Private blockchain: Hyperledger Fabric, 4 peer nodes + 2–3 ordering nodes, chaincode, Fabric CA | ECDSA P-256 **digital signature** on every certificate + **hash-chained ledger** table + optional daily **Merkle root** published | Teacher's instruction. Also a better fit (section 2). |
 | Backend | NestJS (Node.js) | **ASP.NET Core 10** Web API, Clean Architecture | Advanced .NET course; one language across the whole system. |
-| Web portal | Next.js + Tailwind CSS | **Next.js + Tailwind CSS** for the public site. The admin portal is still Blazor and moves to Next.js next | As in the proposal. The Web API is separate, so the frontend can change without changing it. |
+| Web portal | Next.js + Tailwind CSS | **Blazor** (admin portal + public portal) | Same C# code and models as the API. |
 | Mobile app | React Native / Flutter, "to be finalized" | **.NET MAUI** + ZXing.Net.Maui | Shares the C# verification library with the API, so offline and online checks use the same code. |
 | Database | PostgreSQL | **PostgreSQL** (unchanged), via EF Core 10 | — |
 | Offline verification | Not possible (needs the blockchain network) | **Possible**: the QR carries a signed payload the app checks with the Board's public key | Verifiers in places with poor internet. |

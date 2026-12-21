@@ -3,5 +3,10 @@
 !global.json
 !Directory.Build.props
 !src/
+!web/
 **/bin/
 **/obj/
+web/node_modules/
+web/.next/
+web/out/
+web/.env*

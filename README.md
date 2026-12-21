@@ -19,8 +19,8 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 |---|---|
 | API | ASP.NET Core 10, Clean Architecture |
 | Database | PostgreSQL 16, EF Core 10 |
-| Public site | Next.js, TypeScript, Tailwind CSS |
-| Admin portal | Blazor, moving to Next.js |
+| Public site | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
+| Admin portal | Blazor, moves to Next.js next |
 | Mobile app | .NET MAUI, ZXing.Net.Maui |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
 | Background jobs | Hangfire |
@@ -123,12 +123,17 @@ Verification logs store a keyed hash of the visitor's IP, never the IP. Give the
 dotnet user-secrets set "Verification:IpHashKey" "<at least 32 random characters>" --project src/CertVerify.Api
 ```
 
-Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there). The public site needs Node.js 24 and, once, `npm ci`:
+Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there):
 
 ```bash
 dotnet run --project src/CertVerify.Api --launch-profile https
 dotnet run --project src/CertVerify.AdminPortal --launch-profile https
-cd frontend/public-site
+```
+
+The public site needs Node.js 24. It passes its API calls to `http://localhost:5283`, so start the API with `--launch-profile http` when you work on it:
+
+```bash
+cd web
 npm ci
 npm run dev
 ```
@@ -159,7 +164,7 @@ The migration also creates the `certverify_app` database role. It can read and a
 | Folder | Holds |
 |---|---|
 | `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, and the old Blazor PublicPortal |
-| `frontend/public-site/` | The public site in Next.js |
+| `web/` | The public site in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
 | `deploy/` | Database backup and restore scripts |
 

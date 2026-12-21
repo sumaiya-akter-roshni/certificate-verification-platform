@@ -89,17 +89,6 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # Next.js. It believes X-Forwarded-For, so its port must never be opened: only Nginx may reach it.
-  public:
-    <<: *app
-    image: certverify-public
-    build: ../frontend/public-site
-    environment:
-      API_BASE_URL: http://api:8080
-    networks: [web]
-    depends_on:
-      api: { condition: service_healthy }
-
   worker:
     <<: *app
     image: certverify-worker
@@ -127,7 +116,7 @@ services:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./certs:/etc/nginx/certs:ro
     networks: [web]
-    depends_on: [admin, public]
+    depends_on: [admin, api]
 
   # Only on request: docker compose -f deploy/docker-compose.yml run --rm backup
   backup:
