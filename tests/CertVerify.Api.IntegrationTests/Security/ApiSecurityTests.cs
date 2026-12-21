@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using CertVerify.Api.IntegrationTests.Support;
 using CertVerify.Application.Certificates.Documents;
+using CertVerify.Domain.Users;
 using CertVerify.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -163,6 +164,20 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "198.51.100.1"));
         Assert.Equal(secondVisitor, await LoginFromAsync(client, "198.51.100.2"));
+    }
+
+    [Theory]
+    [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/certificates")]
+    [InlineData("/api/v1/audit-logs")]
+    public async Task Staff_answers_are_not_kept_by_a_browser_or_a_server_between(string path)
+    {
+        var (client, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
     }
 
     [Fact]

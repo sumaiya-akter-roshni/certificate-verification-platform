@@ -81,6 +81,7 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("Sec-Fetch-Site", "same-origin")]
     [InlineData("Origin", "https://localhost")]
+    [InlineData("Origin", "https://verify.example")] // the public address, when another server passes the calls on
     public async Task Our_own_pages_can_renew_the_session(string header, string value)
     {
         var client = api.CreateHttpsClient();

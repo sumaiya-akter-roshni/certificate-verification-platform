@@ -107,8 +107,9 @@ public class StaffAccountsTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         var empty = await admin.PostAsJsonAsync(Url, new { });
         var wrong = await admin.PostAsJsonAsync(Url, new { fullName = " ", email = "no email", roles = new[] { "King" } });
+        var strange = await admin.PostAsJsonAsync(Url, new { fullName = "", email = "o'brien@deb.test", roles = Array.Empty<string>() });
 
-        foreach (var response in new[] { empty, wrong })
+        foreach (var response in new[] { empty, wrong, strange })
         {
             Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
             Assert.Equal(["email", "fullName", "roles"], (await JsonAsync(response)).GetProperty("errors").EnumerateObject().Select(e => e.Name).Order());
@@ -217,6 +218,25 @@ public class StaffAccountsTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         (await admin.PatchAsJsonAsync($"{Url}/{user.Id}", new { isActive = false })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"{Url}/{user.Id}/invite", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_new_invitation_also_ends_a_login_that_is_half_done()
+    {
+        var (admin, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+        var email = NewEmail();
+        var (id, first) = await InviteAsync(admin, email, StaffRoles.Approver);
+        (await AcceptAsync(first)).EnsureSuccessStatusCode();
+        var client = api.CreateHttpsClient();
+        var setupToken = (await JsonAsync(await client.LoginAsync(email, NewPassword))).GetProperty("setupToken").GetString();
+
+        var second = (await JsonAsync(await admin.PostAsync($"{Url}/{id}/invite", null))).GetProperty("inviteToken").GetString()!;
+
+        // Whoever knew the old password must not connect their own phone, neither before nor after the new password is set.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/2fa/setup", new { setupToken })).StatusCode);
+        (await AcceptAsync(second)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/2fa/setup", new { setupToken })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/v1/auth/2fa/enable", new { setupToken, code = "123456" })).StatusCode);
     }
 
     [Fact]
