@@ -367,7 +367,7 @@ Why two hosts: [ADR-0014](adr/0014-pages-on-vercel.md). Nothing in this section 
 2. Write the support ticket for HTTPS. Do not wait with the next steps.
 3. Create a second database user with ["Read+Write"](https://help.monsterasp.net/databases/mssql/users).
 4. Switch on [remote access](https://help.monsterasp.net/databases/mssql/remote-access) for the owner of the database.
-5. Make the tables from your own computer, with the owner's connection string: the command `setup-database` of `CertVerify.Api` does it. It also makes the first accounts, from `Seed__AdminEmail` and `Seed__AdminPassword`. With `Seed__DemoPassword` it adds a demo Issuer, Approver and Auditor.
+5. Make the tables with the owner's connection string: the command `setup-database` of `CertVerify.Api` does it, from your own computer or from the workflow `Deploy API` with "setup-database" ticked (8.4). It also makes the first accounts, from `Seed__AdminEmail` and `Seed__AdminPassword`. With `Seed__DemoPassword` it adds a demo Issuer, Approver and Auditor.
 6. Enter the settings as [environment variables](https://help.monsterasp.net/websites/configuration/environment-variables) (8.3).
 7. Publish (8.4) and open `https://` and the address of the API, then `/health`. It must say `Healthy` without sending the browser in a circle. If the page keeps reloading, the host ends HTTPS on another machine: set `ReverseProxy__KnownNetworks` to that machine's network. If it says nothing at all, read `logs\stdout_*.log` in the site's folder.
 8. Deploy the folder `web` on Vercel, with the settings of 8.3. Then open the pages at the Vercel address.
@@ -406,13 +406,32 @@ All settings are explained in [Contributing, section 4](CONTRIBUTING.md#4-settin
 
 ### 8.4 Publish
 
-The API, from your own computer:
+The API: start the workflow **Deploy API** (`.github/workflows/deploy-api.yml`) on GitHub, by hand. Web Deploy runs only on Windows, so the workflow does it on a Windows runner, as MonsterASP.NET's [command-line guide](https://help.monsterasp.net/websites/deploy/command-line) shows:
+
+- It publishes without a runtime identifier and starts the API through `dotnet`. The same files then run in a 32-bit and in a 64-bit application pool; the host does not say which one a site gets. The native files of other systems are left out (57 MB instead of 175 MB).
+- With "setup-database" ticked it first runs `setup-database` as the database owner (step 5 of 8.2).
+- It copies with the rule `AppOffline`: `app_offline.htm` stops the API while its files are replaced. The application pool is never stopped, because a stopped pool stays stopped.
+- With the variable `API_URL` set it asks `/health` until the API answers.
+
+It runs only in a repository with these, set under Settings → Secrets and variables → Actions:
+
+| Name | Kind | Value |
+|---|---|---|
+| `MONSTERASP_SITE` | variable | the site id, `siteXXXXX` (control panel → Deploy → "Visual Studio access") |
+| `MONSTERASP_DEPLOY_PASSWORD` | secret | the Web Deploy password from the same card; without commas or quotes |
+| `DB_OWNER_CONNECTION_STRING` | secret | only for "setup-database": the owner's connection string |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` | secrets | only for "setup-database": the first accounts (8.2, step 5) |
+| `API_URL` | variable | the API's `https://` address, without a `/` at the end |
+
+A secret can be typed in without showing it on the screen: `gh secret set MONSTERASP_DEPLOY_PASSWORD -R <owner>/<repository>` asks for the value.
+
+On Windows the same can be done from your own computer:
 
 ```bash
 dotnet publish src/CertVerify.Api -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -o publish
 ```
 
-Then upload the folder `publish`. `PublishReadyToRun` makes the start faster. For IIS, these points are already in the code:
+Then upload the folder `publish`. `PublishReadyToRun` makes the start faster, but only fits a 64-bit pool. For IIS, these points are already in the code:
 
 - **Memory:** `CertVerify.Api.csproj` turns off the server garbage collector, which keeps a heap for each processor core. The free plan gives 256 MB.
 - **Logs:** `web.config` writes start-up errors, warnings and `LEDGER BROKEN` to `logs\stdout_*.log` in the site's folder, because the host keeps no other logs. Request logs are off, so the file grows slowly; delete old files now and then.
