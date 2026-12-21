@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
-# One file for all four apps. APP picks the app: Api, AdminPortal, PublicPortal or Worker.
+# One file for the .NET apps. APP picks the app: Api, AdminPortal or Worker.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /repo
 COPY global.json Directory.Build.props ./
 COPY src/ src/
 RUN --mount=type=cache,target=/root/.nuget/packages \
-    for app in Api AdminPortal PublicPortal Worker; do \
+    for app in Api AdminPortal Worker; do \
         dotnet publish "src/CertVerify.$app" --configuration Release --output "/out/$app" --nologo || exit 1; \
     done
 

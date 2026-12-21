@@ -35,7 +35,7 @@ Other points that were checked:
 
 ## 2. Security headers
 
-Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on every answer including errors.
+Set in `src/CertVerify.WebDefaults` for the API and the admin portal, and in `frontend/public-site/proxy.ts` for the public site, on every answer including errors. Keep the two the same.
 
 | Header | Value | Protects against |
 |---|---|---|
@@ -47,9 +47,9 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 | `Permissions-Policy` | No camera, microphone or location | Misuse of device features |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Attacks from another window |
 
-**When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. Use a `.js` or `.css` file, or Blazor's own `@onclick`.
+**When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. Use a `.js` or `.css` file, Blazor's own `@onclick`, or `onClick` in a React client component. In React do not use `style={...}` either; use Tailwind classes.
 
-**A page that needs the camera** (QR scan in the browser) must first get `camera=(self)` in `SecurityHeadersMiddleware`.
+**A page that needs the camera** (QR scan in the browser) must first get `camera=(self)` in `SecurityHeadersMiddleware` (admin) or `proxy.ts` (public site).
 
 **CORS is not turned on.** Browsers never call the API directly: the portals call it from their own server. Without CORS, other websites cannot read the API's answers.
 
@@ -77,7 +77,7 @@ The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The othe
 
 - [x] Set `AllowedHosts` to the real address in each app (now `*`).
 - [x] Set `ReverseProxy__KnownNetworks__0` to the Docker network. In the portals it makes them believe Nginx; in the API it makes it believe Nginx and the portals. Without it, all visitors share one rate limit, and each app logs a warning at start.
-- [x] Only Nginx may be reachable from the internet. The portal and API ports must stay inside the Docker network.
+- [x] Only Nginx may be reachable from the internet. The portal and API ports must stay inside the Docker network. The Next.js site believes `X-Forwarded-For` from anyone who can reach it, so this matters most there.
 - [x] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one the portals give no cookies, so no form works.
 - [x] Nginx allows TLS 1.2 and 1.3 only.
 - [x] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
@@ -99,8 +99,16 @@ dotnet list package --vulnerable --include-transitive
 dotnet test
 ```
 
+The public site, in `frontend/public-site`. Its tests need the build first:
+
+```powershell
+npm audit
+npm run build
+npm test
+```
+
 Headers of a running app:
 
 ```powershell
-curl.exe -k -I https://localhost:7171/
+curl.exe -I http://localhost:7171/verify
 ```

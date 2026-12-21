@@ -19,7 +19,8 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 |---|---|
 | API | ASP.NET Core 10, Clean Architecture |
 | Database | PostgreSQL 16, EF Core 10 |
-| Admin and public portals | Blazor |
+| Public site | Next.js, TypeScript, Tailwind CSS |
+| Admin portal | Blazor, moving to Next.js |
 | Mobile app | .NET MAUI, ZXing.Net.Maui |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
 | Background jobs | Hangfire |
@@ -122,12 +123,14 @@ Verification logs store a keyed hash of the visitor's IP, never the IP. Give the
 dotnet user-secrets set "Verification:IpHashKey" "<at least 32 random characters>" --project src/CertVerify.Api
 ```
 
-Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site https://localhost:7171 (a QR link opens https://localhost:7171/v/{token} there):
+Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there). The public site needs Node.js 24 and, once, `npm ci`:
 
 ```bash
 dotnet run --project src/CertVerify.Api --launch-profile https
 dotnet run --project src/CertVerify.AdminPortal --launch-profile https
-dotnet run --project src/CertVerify.PublicPortal --launch-profile https
+cd frontend/public-site
+npm ci
+npm run dev
 ```
 
 Swagger opens at https://localhost:7071/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
@@ -155,7 +158,8 @@ The migration also creates the `certverify_app` database role. It can read and a
 
 | Folder | Holds |
 |---|---|
-| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, PublicPortal |
+| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, and the old Blazor PublicPortal |
+| `frontend/public-site/` | The public site in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
 | `deploy/` | Database backup and restore scripts |
 

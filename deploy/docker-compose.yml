@@ -89,18 +89,13 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # Next.js. It believes X-Forwarded-For, so its port must never be opened: only Nginx may reach it.
   public:
     <<: *app
     image: certverify-public
-    build:
-      <<: *build
-      args: { APP: PublicPortal }
-    entrypoint: ["dotnet", "CertVerify.PublicPortal.dll"]
+    build: ../frontend/public-site
     environment:
-      AllowedHosts: ${PUBLIC_HOST}
-      Api__BaseUrl: http://api:8080/
-      ReverseProxy__KnownNetworks__0: *web-subnet
-    volumes: ["public-keys:/home/app/.aspnet/DataProtection-Keys"]
+      API_BASE_URL: http://api:8080
     networks: [web]
     depends_on:
       api: { condition: service_healthy }
@@ -159,4 +154,3 @@ networks:
 volumes:
   db:
   admin-keys:
-  public-keys:

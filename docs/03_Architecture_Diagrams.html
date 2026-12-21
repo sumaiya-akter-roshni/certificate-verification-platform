@@ -38,7 +38,7 @@ flowchart LR
 flowchart TB
     subgraph clients[&quot;Clients&quot;]
         adminui[&quot;Admin Portal&lt;br/&gt;Blazor Web App&lt;br/&gt;(staff only)&quot;]
-        portal[&quot;Public Verify Portal&lt;br/&gt;Blazor static SSR&quot;]
+        portal[&quot;Public Verify Portal&lt;br/&gt;Next.js&quot;]
         mobile[&quot;Mobile Verifier App&lt;br/&gt;.NET MAUI + ZXing&quot;]
     end
 
@@ -94,7 +94,7 @@ flowchart TB
 
     subgraph t1[&quot;Tier 1: Presentation&quot;]
         direction LR
-        portals[&quot;&lt;b&gt;AdminPortal, PublicPortal&lt;/b&gt;&lt;br/&gt;Blazor pages&quot;]
+        portals[&quot;&lt;b&gt;Admin portal, public site&lt;/b&gt;&lt;br/&gt;Blazor and Next.js pages&quot;]
         api[&quot;&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;endpoints, login, roles,&lt;br/&gt;request and response DTOs&quot;]
         portals -- &quot;HTTP, JSON&quot; --&gt; api
     end

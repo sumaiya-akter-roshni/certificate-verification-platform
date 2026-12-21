@@ -59,8 +59,8 @@ An Issuer can never approve their own draft.
 ### 2.2 Product components
 
 - **Backend API:** ASP.NET Core Web API holding all business rules, signing and ledger logic.
-- **Admin portal:** Blazor web app for staff roles.
-- **Public verification portal:** Blazor web pages, no login.
+- **Admin portal:** web app for staff roles (Blazor now, moving to Next.js).
+- **Public verification portal:** Next.js web pages, no login.
 - **Mobile verification app:** .NET MAUI app for Android (iOS optional).
 - **Database:** PostgreSQL through EF Core.
 - **Key store:** Azure Key Vault in production; a protected key file in development.

@@ -12,7 +12,7 @@ Docker Compose starts everything on one machine, a laptop or a server. Only Ngin
 | Part | What it does | Reached at |
 |---|---|---|
 | `nginx` | HTTPS, sends each address to the right site | ports 80 and 443 |
-| `public` | Public verify site | `https://localhost` |
+| `public` | Public verify site (Next.js) | `https://localhost` |
 | `admin` | Staff site | `https://admin.localhost` |
 | `api` | The API. From outside only `/api/v1/public/` is open, for the mobile app | inside only |
 | `worker` | Checks the ledger every night | inside only |
