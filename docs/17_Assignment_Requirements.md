@@ -19,7 +19,7 @@
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
 
-All 433 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 68 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
+All 435 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 69 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 

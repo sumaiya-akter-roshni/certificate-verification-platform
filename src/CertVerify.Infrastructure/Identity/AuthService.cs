@@ -29,6 +29,9 @@ internal sealed partial class AuthService(
     /// </summary>
     internal static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(30);
 
+    /// <summary>How often a renewal tries again after another call of the same session was faster.</summary>
+    private const int MaxAttempts = 3;
+
     private static readonly Lazy<string> NoAccountHash =
         new(() => new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser { FullName = "" }, Guid.NewGuid().ToString()));
 
@@ -146,7 +149,7 @@ internal sealed partial class AuthService(
 
     public async Task<AuthResult> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
     {
-        // Twice at most: a call that loses the race against another call with the same token looks again.
+        // A call that loses the race against another call of the same session looks again.
         for (var attempt = 1; ; attempt++)
         {
             var stored = await FindRefreshTokenAsync(refreshToken, cancellationToken, track: false);
@@ -156,10 +159,10 @@ internal sealed partial class AuthService(
             }
 
             var now = clock.GetUtcNow();
-            var current = stored.RevokedAt is null ? stored : await RecentReplacementAsync(stored, now, cancellationToken);
+            var (current, isCopy) = stored.RevokedAt is null ? (stored, false) : await NewestInSessionAsync(stored, now, cancellationToken);
             if (current is null)
             {
-                if (stored.ReplacedByTokenId is not null)
+                if (isCopy)
                 {
                     await EndAllSessionsAfterReuseAsync(stored.UserId, now, cancellationToken);
                 }
@@ -167,7 +170,7 @@ internal sealed partial class AuthService(
             }
 
             var result = await ReplaceTokenAsync(current, now, cancellationToken);
-            if (result is not null || attempt == 2)
+            if (result is not null || attempt == MaxAttempts)
             {
                 return result ?? AuthResult.Fail(AuthStatus.InvalidToken);
             }
@@ -321,18 +324,27 @@ internal sealed partial class AuthService(
     }
 
     /// <summary>
-    /// The token that replaced this one, if that happened within <see cref="ReuseGrace"/> and the new token has not
-    /// been used. Then the same browser is asking twice; otherwise the old token can only be a copy.
+    /// What a replaced token that comes back means. Within <see cref="ReuseGrace"/> of its own replacement it is the
+    /// same browser asking again: it gets the newest token of its session, or nothing when the session was signed out.
+    /// Later it can only be a copy. The time counts from the token itself, so renewing again does not make it longer.
     /// </summary>
-    private async Task<RefreshToken?> RecentReplacementAsync(RefreshToken replaced, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<(RefreshToken? Newest, bool IsCopy)> NewestInSessionAsync(RefreshToken replaced, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (replaced.ReplacedByTokenId is not { } nextId || now - replaced.RevokedAt > ReuseGrace)
+        if (now - replaced.RevokedAt > ReuseGrace)
         {
-            return null;
+            return (null, replaced.ReplacedByTokenId is not null);
         }
 
-        return await db.RefreshTokens.AsNoTracking()
-            .SingleOrDefaultAsync(t => t.Id == nextId && t.RevokedAt == null && t.ExpiresAt > now, cancellationToken);
+        var token = replaced;
+        for (var step = 0; step < MaxAttempts * 2 && token.ReplacedByTokenId is { } nextId; step++)
+        {
+            token = await db.RefreshTokens.AsNoTracking().SingleAsync(t => t.Id == nextId, cancellationToken);
+            if (token.RevokedAt is null)
+            {
+                return (token.ExpiresAt > now ? token : null, false);
+            }
+        }
+        return (null, false); // signed out: there is nothing to give, and nothing to end
     }
 
     /// <summary>Gives new tokens for this one, which then stops working. Null when another call replaced it first.</summary>

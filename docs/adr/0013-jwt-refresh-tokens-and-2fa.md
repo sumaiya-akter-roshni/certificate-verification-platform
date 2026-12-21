@@ -35,7 +35,7 @@ The options that were not chosen were not written down at the time. They are lis
 **Harder**
 - A client that renews twice at the same time looks like a thief and is signed out. Every client must renew only once at a time ([document 15](../15_Three_Tier_Architecture_Plan.md), section 3.4).
 
-**Note, 22 December 2026:** a reload cannot keep that rule: the new page sends the old cookie while the first answer is still on its way, often while the free host wakes up. So a replaced token that comes back within 30 seconds, while its replacement is unused, gets a new token instead of ending every session. A copy used later, or after the real owner renewed again, still ends them (issue #66).
+**Note, 22 December 2026:** a reload cannot keep that rule: the new page sends the old cookie while the first answer is still on its way, often while the free host wakes up. So a replaced token that comes back within 30 seconds of its own replacement gets the newest token of its session instead of ending every session; if that session was signed out, it gets nothing and the other sessions go on. A copy used later still ends every session. The 30 seconds count from the token itself, so renewing again does not make them longer. Identity providers call this a grace period (issue #66).
 
 **Risks**
 - A user who was switched off keeps access until the token ends, at most 15 minutes. Step 7 of the [plan](../../plan.md) closes this.

@@ -34,6 +34,21 @@ test("a whole QR link is checked with its signed data", async ({ page }) => {
   ]);
 });
 
+test("the result stays the title when the page puts in its own title later", async ({ page }) => {
+  // Next.js may add its title to the head after the result is shown, on a slow computer.
+  await answerWith(page, authentic);
+  await page.goto("/v/AbC");
+  await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+
+  await page.evaluate(() => {
+    const late = document.createElement("title");
+    late.textContent = "Certificate Verification · Dhaka Education Board";
+    document.head.prepend(late);
+  });
+
+  await expect(page).toHaveTitle(/^Authentic/);
+});
+
 test("a link without signed data is checked by its token", async ({ page }) => {
   const calls = await answerWith(page, authentic);
   await page.goto("/v/AbC_123-xyz0");
