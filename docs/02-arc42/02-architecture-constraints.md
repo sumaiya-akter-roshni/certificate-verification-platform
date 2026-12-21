@@ -8,11 +8,12 @@ What limits the design choices.
 |------------|-----------------------|
 | .NET SDK 10.0.100 or a later feature band | `global.json` |
 | All projects target `net10.0`; warnings are errors; nullable is on | `Directory.Build.props`, `src/CertVerify.Api/CertVerify.Api.csproj` |
-| PostgreSQL 16; raw SQL uses PostgreSQL features (triggers, `xmin`, advisory locks) | `README.md`, `src/CertVerify.Infrastructure/Persistence/DatabaseScripts.cs` |
+| SQL Server 2025 through EF Core 10; raw SQL uses SQL Server features (append-only ledger tables, triggers, application locks, snapshot isolation) | `README.md`, `src/CertVerify.Infrastructure/Persistence/DatabaseScripts.cs` |
 | Signatures are ECDSA P-256 (ES256) only | `src/CertVerify.Verification/CertificateJws.cs` |
-| Docker must run for the database and API tests | `tests/CertVerify.Infrastructure.Tests/Support/PostgresFixture.cs` |
+| Docker must run for the database tests (they start SQL Server with Testcontainers) | `tests/Shared/TestSqlServer.cs` |
 | The QR text must stay near 470 characters, or the code is hard to scan | `tests/CertVerify.Verification.Tests/CertificateJwsTests.cs` |
 | QuestPDF is used under its Community licence | `src/CertVerify.Infrastructure/Documents/CertificatePdf.cs` |
+| The web pages are Next.js static files, built with Node.js 24 and sent by the API | `web/next.config.ts`, `src/CertVerify.Api/Site/StaticSite.cs`, `deploy/Dockerfile` |
 
 ## Organisational
 
@@ -30,7 +31,7 @@ What limits the design choices.
 |------------|-----------------------|
 | Conventional Commits; one branch per issue | `docs/06_Development_Workflow.md` |
 | Layers may only reference allowed layers, checked by tests | `tests/CertVerify.Domain.Tests/LayerDependencyTests.cs` |
-| Pages have no inline scripts, styles or event handlers | `tests/CertVerify.Portals.Tests/PageSourceTests.cs` |
+| The pages allow only their own inline scripts, by hash | `tests/CertVerify.Api.IntegrationTests/Site/StaticSiteTests.cs` |
 | Test names are sentences that state the behaviour | `tests/` |
 
 **Evidence:** `global.json`, `Directory.Build.props`, `docs/06_Development_Workflow.md`

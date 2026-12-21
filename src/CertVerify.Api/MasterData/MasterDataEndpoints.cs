@@ -1,3 +1,4 @@
+using CertVerify.Api.Setup;
 using AutoMapper;
 using CertVerify.Api.Auth;
 using CertVerify.Application.Common;
@@ -24,9 +25,9 @@ internal static class MasterDataEndpoints
             return TypedResults.Ok(await reader.SearchInstitutionsAsync(search, includeInactive ?? false, p, size, ct));
         }).WithSummary("Active institutions; search by name or EIIN. includeInactive also gives the closed ones");
 
-        group.MapPost("/exams", AddExamAsync).RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: a new exam year").Produces<ExamResponse>(StatusCodes.Status201Created);
-        group.MapPost("/institutions", AddInstitutionAsync).RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: a new institute").Produces<InstitutionItem>(StatusCodes.Status201Created);
-        group.MapPatch("/institutions/{id:guid}", ChangeInstitutionAsync).RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: close an institute or open it again").Produces<InstitutionItem>();
+        group.MapPost("/exams", AddExamAsync).RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: a new exam year").Produces<ExamResponse>(StatusCodes.Status201Created).MayAnswer(409, 422);
+        group.MapPost("/institutions", AddInstitutionAsync).RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: a new institute").Produces<InstitutionItem>(StatusCodes.Status201Created).MayAnswer(409, 422);
+        group.MapPatch("/institutions/{id:guid}", ChangeInstitutionAsync).RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: close an institute or open it again").Produces<InstitutionItem>().MayAnswer(404, 422);
 
         return app;
     }

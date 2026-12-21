@@ -12,17 +12,11 @@ export function useFilters(names: readonly string[], isReady = true) {
   const filters = pick(names, (name) => query.get(name));
   const text = filters.toString();
 
-  // The form shows what the address says, also after Back or Clear.
-  useEffect(() => {
-    const active = new URLSearchParams(text);
-    for (const name of names) {
-      const input = form.current?.elements.namedItem(name);
-      if (input) {
-        (input as HTMLInputElement).value = active.get(name) ?? "";
-      }
-    }
-    // `names` is a constant of the page.
-  }, [text, isReady]);
+  // The form shows what the address says, also after Back or Clear. `names` is a constant of the page.
+  useEffect(() => fill(form.current, names, text), [text]);
+
+  // New options throw away the choice of a dropdown. The text fields stay: somebody may be typing already.
+  useEffect(() => fill(form.current, names, text, HTMLSelectElement), [isReady]);
 
   /** `pathOf` gives the address for the new filters. `reload` runs when they did not change, because then the address does not either. */
   const submit = (pathOf: (filters: URLSearchParams) => string, reload: () => void) => (event: FormEvent<HTMLFormElement>) => {
@@ -37,6 +31,16 @@ export function useFilters(names: readonly string[], isReady = true) {
   };
 
   return { form, filters, submit };
+}
+
+function fill(form: HTMLFormElement | null, names: readonly string[], text: string, only: typeof HTMLElement = HTMLElement) {
+  const active = new URLSearchParams(text);
+  for (const name of names) {
+    const input = form?.elements.namedItem(name);
+    if (input instanceof only) {
+      (input as HTMLInputElement).value = active.get(name) ?? "";
+    }
+  }
 }
 
 /** The filters that have a value. */

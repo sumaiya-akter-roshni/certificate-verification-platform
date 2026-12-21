@@ -1,3 +1,4 @@
+using CertVerify.Api.Setup;
 using AutoMapper;
 using CertVerify.Api.Auth;
 using CertVerify.Application.Common;
@@ -20,9 +21,9 @@ internal static class UserEndpoints
         var group = app.MapGroup("/api/v1/users").WithTags("Staff accounts").RequireAuthorization(StaffRoles.SuperAdmin);
 
         group.MapGet("", ListAsync).WithSummary("Super Admin: staff by name").Produces<PagedResult<StaffResponse>>();
-        group.MapPost("", InviteAsync).WithSummary("Super Admin: new account. Give the invite token to the person").Produces<InviteResponse>(StatusCodes.Status201Created);
-        group.MapPatch("/{id:guid}", ChangeAsync).WithSummary("Super Admin: change the roles, or switch the account off or on").Produces<StaffResponse>();
-        group.MapPost("/{id:guid}/invite", InviteAgainAsync).WithSummary("Super Admin: new invitation for a lost password or phone. Ends every session").Produces<InviteResponse>();
+        group.MapPost("", InviteAsync).WithSummary("Super Admin: new account. Give the invite token to the person").Produces<InviteResponse>(StatusCodes.Status201Created).MayAnswer(409, 422);
+        group.MapPatch("/{id:guid}", ChangeAsync).WithSummary("Super Admin: change the roles, or switch the account off or on").Produces<StaffResponse>().MayAnswer(404, 409, 422);
+        group.MapPost("/{id:guid}/invite", InviteAgainAsync).WithSummary("Super Admin: new invitation for a lost password or phone. Ends every session").Produces<InviteResponse>().MayAnswer(404, 409);
 
         return app;
     }

@@ -1,5 +1,7 @@
+using System.Globalization;
 using CertVerify.WebDefaults;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -15,6 +17,7 @@ internal static class ApiDocumentation
         {
             options.AddDocumentTransformer(DescribeApi);
             options.AddOperationTransformer(MarkLogin);
+            options.AddOperationTransformer(DescribeErrors);
         });
 
     /// <summary>Swagger at /swagger. Must run before the rate limiter, so its files do not use up the limit.</summary>
@@ -72,10 +75,37 @@ internal static class ApiDocumentation
         if (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any())
         {
             operation.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(BearerScheme, context.Document)] = [] }];
-            operation.Responses ??= [];
-            operation.Responses.TryAdd("401", new OpenApiResponse { Description = "No valid access token." });
-            operation.Responses.TryAdd("403", new OpenApiResponse { Description = "Your role may not do this." });
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The errors that follow from the endpoint itself: login, body, request limit. An endpoint names the others with
+    /// <see cref="ErrorAnswers.MayAnswer"/>. Every error is a Problem Details answer.
+    /// </summary>
+    private static async Task DescribeErrors(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        var problem = await context.GetOrCreateSchemaAsync(typeof(ProblemDetails), null, cancellationToken);
+        var responses = operation.Responses ??= [];
+        void Add(int status, string description) => responses[status.ToString(CultureInfo.InvariantCulture)] = new OpenApiResponse
+        {
+            Description = description,
+            Content = new Dictionary<string, OpenApiMediaType> { ["application/problem+json"] = new() { Schema = problem } },
+        };
+
+        if (operation.RequestBody is not null)
+        {
+            Add(400, "The body is not valid JSON.");
+        }
+        if (operation.Security is { Count: > 0 })
+        {
+            Add(401, "No valid access token.");
+            Add(403, "Your role or account may not do this.");
+        }
+        foreach (var status in context.Description.ActionDescriptor.EndpointMetadata.OfType<ErrorAnswers.Statuses>().SelectMany(s => s.Values))
+        {
+            Add(status, ErrorAnswers.Describe(status));
+        }
+        Add(429, "Too many requests from this address. Wait as long as Retry-After says.");
     }
 }

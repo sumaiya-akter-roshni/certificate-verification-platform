@@ -1,4 +1,5 @@
 import type { VerifyOutcome, VerifyResult } from "@/lib/api";
+import { dhakaTime, formatDate } from "@/lib/format";
 
 // \uFE0E: show the sign as text in our colour, not as an emoji.
 export const RESULT_VIEWS: Record<VerifyResult, { icon: string; colors: string; text: string }> = {
@@ -23,11 +24,6 @@ export const RESULT_VIEWS: Record<VerifyResult, { icon: string; colors: string; 
     text: "No certificate of Dhaka Education Board matches these details.",
   },
 };
-
-const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const dhakaTime = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka",
-});
 
 const PROBLEMS = {
   "too-many": {
@@ -63,8 +59,8 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
         ["Exam", `${c.exam} ${c.year} · ${c.group === "BusinessStudies" ? "Business Studies" : c.group}`],
         ["Institute", `${c.institute} (EIIN ${c.eiin})`],
         ["GPA", c.gpa.toFixed(2)],
-        ["Issued on", date.format(new Date(c.issuedAt))],
-        ...(outcome.revokedAt ? [["Revoked on", date.format(new Date(outcome.revokedAt))] as [string, string]] : []),
+        ["Issued on", formatDate(c.issuedAt)],
+        ...(outcome.revokedAt ? [["Revoked on", formatDate(outcome.revokedAt)] as [string, string]] : []),
       ]
     : [];
 
@@ -90,7 +86,7 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
       )}
 
       <p className="mt-4 text-sm text-muted">
-        Checked at {dhakaTime.format(new Date(outcome.checkedAt))} (Dhaka time)
+        Checked at {dhakaTime(outcome.checkedAt)} (Dhaka time)
         {outcome.keyId && <> · Signed with key <code>{outcome.keyId}</code></>}
       </p>
     </>

@@ -37,8 +37,8 @@ internal static class LedgerEndpoints
             .RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: check the whole ledger now");
 
         var published = app.MapGroup("/api/v1/public/ledger").WithTags("Public ledger").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy);
-        published.MapGet("/head", HeadAsync).WithSummary("The last entry of the last healthy check. Keep a copy: if it ever changes, the ledger was rewritten").Produces<LedgerHeadResponse>();
-        published.MapGet("/entries/{sequence:long}", EntryAsync).WithSummary("The hash of one entry, to compare with a copy").Produces<LedgerEntryResponse>();
+        published.MapGet("/head", HeadAsync).WithSummary("The last entry of the last healthy check. Keep a copy: if it ever changes, the ledger was rewritten").Produces<LedgerHeadResponse>().MayAnswer(404);
+        published.MapGet("/entries/{sequence:long}", EntryAsync).WithSummary("The hash of one entry, to compare with a copy").Produces<LedgerEntryResponse>().MayAnswer(404);
 
         return app;
     }

@@ -65,6 +65,18 @@ test("an address with filters fills the form, also with slow choices and after B
   expect(api.calls.at(-1)?.path).toContain("search=Rahim&examId=e1&institutionId=closed-one");
 });
 
+test("what is typed before the choices are there stays", async ({ page }) => {
+  let sendChoices = () => {};
+  const choices = new Promise<void>((resolve) => (sendChoices = resolve));
+  await fakeStaffApi(page, ["Auditor"], { "GET /exams": async () => { await choices; return { json: [{ id: "e1", displayName: "SSC 2026" }] }; } });
+  await page.goto("/staff/certificates/?examId=e1");
+  await page.getByLabel("Number, name, roll or registration").fill("Karim");
+  sendChoices();
+  await expect(page.getByLabel("Exam", { exact: true }).getByRole("option", { name: "SSC 2026" })).toBeAttached();
+  await expect(page.getByLabel("Exam", { exact: true })).toHaveValue("e1");
+  await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Karim");
+});
+
 test("the keyboard stays in the page after going to another page of a list", async ({ page }) => {
   await fakeStaffApi(page, ["Auditor"], {
     "GET /certificates": ({ path }) => ({ json: { items: [certificate], page: path.includes("page=2&") ? 2 : 1, pageSize: 20, totalCount: 21 } }),

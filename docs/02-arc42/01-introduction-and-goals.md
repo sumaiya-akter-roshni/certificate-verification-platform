@@ -11,13 +11,15 @@ gives every certificate a signature that anyone can check at once.
 - An Issuer creates, edits and submits certificate drafts.
 - A different person, the Approver, approves or rejects each draft.
 - Approval assigns a number, signs the certificate and writes a ledger entry in one transaction.
+- An Approver can revoke an issued certificate, with a reason and the certificate number typed again.
 - Staff download a QR code and a PDF certificate.
 - Anyone verifies by QR link, by certificate number, or by exam, year, roll and registration number.
 - The answer is always one of Authentic, Revoked, Tampered or Invalid.
 - A nightly job checks the whole ledger and emails Super Admins when it is broken.
+- An Auditor reads the audit log and exports it as CSV. Every staff member sees the history of a certificate.
 
-Not built yet: staff accounts screen, search, revocation, bulk upload, audit viewer, key rotation,
-dashboard counts and the mobile app. The full list with its state is in the
+Not built yet: bulk upload, key rotation, the daily ledger roots page and the mobile app. The
+hosting on MonsterASP.NET is decided but not done. The full list with its state is in the
 [RTM](../05-rtm/README.md); the requirements come from `docs/01_SRS_and_User_Stories.md`.
 
 ## Quality goals
@@ -35,7 +37,7 @@ dashboard counts and the mobile app. The full list with its state is in the
 | Role | Expectation |
 |------|-------------|
 | Issuer, Approver | Fast, clear screens; mistakes are caught before a certificate is issued |
-| Super Admin | Control over accounts and keys; an alert when something is wrong |
+| Super Admin | Control over accounts, exams and institutes; an alert when something is wrong |
 | Auditor | A complete record of who did what |
 | Verifier | A clear answer in seconds, without an account |
 | Certificate holder | A digital certificate that others accept |

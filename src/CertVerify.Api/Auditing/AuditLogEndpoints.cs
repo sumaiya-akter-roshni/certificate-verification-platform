@@ -1,3 +1,4 @@
+using CertVerify.Api.Setup;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -30,8 +31,8 @@ internal static class AuditLogEndpoints
     {
         var group = app.MapGroup("/api/v1").WithTags("Audit log").RequireAuthorization(StaffRoles.Auditor);
 
-        group.MapGet("/audit-logs", ListAsync).WithSummary("Auditor: who did what, newest first. Days are in Bangladesh time").Produces<PagedResult<AuditLogResponse>>();
-        group.MapGet("/audit-logs.csv", ExportAsync).WithSummary("Auditor: the same entries as a CSV file").Produces(StatusCodes.Status200OK, contentType: "text/csv");
+        group.MapGet("/audit-logs", ListAsync).WithSummary("Auditor: who did what, newest first. Days are in Bangladesh time").Produces<PagedResult<AuditLogResponse>>().MayAnswer(422);
+        group.MapGet("/audit-logs.csv", ExportAsync).WithSummary("Auditor: the same entries as a CSV file").Produces(StatusCodes.Status200OK, contentType: "text/csv").MayAnswer(422);
 
         return app;
     }

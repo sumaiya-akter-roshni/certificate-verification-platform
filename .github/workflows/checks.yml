@@ -60,7 +60,9 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run build
       - run: npm run typecheck
-      - run: npm test # uses the Chrome that is on the runner
+      - run: npx playwright install --with-deps firefox webkit # Chrome is on the runner
+      - run: npm test
+        env: { ALL_BROWSERS: 1 }
 
   secrets:
     name: No secrets
