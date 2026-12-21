@@ -44,6 +44,7 @@ public class SwaggerTests(ApiFactory api) : IClassFixture<ApiFactory>
     [InlineData("patch", "/api/v1/users/{id}", "400,401,403,404,409,422,429")]
     [InlineData("post", "/api/v1/exams", "400,401,403,409,422,429")]
     [InlineData("get", "/api/v1/audit-logs.csv", "401,403,422,429")]
+    [InlineData("post", "/api/v1/bulk-uploads", "401,403,408,413,422,429")]
     [InlineData("get", "/api/v1/public/verify/{token}", "429")]
     public async Task The_error_answers_are_described(string method, string path, string expected)
     {

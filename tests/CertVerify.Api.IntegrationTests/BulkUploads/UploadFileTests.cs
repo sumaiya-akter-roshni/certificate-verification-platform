@@ -261,6 +261,50 @@ public class UploadFileTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal("file-too-large", (await AuthClient.ProblemTypeAsync(response))?.Split('/')[^1]);
     }
 
+    /// <summary>The template has 11 columns and no field longer than 150 letters; the host has 256 MB of memory.</summary>
+    [Fact]
+    public async Task A_sheet_too_wide_a_cell_too_long_or_a_file_of_blank_rows_is_refused_and_says_why()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var wide = Encoding.UTF8.GetBytes($"{Headings},{string.Join(',', Enumerable.Range(1, 40).Select(i => $"Note{i}"))}\n{Row()}\n");
+        var longCell = Csv(Row(), Row(name: new string('a', 1001)));
+        var blank = Encoding.UTF8.GetBytes($"{Headings}\n{Row()}\n{new string('\n', 100_000)}{Row()}\n");
+
+        Assert.Equal("The file has more than 50 columns. The template has 11.", await FileProblemAsync(await UploadAsync(issuer, "wide.csv", wide)));
+        Assert.Equal(
+            "Row 3 has a cell of more than 1,000 characters. No column of the template takes that many.",
+            await FileProblemAsync(await UploadAsync(issuer, "long.csv", longCell)));
+        Assert.Equal(
+            "The file has more than 100,000 rows, most of them blank. Delete the blank rows below the last student and save it again.",
+            await FileProblemAsync(await UploadAsync(issuer, "blank.csv", blank)));
+    }
+
+    /// <summary>Control and direction characters could hide the real end of a name, such as "report\u202Exslx.csv".</summary>
+    [Fact]
+    public async Task Hidden_characters_are_taken_out_of_the_file_name()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+
+        var summary = await UploadedAsync(issuer, "re\u202Esu\u0007lts\u2066.csv", Csv(Row()));
+
+        Assert.Equal("results.csv", summary.FileName);
+    }
+
+    /// <summary>A file of nothing but mistakes could fill the database: the first 10,000 reasons are enough to fix it.</summary>
+    [Fact]
+    public async Task At_most_ten_thousand_reasons_are_kept_for_one_upload()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var wrong = Enumerable.Repeat("XXX,abcd,12,ab,cd,Art,9.9,,,,yesterday", 1_500).ToArray();
+
+        var summary = await UploadedAsync(issuer, "wrong.csv", Csv(wrong));
+        var first = (await issuer.GetFromJsonAsync<Paged<Mistake>>($"{Uploads}/{summary.Id}/errors?pageSize=1"))!;
+
+        Assert.Equal((1_500, 0), (summary.InvalidRows, summary.ValidRows));
+        Assert.Equal(10_000, first.TotalCount);
+        Assert.Equal(new Mistake(2, "ExamType", "Enter SSC or HSC."), first.Items[0]);
+    }
+
     [Fact]
     public async Task A_path_that_a_browser_sends_with_the_name_is_not_kept()
     {

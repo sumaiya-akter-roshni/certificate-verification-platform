@@ -3,13 +3,14 @@ using System.Text;
 using CertVerify.Application.BulkUploads;
 using CertVerify.Infrastructure.BulkUploads;
 using ClosedXML.Excel;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CertVerify.Infrastructure.Tests.BulkUploads;
 
 /// <summary>FR-BULK-02: the first sheet of an .xlsx file or a .csv file becomes headings and rows of text.</summary>
 public class UploadFileReaderTests
 {
-    private readonly UploadFileReader _reader = new();
+    private readonly UploadFileReader _reader = new(NullLogger<UploadFileReader>.Instance);
 
     private UploadSheet Read(byte[] content, UploadFileKind kind, int maxRows = 100)
     {
@@ -168,12 +169,104 @@ public class UploadFileReaderTests
         }
     }
 
+    /// <summary>The host has 256 MB of memory, and the reader keeps the shared strings of a workbook as .NET text (2 bytes a letter).</summary>
     [Fact]
     public void A_workbook_that_would_unpack_to_far_more_than_a_real_upload_is_refused_before_reading()
     {
-        var bomb = Zip(("xl/sharedStrings.xml", new byte[UploadFileReader.MaxUnpackedBytes + 1]));
+        const int Part = (int)UploadFileReader.MaxPartBytes;
+        var bombs = new[]
+        {
+            Zip(("xl/sharedStrings.xml", new byte[UploadFileReader.MaxSharedStringsBytes + 1])),
+            Zip(("xl/worksheets/sheet1.xml", new byte[Part + 1])),
+            Zip(("xl/worksheets/sheet1.xml", new byte[Part]), ("xl/worksheets/sheet2.xml", new byte[UploadFileReader.MaxUnpackedBytes - Part + 1])),
+            Zip([.. Enumerable.Range(0, UploadFileReader.MaxParts + 1).Select(i => ($"part{i}.xml", "a"u8.ToArray()))]),
+        };
 
-        Assert.Equal(SheetProblem.Unreadable, _reader.Read(new MemoryStream(bomb), UploadFileKind.Xlsx, 10).Problem);
+        Assert.All(bombs, bomb => Assert.Equal(SheetProblem.Unreadable, _reader.Read(new MemoryStream(bomb), UploadFileKind.Xlsx, 10).Problem));
+    }
+
+    /// <summary>The limits above must leave room for a real upload of 10,000 rows with a different name in every cell.</summary>
+    [Fact]
+    public void A_full_workbook_of_10000_rows_is_well_within_the_limits()
+    {
+        var content = Workbook(book =>
+        {
+            var sheet = book.AddWorksheet("Students");
+            var headings = UploadColumns.All.Select(column => column.Name).ToArray();
+            for (var c = 0; c < headings.Length; c++)
+            {
+                sheet.Cell(1, c + 1).Value = headings[c];
+            }
+
+            for (var r = 2; r <= 10_001; r++)
+            {
+                sheet.Cell(r, 1).Value = "SSC";
+                sheet.Cell(r, 2).Value = 2026;
+                sheet.Cell(r, 3).Value = "100001";
+                sheet.Cell(r, 4).Value = (100000 + r).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                sheet.Cell(r, 5).Value = (2122000000L + r).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                sheet.Cell(r, 6).Value = "Science";
+                sheet.Cell(r, 7).Value = 4.83;
+                sheet.Cell(r, 8).Value = $"Student Full Name Number {r:D6}";
+                sheet.Cell(r, 9).Value = $"Father Full Name Number {r:D6}";
+                sheet.Cell(r, 10).Value = $"Mother Full Name Number {r:D6}";
+                sheet.Cell(r, 11).Value = new DateTime(2010, 5, 14, 0, 0, 0, DateTimeKind.Unspecified);
+            }
+        });
+        using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+
+        Assert.True(zip.Entries.Sum(entry => entry.Length) < UploadFileReader.MaxUnpackedBytes / 2);
+        Assert.All(zip.Entries, entry => Assert.True(entry.Length < UploadFileReader.MaxPartBytes / 2, entry.FullName));
+        Assert.True(zip.GetEntry("xl/sharedStrings.xml")!.Length < UploadFileReader.MaxSharedStringsBytes / 2);
+        Assert.Equal(10_000, Read(content, UploadFileKind.Xlsx, maxRows: 10_000).Rows.Count);
+    }
+
+    [Fact]
+    public void A_workbook_that_the_reader_cannot_follow_is_unreadable_whatever_goes_wrong_inside()
+    {
+        // From the review of US-12: a cell reference far outside a sheet made ExcelDataReader throw an OverflowException.
+        var content = ChangePart(
+            Workbook(book => book.AddWorksheet("Students").Cell("A2").Value = "1"),
+            "xl/worksheets/sheet1.xml",
+            xml => xml.Replace("r=\"A2\"", "r=\"ZZZZZZZZZ2\"", StringComparison.Ordinal));
+
+        Assert.Equal(SheetProblem.Unreadable, _reader.Read(new MemoryStream(content), UploadFileKind.Xlsx, 10).Problem);
+    }
+
+    [Fact]
+    public void A_sheet_wider_than_any_upload_needs_is_refused()
+    {
+        var headings = string.Join(',', Enumerable.Range(1, SheetLimits.MaxColumns + 1).Select(i => $"C{i}"));
+        var csv = Encoding.UTF8.GetBytes($"{headings}\n1\n");
+        var xlsx = Workbook(book => book.AddWorksheet("Students").Cell("XFD1").Value = "Far right");
+
+        Assert.Equal(SheetProblem.TooManyColumns, _reader.Read(new MemoryStream(csv), UploadFileKind.Csv, 10).Problem);
+        Assert.Equal(SheetProblem.TooManyColumns, _reader.Read(new MemoryStream(xlsx), UploadFileKind.Xlsx, 10).Problem);
+        Assert.Equal(SheetLimits.MaxColumns, Read(Encoding.UTF8.GetBytes($"{headings[..headings.LastIndexOf(',')]}\n1\n"), UploadFileKind.Csv).Headings.Count);
+    }
+
+    [Fact]
+    public void A_cell_longer_than_any_field_is_refused_with_its_row()
+    {
+        var longCell = new string('a', SheetLimits.MaxCellLength + 1);
+        var inRow3 = _reader.Read(new MemoryStream(Encoding.UTF8.GetBytes($"StudentName\nok\n{longCell}\n")), UploadFileKind.Csv, 10);
+        var inHeadings = _reader.Read(new MemoryStream(Encoding.UTF8.GetBytes($"{longCell}\nok\n")), UploadFileKind.Csv, 10);
+
+        Assert.Equal((SheetProblem.CellTooLong, 3), (inRow3.Problem, inRow3.RowNumber));
+        Assert.Equal((SheetProblem.CellTooLong, 1), (inHeadings.Problem, inHeadings.RowNumber));
+        Assert.Equal(SheetLimits.MaxCellLength, Read(Encoding.UTF8.GetBytes($"StudentName\n{longCell[1..]}\n"), UploadFileKind.Csv).Rows[0].Cells[0].Length);
+    }
+
+    /// <summary>Blank rows cost little each, but a file of nothing but line breaks has millions of them.</summary>
+    [Fact]
+    public void A_file_of_mostly_blank_rows_is_refused()
+    {
+        const int MaxRows = 3;
+        var blank = Encoding.UTF8.GetBytes("RollNo\n1\n" + new string('\n', MaxRows * SheetLimits.RowsReadPerAllowedRow) + "2\n");
+        var fewBlank = Encoding.UTF8.GetBytes("RollNo\n1\n" + new string('\n', 20) + "2\n");
+
+        Assert.Equal(SheetProblem.TooManyBlankRows, _reader.Read(new MemoryStream(blank), UploadFileKind.Csv, MaxRows).Problem);
+        Assert.Equal(2, Read(fewBlank, UploadFileKind.Csv, MaxRows).Rows.Count);
     }
 
     [Fact]
@@ -186,6 +279,28 @@ public class UploadFileReaderTests
         Assert.Equal(500, valid.Rows.Count);
         Assert.Equal(10_000, large.Rows.Count);
         Assert.Equal(10_001, large.Rows[^1].RowNumber);
+    }
+
+    private static byte[] ChangePart(byte[] workbook, string part, Func<string, string> change)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(workbook);
+        stream.Position = 0;
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry(part)!;
+            string xml;
+            using (var reader = new StreamReader(entry.Open()))
+            {
+                xml = reader.ReadToEnd();
+            }
+
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry(part).Open());
+            writer.Write(change(xml));
+        }
+
+        return stream.ToArray();
     }
 
     private static byte[] Zip(params (string Name, byte[] Content)[] entries)
