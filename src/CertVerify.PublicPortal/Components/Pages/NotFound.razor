@@ -1,5 +1,41 @@
 ﻿@page "/not-found"
+@page "/status/404"
 @layout MainLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>404 - Page Not Found</PageTitle>
+
+<div class="error-page">
+    <h1>404</h1>
+    <h2>Page Not Found</h2>
+
+    <p>
+        Sorry, the page you are looking for does not exist
+        or may have been moved.
+    </p>
+
+    <a href="/" class="btn btn-primary">
+        Back to Home
+    </a>
+</div>
+
+<style>
+    .error-page {
+        text-align: center;
+        padding: 4rem 1rem;
+    }
+
+    .error-page h1 {
+        font-size: 5rem;
+        font-weight: 800;
+        color: #0f2a4a;
+    }
+
+    .error-page h2 {
+        margin-bottom: 1rem;
+    }
+
+    .error-page p {
+        color: #5b6573;
+        margin-bottom: 1.5rem;
+    }
+</style>

@@ -1,11 +1,37 @@
 @inherits LayoutComponentBase
+@inject IConfiguration Configuration
 
 <header class="site-header">
-    <div class="container-narrow d-flex align-items-center gap-3">
+    <div class="container-narrow header-content">
         <a href="/" class="brand">
             <span class="logo" aria-hidden="true">DEB</span>
             <span>Dhaka Education Board · Certificate Verification</span>
         </a>
+
+        <nav class="desktop-nav" aria-label="Main navigation">
+            <a href="/">Home</a>
+            <a href="/how-it-works">How it works</a>
+            <a href="/verify">Verify a certificate</a>
+            <a href="/ledger">Ledger</a>
+            <a class="staff-link"
+               href="@(Configuration["Links:StaffLogin"] ?? "/staff/login")">
+                Staff Login
+            </a>
+        </nav>
+
+        <details class="mobile-nav">
+            <summary aria-label="Toggle navigation">Menu ☰</summary>
+            <nav class="nav-links" aria-label="Mobile navigation">
+                <a href="/">Home</a>
+                <a href="/how-it-works">How it works</a>
+                <a href="/verify">Verify a certificate</a>
+                <a href="/ledger">Ledger</a>
+                <a class="staff-link"
+                   href="@(Configuration["Links:StaffLogin"] ?? "/staff/login")">
+                    Staff Login
+                </a>
+            </nav>
+        </details>
     </div>
 </header>
 
@@ -14,7 +40,10 @@
 </main>
 
 <footer class="site-footer">
-    <div class="container-narrow">Free to use, no login. Only public certificate fields are shown.</div>
+    <div class="container-narrow">
+        <p>Dhaka Education Board · Certificate Verification</p>
+        <p>© @DateTime.Now.Year Dhaka Education Board. All rights reserved.</p>
+    </div>
 </footer>
 
 <div id="blazor-error-ui" data-nosnippet>

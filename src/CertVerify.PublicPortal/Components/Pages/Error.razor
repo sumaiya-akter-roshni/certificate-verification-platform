@@ -1,11 +1,28 @@
-@page "/Error"
+@page "/error"
 @using System.Diagnostics
 
-<PageTitle>Something went wrong</PageTitle>
+<PageTitle>500 - Server Error</PageTitle>
 
-<h1 class="h3">Something went wrong</h1>
-<p>The page could not be shown. Please try again in a minute.</p>
-<p class="text-secondary">If it keeps happening, tell the support team this code: <code>@requestId</code></p>
+<div class="error-page">
+    <h1>500</h1>
+    <h2>Something Went Wrong</h2>
+
+    <p>
+        Sorry, an unexpected error occurred.
+        Please try again later.
+    </p>
+
+    <a href="/" class="btn btn-primary">
+        Back to Home
+    </a>
+
+    @if (!string.IsNullOrEmpty(requestId))
+    {
+        <p class="text-secondary mt-3">
+            Error Reference: <code>@requestId</code>
+        </p>
+    }
+</div>
 
 @code {
     private string? requestId;
@@ -13,5 +30,8 @@
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    protected override void OnInitialized() => requestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    protected override void OnInitialized()
+    {
+        requestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    }
 }

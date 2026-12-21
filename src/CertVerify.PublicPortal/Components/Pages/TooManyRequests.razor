@@ -1,0 +1,41 @@
+@page "/too-many-requests"
+@page "/status/429"
+@layout MainLayout
+
+<PageTitle>429 - Too Many Requests</PageTitle>
+
+<div class="error-page">
+    <h1>429</h1>
+    <h2>Too Many Requests</h2>
+
+    <p>
+        Too many checks from your network.
+        Please wait a minute and try again.
+    </p>
+
+    <a href="/" class="btn btn-primary">
+        Back to Home
+    </a>
+</div>
+
+<style>
+    .error-page {
+        text-align: center;
+        padding: 4rem 1rem;
+    }
+
+    .error-page h1 {
+        font-size: 5rem;
+        font-weight: 800;
+        color: #0f2a4a;
+    }
+
+    .error-page h2 {
+        margin-bottom: 1rem;
+    }
+
+    .error-page p {
+        color: #5b6573;
+        margin-bottom: 1.5rem;
+    }
+</style>

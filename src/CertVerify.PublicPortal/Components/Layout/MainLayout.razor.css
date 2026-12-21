@@ -4,6 +4,14 @@
     padding: 0.9rem 0;
 }
 
+.header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
 .brand {
     color: #fff;
     text-decoration: none;
@@ -22,10 +30,59 @@
     letter-spacing: 0.04em;
 }
 
+.desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+}
+
+.desktop-nav a,
+.nav-links a {
+    color: #fff;
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+
+.desktop-nav a:hover,
+.desktop-nav a:focus,
+.nav-links a:hover,
+.nav-links a:focus {
+    text-decoration: underline;
+}
+
+.staff-link {
+    border: 1px solid #fff;
+    padding: 0.4rem 0.7rem;
+    border-radius: 5px;
+}
+
+.mobile-nav {
+    display: none;
+    position: relative;
+}
+
+.mobile-nav summary {
+    cursor: pointer;
+    color: #fff;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #fff;
+    border-radius: 5px;
+    list-style: none;
+}
+
+.mobile-nav summary::-webkit-details-marker {
+    display: none;
+}
+
 .site-footer {
     color: #5b6573;
     font-size: 0.875rem;
     padding: 2rem 0;
+    border-top: 1px solid #e5e7eb;
+}
+
+.site-footer p {
+    margin: 0.35rem 0;
 }
 
 #blazor-error-ui {
@@ -34,7 +91,7 @@
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
     display: none;
     left: 0;
-    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    padding: 0.6rem 1.25rem 0.7rem;
     position: fixed;
     width: 100%;
     z-index: 1000;
@@ -45,4 +102,27 @@
     position: absolute;
     right: 0.75rem;
     top: 0.5rem;
+}
+
+@media (max-width: 720px) {
+    .header-content {
+        align-items: flex-start;
+    }
+
+    .desktop-nav {
+        display: none;
+    }
+
+    .mobile-nav {
+        display: block;
+        width: 100%;
+    }
+
+    .nav-links {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.85rem;
+        padding: 1rem 0;
+    }
 }
