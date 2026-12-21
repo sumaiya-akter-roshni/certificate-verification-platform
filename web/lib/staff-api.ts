@@ -126,6 +126,7 @@ export interface Institution {
 
 export interface ExamOption {
   id: string;
+  year: number;
   displayName: string;
 }
 

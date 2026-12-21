@@ -68,7 +68,7 @@
 | Staff accounts | **Done** | `web/components/staff/staff-accounts.tsx`. The Super Admin invites with a link; no email is sent | FR-AUTH-06, [#1] |
 | List of certificates | **Done** | `web/components/staff/certificate-list.tsx` | FR-CERT-08, [#8] |
 | Search | **Done** | By number, name, roll or registration number | FR-CERT-08, [#8] |
-| Filter | **Done** | By status, exam with its year, and institute. By issue date: no story | FR-CERT-08, [#8] |
+| Filter | **Done** | By status, exam, year and institute. By issue date: no story | FR-CERT-08, [#8] |
 | Details page | **Done** | Data, status, QR code, key name and history | FR-CERT-09, [#9] |
 | Create, edit, issue, view, download QR | **Done** | See 7.3 and 7.6 | [#3], [#4], [#6], [#10] |
 | Revoke | **Done** | `web/components/staff/revoke-panel.tsx`, see 7.10 | [#22] |
@@ -216,7 +216,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 425 .NET tests in five projects and 65 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Rules, API, database, security, the four results | **Done** | 425 .NET tests in five projects and 66 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
 | Run on every change | **Done** | `.github/workflows/checks.yml`, on every pull request. [#30] |
 | Browsers, phones, screen sizes | **Partly** | The browser tests run in Chromium, Firefox and WebKit (the engine of Safari), some at the width of a phone. Not tried on real phones |
 

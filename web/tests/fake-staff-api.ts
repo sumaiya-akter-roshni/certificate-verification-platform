@@ -33,7 +33,7 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
   const api = { calls: [] as Call[], isSignedIn: true, expiresIn: 900, renewals: 0, answers: { ...answers } };
   const all: typeof answers = {
     "GET /me": { json: { id: ME, fullName: "Demo Person", email: "demo@example.com", roles } },
-    "GET /exams": { json: [{ id: "e1", displayName: "SSC 2026" }] },
+    "GET /exams": { json: [{ id: "e1", year: 2026, displayName: "SSC 2026" }] },
     "GET /institutions": { json: { items: [{ id: "i1", eiin: "100001", name: "Sample School" }], page: 1, pageSize: 100, totalCount: 1 } },
     "GET /certificates": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
     [`GET /certificates/${ID}/history`]: { json: [] },

@@ -13,7 +13,7 @@ import { readPage } from "./pager";
 import { useStaff } from "./staff-frame";
 
 const LIST = "/staff/certificates/";
-const FILTERS = ["search", "examId", "institutionId"];
+const FILTERS = ["search", "examId", "year", "institutionId"];
 
 const TABS: { value: CertificateStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -36,6 +36,7 @@ export function CertificateList() {
   const { data, problem, reload } = useLoad(`${active}/${page}`, () => listCertificates(active, page));
 
   const errors = problem?.errors ?? {};
+  const years = [...new Set(options?.exams.map((exam) => exam.year))].map((year) => ({ id: String(year) }));
 
   return (
     <>
@@ -48,7 +49,7 @@ export function CertificateList() {
         ref={form} onSubmit={submit((next) => withQuery(LIST, withStatus(status, next)), reload)} noValidate role="search" aria-label="Find certificates"
         className="mb-4 rounded-xl border border-slate-300 bg-slate-50 p-4"
       >
-        <div className="grid gap-x-4 gap-y-3 md:grid-cols-[2fr_1fr_2fr]">
+        <div className="grid gap-x-4 gap-y-3 md:grid-cols-[2fr_1fr_1fr_2fr]">
           <Field id="search" label="Number, name, roll or registration" errors={errors.search}>
             <input id="search" name="search" type="search" maxLength={150} autoComplete="off" className="field" {...invalid("search", errors.search)} />
           </Field>
@@ -57,6 +58,13 @@ export function CertificateList() {
               <option value="">All exams</option>
               {options?.exams.map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
               <Unlisted id={filters.get("examId")} listed={options?.exams} />
+            </select>
+          </Field>
+          <Field id="year" label="Year">
+            <select id="year" name="year" className="field">
+              <option value="">All years</option>
+              {years.map(({ id }) => <option key={id}>{id}</option>)}
+              <Unlisted id={filters.get("year")} listed={years} />
             </select>
           </Field>
           <Field id="institutionId" label="Institute">

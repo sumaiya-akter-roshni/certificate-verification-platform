@@ -49,7 +49,7 @@ test("the list is searched and filtered, and the status tabs keep the search", a
 test("an address with filters fills the form, also with slow choices and after Back", async ({ page }) => {
   let sendChoices = () => {};
   const choices = new Promise<void>((resolve) => (sendChoices = resolve));
-  const api = await fakeStaffApi(page, ["Auditor"], { "GET /exams": async () => { await choices; return { json: [{ id: "e0", displayName: "HSC 2026" }, { id: "e1", displayName: "SSC 2026" }] }; } });
+  const api = await fakeStaffApi(page, ["Auditor"], { "GET /exams": async () => { await choices; return { json: [{ id: "e0", year: 2026, displayName: "HSC 2026" }, { id: "e1", year: 2026, displayName: "SSC 2026" }] }; } });
   await page.goto("/staff/certificates/?search=Rahim&examId=e1&institutionId=closed-one");
   await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Rahim");
   sendChoices();
@@ -65,10 +65,25 @@ test("an address with filters fills the form, also with slow choices and after B
   expect(api.calls.at(-1)?.path).toContain("search=Rahim&examId=e1&institutionId=closed-one");
 });
 
+test("certificates of one year, from every exam", async ({ page }) => {
+  const exam = (id: string, type: string, year: number) => ({ id, type, year, displayName: `${type} ${year}` });
+  const api = await fakeStaffApi(page, ["Auditor"], { "GET /exams": { json: [exam("e3", "SSC", 2026), exam("e2", "HSC", 2026), exam("e1", "SSC", 2025)] } });
+  await page.goto("/staff/certificates/");
+  const year = page.getByLabel("Year");
+  await expect(year.getByRole("option")).toHaveText(["All years", "2026", "2025"]);
+  await year.selectOption("2026");
+  await page.getByRole("button", { name: "Search" }).click();
+
+  await expect(page).toHaveURL("/staff/certificates/?year=2026");
+  await expect.poll(() => api.calls.at(-1)?.path).toBe("/certificates?page=1&pageSize=20&year=2026");
+  await page.reload();
+  await expect(year).toHaveValue("2026");
+});
+
 test("what is typed before the choices are there stays", async ({ page }) => {
   let sendChoices = () => {};
   const choices = new Promise<void>((resolve) => (sendChoices = resolve));
-  await fakeStaffApi(page, ["Auditor"], { "GET /exams": async () => { await choices; return { json: [{ id: "e1", displayName: "SSC 2026" }] }; } });
+  await fakeStaffApi(page, ["Auditor"], { "GET /exams": async () => { await choices; return { json: [{ id: "e1", year: 2026, displayName: "SSC 2026" }] }; } });
   await page.goto("/staff/certificates/?examId=e1");
   await page.getByLabel("Number, name, roll or registration").fill("Karim");
   sendChoices();

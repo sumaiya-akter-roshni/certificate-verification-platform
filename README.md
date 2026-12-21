@@ -1,5 +1,7 @@
 # Secure Digital Certificate Verification Platform
 
+[![Checks](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/actions/workflows/checks.yml)
+
 A platform for the Dhaka Education Board to issue tamper-proof digital certificates (SSC / HSC) and let anyone verify them in seconds, on the web or with a mobile app, even without internet.
 
 Advanced .NET course project.
