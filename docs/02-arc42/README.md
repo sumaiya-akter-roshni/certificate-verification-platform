@@ -15,7 +15,7 @@ describe the code at commit `e35dbdd`; what is planned next is in [plan.md](../.
 | 6 | [Runtime view](06-runtime-view.md) | Approval, verification, login and refresh, nightly check |
 | 7 | [Deployment view](07-deployment-view.md) | Local setup only; no container or CI files yet |
 | 8 | [Crosscutting concepts](08-crosscutting-concepts.md) | Auth, transactions, errors, headers, testing |
-| 9 | [Architecture decisions](09-architecture-decisions.md) | Seven ADRs, one of them proposed |
+| 9 | [Architecture decisions](09-architecture-decisions.md) | Thirteen records; four are decided but not built |
 | 10 | [Quality requirements](10-quality-requirements.md) | Eight scenarios with their measures |
 | 11 | [Risks and technical debt](11-risks-and-technical-debt.md) | Ledger, audit and key gaps to close before new features |
 | 12 | [Glossary](12-glossary.md) | Domain and technical terms |

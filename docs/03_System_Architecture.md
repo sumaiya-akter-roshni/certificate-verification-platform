@@ -493,8 +493,8 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Trust mechanism | ECDSA signature + hash-chained ledger | Blockchain (Hyperledger Fabric) | The teacher asked for no blockchain. One trusted issuer (the Board) does not need consensus between many parties; a signature proves who issued it, and the hash chain proves nothing was changed. Much simpler to run. |
 | Signature algorithm | ECDSA P-256 (ES256) | RSA-2048 | A 64-byte signature instead of 256 bytes, so the QR stays small and easy to scan. Built into .NET and supported by Key Vault. |
 | Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
-| Database | PostgreSQL | SQL Server | Free, runs well in Docker, good EF Core support, `jsonb` and `inet` types. A change is proposed: [ADR 0009](adr/0009-use-sql-server.md). |
-| Web UI | Blazor | React / Next.js | One language (C#) across the whole stack, matches an Advanced .NET course. A change is proposed: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
+| Database | PostgreSQL | SQL Server | Free, runs well in Docker, good EF Core support, `jsonb` and `inet` types. Will change to SQL Server: [ADR-0009](adr/0009-use-sql-server.md). |
+| Web UI | Blazor | React / Next.js | One language (C#) across the whole stack, matches an Advanced .NET course. Will change to Next.js: [ADR-0010](adr/0010-use-nextjs-static-files.md). |
 | Mobile | .NET MAUI | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
 | Background jobs | Plain `BackgroundService` | Hangfire | One daily job does not need a job queue. Look at it again for bulk import. |
 | QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |

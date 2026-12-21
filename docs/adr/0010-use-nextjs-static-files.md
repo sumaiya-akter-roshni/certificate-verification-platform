@@ -1,8 +1,9 @@
 # ADR-0010: Next.js, built to static files that the API serves
 
-**Date:** 2026-12-21
-**Status:** proposed. It would replace [ADR-0005](0005-use-blazor.md).
-**Deciders:** open, the team decides. **Ask the course teacher first:** the [requirements](../01_SRS_and_User_Stories.md) (section 2.4) name .NET 10 and C# as a course requirement, and Next.js is TypeScript.
+**Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
+**Status:** accepted
+**Replaces:** [ADR-0005](0005-use-blazor.md)
+**Deciders:** project team. The [assignment](../17_Assignment_Requirements.md) allows any frontend framework, so TypeScript is fine.
 
 ## Context
 
@@ -24,7 +25,7 @@ The folder `web/` holds one Next.js app in TypeScript with Tailwind CSS, for the
 ### Next.js with its own Node.js server
 - **Pros:** every Next.js feature works, and the login tokens never reach the browser.
 - **Cons:** a second program that needs memory and a second website.
-- **Why not:** it does not fit in the free plan. On an own server with Docker, it is the safer choice.
+- **Why not:** it does not fit in the free plan. On an own server with Docker, it is the safer choice. Pull request [#56](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/56) has such a site for the public pages; its pages and styles can be reused.
 
 ### Next.js on another host, for example Vercel
 - **Pros:** free, and made for Next.js.

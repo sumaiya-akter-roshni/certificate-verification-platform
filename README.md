@@ -28,7 +28,16 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 | Delivery | Docker, Nginx |
 | Planned, not built yet | Mobile app (.NET MAUI), key vault, file storage for bulk upload, GitHub Actions |
 
-**Proposed next step:** Next.js for the websites and SQL Server for the database, in [document 15](docs/15_Three_Tier_Architecture_Plan.md). The table above is what the code uses today.
+**Next:** SQL Server for the database, MonsterASP.NET as host and Next.js for the websites. The steps are in [plan.md](plan.md). The table above is what the code uses today.
+
+## Start here
+
+| You want to | Read |
+|---|---|
+| See what the teacher asks for and where it is | [Assignment requirements](docs/17_Assignment_Requirements.md) |
+| Know what to do next, and who does it | [plan.md](plan.md) |
+| Understand the finished system | [Document 15](docs/15_Three_Tier_Architecture_Plan.md) |
+| Find any other document | [Documentation index](docs/README.md) |
 
 ## Documents
 
@@ -47,8 +56,9 @@ Read these on GitHub (click to open):
 | 12 | [Deployment with Docker](docs/12_Deployment.md) |
 | 13 | [Postman collection](docs/13_Postman.md) |
 | 14 | [Solution research](docs/14_Solution_Research.md): the options that were compared, with sources |
-| 15 | [3-tier architecture plan](docs/15_Three_Tier_Architecture_Plan.md): Next.js, ASP.NET Core API, SQL Server |
+| 15 | [3-tier architecture](docs/15_Three_Tier_Architecture_Plan.md): how the finished system works, with Next.js, ASP.NET Core API and SQL Server |
 | 16 | [Proposal traceability](docs/16_Proposal_Traceability.md): every module of the proposal and its status |
+| 17 | [Assignment requirements](docs/17_Assignment_Requirements.md): what the teacher asks for, with proof |
 
 Guides for daily work:
 

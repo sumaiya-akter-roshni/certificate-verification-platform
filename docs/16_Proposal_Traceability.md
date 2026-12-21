@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's Blazor pages. In the [plan](15_Three_Tier_Architecture_Plan.md), phase 3 builds these pages again in Next.js, and phase 5 builds what is **Open**.
+- "Done" describes today's Blazor pages. In the [plan](../plan.md), steps 9 and 10 build these pages again in Next.js; steps 4 to 6, 11 and 12 build what is **Open**.
 - The proposal itself is kept outside the repository.
 
 ---
@@ -205,7 +205,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Build and start of websites, API and database | **Done** | Docker Compose, [document 12](12_Deployment.md) |
 | Settings for each environment | **Done** | [Contributing, section 4](CONTRIBUTING.md#4-settings) |
 | Blockchain network | **Replaced** | See 7.7 |
-| Public hosting, domain, SSL certificate | **Open** | Planned in [document 15](15_Three_Tier_Architecture_Plan.md), phase 4. Open pull request [#52] prepares an own server |
+| Public hosting, domain, SSL certificate | **Open** | Step 8 of the [plan](../plan.md). Open pull request [#52] prepares an own server |
 | Build of the mobile app | **Open** | With [#19] |
 | Readiness check | **Partly** | `/health` answers, but does not test the database |
 
@@ -223,7 +223,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 |---|---|---|
 | Deployment summary | **Done** | [Document 12](12_Deployment.md), [Runbook](RUNBOOK.md) |
 | Blockchain reference | **Replaced** | [Document 03](03_System_Architecture.md), [decision records](adr/README.md) |
-| Guides for staff, bulk upload, verifiers and the app | **No story** | Write them after phase 3, because the pages change |
+| Guides for staff, bulk upload, verifiers and the app | **No story** | Step 13 of the [plan](../plan.md), because the pages change before |
 | Handover of access, walkthrough | **No story** | Names are still open: [Runbook, section 9](RUNBOOK.md#9-who-decides-what) |
 
 ### 7.17 Support
@@ -260,7 +260,7 @@ These are not in the proposal:
 | Tests in browsers and on phones | 7.15 | no |
 | Handover, walkthrough and support | 7.16, 7.17 | no |
 
-**Suggestion:** make one issue for the landing page now, because two of its parts are "Must", and link the pull requests [#53] and [#54] to it. Make one for the guides after phase 3. Decide for each other row: build it, or write "not in this version".
+**Suggestion:** make one issue for the landing page now, because two of its parts are "Must", and link the pull requests [#53] and [#54] to it. Make one for the guides (step 13 of the [plan](../plan.md)). Decide for each other row: build it, or write "not in this version".
 
 [#1]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/1
 [#2]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/2

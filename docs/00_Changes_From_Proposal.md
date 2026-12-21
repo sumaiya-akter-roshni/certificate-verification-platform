@@ -78,6 +78,6 @@ The proposal had three statements that did not agree with each other. The SRS se
 
 ---
 
-## 6. Proposed next change
+## 6. Decided next change
 
-This document describes the system as it is built today. [Document 15](15_Three_Tier_Architecture_Plan.md) proposes two more changes: the websites move to **Next.js**, as in the original proposal, and the database moves to **SQL Server**. They are not accepted and not built yet.
+This document describes the system as it is built today. Two more changes were decided on 22 December 2026 and are not built yet: the database moves to **SQL Server**, and the websites move to **Next.js**, as in the original proposal. How it will work: [document 15](15_Three_Tier_Architecture_Plan.md). The steps: [plan.md](../plan.md).

@@ -26,7 +26,7 @@ the same pull request as the code.
 |--------|--------|----------|
 | [02-arc42](../02-arc42/README.md) | arc42 | The full architecture, 12 sections |
 | [03-c4-model](../03-c4-model/README.md) | C4 model | System context, container, component, code and deployment diagrams |
-| [04-adr](../04-adr/README.md) | ADR (MADR) | One file per architectural decision |
+| [adr](../adr/README.md) | ADR | One file per architectural decision |
 | [05-rtm](../05-rtm/README.md) | RTM | Requirements traceability matrix |
 
 ## When code changes, update the docs
@@ -48,7 +48,7 @@ the same pull request as the code.
 ## The numbered documents
 
 The files `00` to `09` directly in `docs/` were written before the code and stay the formal course
-documents. The SRS (`01`), ERD (`02`) and API design (`05`) are the source for requirements, tables and
+documents. `10` to `13` are guides, `14` to `16` explain the choices, and `17` answers the assignment. The SRS (`01`), ERD (`02`) and API design (`05`) are the source for requirements, tables and
 endpoints; update them in the same pull request as the code. `03` describes the target architecture.
 Where `03` and arc42 differ, arc42 describes what the code does today.
 
@@ -56,8 +56,8 @@ Where `03` and arc42 differ, arc42 describes what the code does today.
 
 1. Create a branch for the change, named as in `docs/06_Development_Workflow.md`.
 2. Change the code and the affected docs (table above) together.
-3. For an architectural decision, copy [`../04-adr/template.md`](../04-adr/template.md) to the
-   next number, set `status: proposed`, and include it in the pull request.
+3. For an architectural decision, copy [`../adr/template.md`](../adr/template.md) to the
+   next number, set the status to `proposed`, and include it in the pull request.
 4. Open the pull request. Reviewers check the code and the docs with the checklist below.
 5. When the pull request is merged, the ADR status becomes `accepted`.
 
@@ -66,11 +66,11 @@ Where `03` and arc42 differ, arc42 describes what the code does today.
 - Write one when a decision is hard to reverse, affects structure or quality, or someone will
   later ask "why did we do it this way?".
 - File name: `NNNN-short-title-in-kebab-case.md`, next free number, never reused.
-- Use the MADR template. Keep it readable in about two minutes.
+- Use the template. Keep it readable in about two minutes.
 - Status flow: `proposed` → `accepted` (or `rejected`) → later `deprecated` or
   `superseded by ADR-NNNN`.
 - Never edit the content of an accepted ADR. Write a new one and mark the old one superseded.
-- Add the new ADR to the [ADR index](../04-adr/README.md) and to
+- Add the new ADR to the [ADR index](../adr/README.md) and to
   [arc42 §9](../02-arc42/09-architecture-decisions.md).
 
 ## Updating the RTM
