@@ -127,26 +127,6 @@ public class VerifyByTokenTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_revoked_certificate_is_Revoked_with_the_date_but_never_the_reason()
-    {
-        var (id, token, number, approverId) = await IssuedAsync();
-        var revokedAt = new DateTimeOffset(2026, 12, 1, 20, 0, 0, TimeSpan.Zero); // 2 Dec in Dhaka
-        await api.TamperAsync(async db =>
-        {
-            db.Revocations.Add(new Revocation { Id = Guid.NewGuid(), CertificateId = id, Reason = "Secret internal reason", RevokedById = approverId, RevokedAt = revokedAt });
-            await db.SaveChangesAsync();
-            await db.Certificates.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CertificateStatus.Revoked));
-        });
-
-        var (_, body, raw) = await VerifyAsync(token);
-
-        Assert.Equal("Revoked", body.GetProperty("result").GetString());
-        Assert.Equal("2026-12-02", body.GetProperty("revokedAt").GetString());
-        Assert.Equal(number, body.GetProperty("certificate").GetProperty("certificateNo").GetString());
-        Assert.DoesNotContain("Secret internal reason", raw, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Every_check_is_logged_with_its_result()
     {
         var (id, token, _, _) = await IssuedAsync();

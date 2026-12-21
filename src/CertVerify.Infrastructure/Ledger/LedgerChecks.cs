@@ -30,26 +30,43 @@ internal sealed class LedgerChecks(CertVerifyDbContext db, TimeProvider clock) :
     public Task<LedgerCheck?> LatestAsync(CancellationToken cancellationToken = default) =>
         db.LedgerChecks.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>Snapshot: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.</summary>
     private async Task<LedgerChainVerifier> VerifyAsync(CancellationToken cancellationToken)
     {
-        // Snapshot: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.
-        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.Snapshot, cancellationToken);
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.Snapshot, cancellationToken);
+            return await ReadChainAsync(cancellationToken);
+        }
+        finally
+        {
+            // SQL Server keeps the level on the connection after the transaction, and the pool gives it to the next request.
+            await db.Database.ExecuteSqlRawAsync("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", CancellationToken.None);
+            await db.Database.CloseConnectionAsync();
+        }
+    }
 
+    private async Task<LedgerChainVerifier> ReadChainAsync(CancellationToken cancellationToken)
+    {
         var known = await db.LedgerChecks.AsNoTracking()
             .Where(c => c.Problem == null && c.EntriesChecked > 0)
             .OrderByDescending(c => c.EntriesChecked)
             .FirstOrDefaultAsync(cancellationToken);
         var chain = new LedgerChainVerifier(known?.EntriesChecked ?? 0, known?.LastEntryHash);
 
+        // Read-only and one row at a time, so a long ledger does not fill the memory.
         var rows =
             from entry in db.LedgerEntries.AsNoTracking()
-            join c in db.Certificates on entry.CertificateId equals c.Id into matches
+            join c in db.Certificates.AsNoTracking() on entry.CertificateId equals c.Id into matches
             from c in matches.DefaultIfEmpty()
+            join r in db.Revocations on entry.CertificateId equals r.CertificateId into revocations
+            from r in revocations.DefaultIfEmpty()
             orderby entry.Sequence
-            select new { Entry = entry, Certificate = c == null ? null : new LedgerCertificate(c.CertificateNo, c.CanonicalHash, c.Status) };
+            select new { Entry = entry, Certificate = c, Revocation = r };
         await foreach (var row in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
-            if (!chain.Accept(row.Entry, row.Certificate))
+            if (!chain.Accept(row.Entry, row.Certificate is null ? null : LedgerCertificate.From(row.Certificate, row.Revocation)))
             {
                 return chain;
             }

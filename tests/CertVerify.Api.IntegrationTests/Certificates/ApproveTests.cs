@@ -57,7 +57,7 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(body.GetProperty("ledgerSequence").GetInt64(), ledger.Sequence);
         Assert.Equal(LedgerEventType.Issued, ledger.EventType);
         Assert.Equal(saved.CanonicalHash, ledger.PayloadHash);
-        Assert.Equal(LedgerChain.EntryHash(ledger.PayloadHash, ledger.PreviousHash), ledger.EntryHash);
+        Assert.Equal(LedgerChain.EntryHash(ledger), ledger.EntryHash);
 
         var audit = await api.QueryAsync(db => db.AuditLogs.SingleAsync(a => a.EntityId == id.ToString() && a.Action == AuditActions.Approve));
         Assert.Equal(approverUser.Id, audit.UserId);

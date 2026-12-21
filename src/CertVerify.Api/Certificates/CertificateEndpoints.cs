@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
 using AutoMapper;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Setup;
+using CertVerify.Application.Auditing;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
@@ -20,18 +22,29 @@ internal static class CertificateEndpoints
 
     public sealed record RejectRequest(string? Reason);
 
+    /// <param name="Reason">Kept inside the Board; the public never sees it.</param>
+    /// <param name="ConfirmCertificateNo">The number of the certificate, typed again.</param>
+    public sealed record RevokeRequest(string? Reason, string? ConfirmCertificateNo);
+
+    public sealed record RevokedResponse(Guid Id, CertificateStatus Status, string CertificateNo, DateTimeOffset RevokedAt, long LedgerSequence);
+
+    /// <param name="Details">For example the reason, or the number and ledger entry. Never private values of the student.</param>
+    public sealed record HistoryResponse(DateTimeOffset OccurredAt, string? UserName, string Action, JsonElement? Details);
+
     public static IEndpointRouteBuilder MapCertificateEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/certificates").WithTags("Certificates").RequireAuthorization();
 
         group.MapGet("", ListAsync).WithSummary("List, newest first. status: Draft, PendingApproval, Issued or Revoked").Produces<PagedResult<CertificateSummary>>();
         group.MapGet("/{id:guid}", GetAsync).WithSummary("One certificate. The ETag header is needed to edit it").Produces<CertificateDetails>();
+        group.MapGet("/{id:guid}/history", HistoryAsync).WithSummary("Who did what to this certificate and when, oldest first").Produces<IReadOnlyList<HistoryResponse>>();
         group.MapPost("", CreateDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: create a draft").Produces<StatusResponse>(StatusCodes.Status201Created);
         group.MapPut("/{id:guid}", UpdateDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: edit your own draft. Send the ETag in If-Match").Produces<StatusResponse>();
         group.MapDelete("/{id:guid}", DeleteDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: delete your own draft").Produces(StatusCodes.Status204NoContent);
         group.MapPost("/{id:guid}/submit", SubmitDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: send a draft for approval").Produces<StatusResponse>();
         group.MapPost("/{id:guid}/approve", ApproveAsync).RequireAuthorization(StaffRoles.Approver).WithSummary("Approver: sign and issue. Never your own draft").Produces<ApprovedResponse>();
         group.MapPost("/{id:guid}/reject", RejectAsync).RequireAuthorization(StaffRoles.Approver).WithSummary("Approver: send back with a reason").Produces<StatusResponse>();
+        group.MapPost("/{id:guid}/revoke", RevokeAsync).RequireAuthorization(StaffRoles.Approver).WithSummary("Approver: revoke an issued certificate, for good").Produces<RevokedResponse>();
         group.MapGet("/{id:guid}/qr.png", QrPngAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover).WithSummary("QR image of an issued certificate").Produces(StatusCodes.Status200OK, contentType: "image/png");
         group.MapGet("/{id:guid}/certificate.pdf", PdfAsync).RequireAuthorization(ApiAuthentication.IssuerOrApprover).WithSummary("PDF of an issued certificate").Produces(StatusCodes.Status200OK, contentType: "application/pdf");
 
@@ -68,6 +81,11 @@ internal static class CertificateEndpoints
         http.Response.Headers.ETag = ETag(certificate.Version);
         return TypedResults.Ok(certificate);
     }
+
+    private static async Task<IResult> HistoryAsync(Guid id, IAuditLogReader reader, IMapper mapper, CancellationToken ct) =>
+        await reader.CertificateHistoryAsync(id, ct) is { } items
+            ? TypedResults.Ok(mapper.Map<IReadOnlyList<HistoryResponse>>(items))
+            : ApiProblems.NotFound(DraftResult.NotFound.Message!);
 
     private static async Task<IResult> CreateDraftAsync(DraftFields fields, CreateDraftHandler handler, HttpContext http, CancellationToken ct)
     {
@@ -138,6 +156,14 @@ internal static class CertificateEndpoints
             : Failure(result);
     }
 
+    private static async Task<IResult> RevokeAsync(Guid id, RevokeRequest? body, RevokeCertificateHandler handler, IMapper mapper, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, body?.Reason, body?.ConfirmCertificateNo, ct);
+        return result.Status == ReviewStatus.Done
+            ? TypedResults.Ok(mapper.Map<RevokedResponse>(result.Revoked))
+            : Failure(result);
+    }
+
     private const int MinQrSize = 300;
     private const int MaxQrSize = 2000;
     private const int DefaultQrSize = 600;
@@ -154,7 +180,7 @@ internal static class CertificateEndpoints
             });
         }
 
-        var result = await handler.HandleAsync(id, ct);
+        var result = await handler.HandleAsync(id, DocumentFile.Qr, ct);
         if (result.Status != DocumentStatus.Done)
         {
             return Failure(result);
@@ -166,7 +192,7 @@ internal static class CertificateEndpoints
 
     private static async Task<IResult> PdfAsync(Guid id, GetCertificateDocumentHandler handler, IQrCodeImages qr, ICertificatePdf pdf, HttpContext http, CancellationToken ct)
     {
-        var result = await handler.HandleAsync(id, ct);
+        var result = await handler.HandleAsync(id, DocumentFile.Pdf, ct);
         if (result.Status != DocumentStatus.Done)
         {
             return Failure(result);

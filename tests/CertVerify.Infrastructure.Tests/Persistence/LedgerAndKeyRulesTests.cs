@@ -41,6 +41,21 @@ public class LedgerAndKeyRulesTests(DatabaseFixture database)
         await DbAssert.SqlFailsAsync(() => app.Database.ExecuteSqlRawAsync("DELETE FROM __EFMigrationsHistory"), DbAssert.PermissionDenied);
     }
 
+    /// <summary>For four rows or more EF uses MERGE, which SQL Server refuses for an append-only table.</summary>
+    [Fact]
+    public async Task R6_many_rows_can_be_added_in_one_save()
+    {
+        await using var app = TestSqlServer.CreateContext(database.AppConnectionString);
+        var mark = Guid.NewGuid().ToString();
+        app.AuditLogs.AddRange(Enumerable.Range(0, 60).Select(_ => new AuditLog { Action = "Test", EntityType = mark, OccurredAt = DateTimeOffset.UtcNow }));
+        await app.SaveChangesAsync();
+        app.LedgerChecks.AddRange(Enumerable.Range(0, 5).Select(_ => new LedgerCheck { CheckedAt = DateTimeOffset.UtcNow }));
+        await app.SaveChangesAsync();
+
+        Assert.Equal(60, await app.AuditLogs.CountAsync(a => a.EntityType == mark));
+        Assert.All(app.AuditLogs.Local, a => Assert.True(a.Id > 0));
+    }
+
     [Fact]
     public async Task R6_a_certificate_is_issued_once_in_the_ledger()
     {

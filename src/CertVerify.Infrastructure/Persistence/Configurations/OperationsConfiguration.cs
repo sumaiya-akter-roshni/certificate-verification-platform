@@ -35,7 +35,7 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
 {
     public void Configure(EntityTypeBuilder<LedgerEntry> builder)
     {
-        builder.ToTable("LedgerEntries");
+        builder.ToTable("LedgerEntries", table => table.UseSqlOutputClause(false)); // append-only: EF must not use MERGE
         builder.HasKey(e => e.Sequence);
         builder.Property(e => e.Sequence).ValueGeneratedNever();
         builder.Property(e => e.CertificateNo).HasMaxLength(20);
@@ -54,6 +54,7 @@ internal sealed class LedgerCheckConfiguration : IEntityTypeConfiguration<Ledger
 {
     public void Configure(EntityTypeBuilder<LedgerCheck> builder)
     {
+        builder.ToTable("LedgerChecks", table => table.UseSqlOutputClause(false)); // append-only: EF must not use MERGE
         builder.ToTable("LedgerChecks", table => table.HasCheckConstraint(
             "CK_LedgerChecks_Problem",
             "([Problem] IS NULL AND [BrokenSequence] IS NULL) OR ([Problem] IS NOT NULL AND [BrokenSequence] IS NOT NULL)"));
@@ -76,7 +77,7 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 {
     public void Configure(EntityTypeBuilder<AuditLog> builder)
     {
-        builder.ToTable("AuditLogs");
+        builder.ToTable("AuditLogs", table => table.UseSqlOutputClause(false)); // append-only: EF must not use MERGE
         builder.Property(a => a.Action).HasMaxLength(50);
         builder.Property(a => a.EntityType).HasMaxLength(100);
         builder.Property(a => a.EntityId).HasMaxLength(100);

@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<ICertificateReader, CertificateReader>();
         services.AddScoped<ICertificateNumbers, CertificateNumbers>();
         services.AddScoped<ILedgerWriter, LedgerWriter>();
+        services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddOptions<SigningOptions>().Bind(configuration.GetSection(SigningOptions.SectionName));
         services.AddSingleton<LocalSigningKey>();

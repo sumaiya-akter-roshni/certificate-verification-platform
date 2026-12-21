@@ -24,23 +24,8 @@ internal sealed class LedgerWriter(CertVerifyDbContext db, TimeProvider clock) :
 
         await db.Database.ExecuteSqlRawAsync(TakeAppendLock, cancellationToken);
 
-        var last = await db.LedgerEntries.AsNoTracking()
-            .OrderByDescending(e => e.Sequence)
-            .Select(e => new { e.Sequence, e.EntryHash })
-            .FirstOrDefaultAsync(cancellationToken);
-        var previousHash = last?.EntryHash ?? LedgerChain.Genesis;
-
-        var entry = new LedgerEntry
-        {
-            Sequence = (last?.Sequence ?? 0) + 1,
-            EventType = eventType,
-            CertificateId = certificateId,
-            CertificateNo = certificateNo,
-            PayloadHash = payloadHash,
-            PreviousHash = previousHash,
-            EntryHash = LedgerChain.EntryHash(payloadHash, previousHash),
-            CreatedAt = clock.GetUtcNow(),
-        };
+        var last = await db.LedgerEntries.AsNoTracking().OrderByDescending(e => e.Sequence).FirstOrDefaultAsync(cancellationToken);
+        var entry = LedgerChain.Next(last, eventType, certificateId, certificateNo, payloadHash, clock.GetUtcNow());
         db.LedgerEntries.Add(entry);
         return entry;
     }

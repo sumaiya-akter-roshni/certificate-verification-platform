@@ -18,4 +18,16 @@ public static class AuditActions
     public const string LedgerCheck = "LedgerCheck";
     public const string TwoFactorEnabled = "TwoFactorEnabled";
     public const string RefreshTokenReused = "RefreshTokenReused";
+
+    /// <summary>The QR or PDF of a certificate.</summary>
+    public const string Download = "Download";
+
+    /// <summary>The audit log itself, as CSV.</summary>
+    public const string Export = "Export";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        Login, LoginFailed, Logout, Create, Update, Delete, Submit, Approve, Reject, Revoke, BulkUpload, KeyRotation, LedgerCheck,
+        TwoFactorEnabled, RefreshTokenReused, Download, Export,
+    ];
 }

@@ -20,7 +20,7 @@ public sealed class DeleteDraftHandler(ICertificateRepository certificates, IAud
         try
         {
             await audit.WriteAsync(
-                new AuditEntry(AuditActions.Delete, "Certificate", id.ToString(), new { examId = certificate!.ExamId, rollNo = certificate.RollNo, studentName = certificate.StudentName }),
+                new AuditEntry(AuditActions.Delete, AuditEntities.Certificate, id.ToString(), new { examId = certificate!.ExamId, rollNo = certificate.RollNo, studentName = certificate.StudentName }),
                 cancellationToken);
         }
         catch (ConcurrencyConflictException)

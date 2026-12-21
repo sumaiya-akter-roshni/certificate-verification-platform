@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CertVerify.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(CertVerifyDbContext))]
-    [Migration("20261221191302_AllowSnapshots")]
-    partial class AllowSnapshots
+    [Migration("20261221192949_InitialSchema")]
+    partial class InitialSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -66,6 +66,8 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "OccurredAt");
 
                     b.ToTable("AuditLogs", (string)null);
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("CertVerify.Domain.BulkUploads.BulkUpload", b =>
@@ -530,6 +532,8 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_LedgerChecks_Problem", "([Problem] IS NULL AND [BrokenSequence] IS NULL) OR ([Problem] IS NOT NULL AND [BrokenSequence] IS NOT NULL)");
                         });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerEntry", b =>
@@ -575,6 +579,8 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("LedgerEntries", (string)null);
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("CertVerify.Domain.Signing.SigningKey", b =>

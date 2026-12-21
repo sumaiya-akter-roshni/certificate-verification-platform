@@ -152,15 +152,13 @@ public sealed class LedgerCheckTests : IAsyncLifetime
         {
             var entries = await db.LedgerEntries.AsNoTracking().OrderBy(e => e.Sequence).ToListAsync();
             var payload = Enumerable.Repeat((byte)7, 32).ToArray();
-            var previous = LedgerChain.Genesis;
+            LedgerEntry? previous = null;
             foreach (var entry in entries)
             {
-                var newPayload = entry.Sequence == 1 ? payload : entry.PayloadHash;
-                var newPrevious = previous;
-                var newHash = LedgerChain.EntryHash(newPayload, newPrevious);
+                var rewritten = LedgerChain.Next(previous, entry.EventType, entry.CertificateId, entry.CertificateNo, entry.Sequence == 1 ? payload : entry.PayloadHash, entry.CreatedAt);
                 await db.LedgerEntries.Where(e => e.Sequence == entry.Sequence).ExecuteUpdateAsync(s => s
-                    .SetProperty(e => e.PayloadHash, newPayload).SetProperty(e => e.PreviousHash, newPrevious).SetProperty(e => e.EntryHash, newHash));
-                previous = newHash;
+                    .SetProperty(e => e.PayloadHash, rewritten.PayloadHash).SetProperty(e => e.PreviousHash, rewritten.PreviousHash).SetProperty(e => e.EntryHash, rewritten.EntryHash));
+                previous = rewritten;
             }
             await db.Certificates.Where(c => c.Id == entries[0].CertificateId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CanonicalHash, payload));
         });

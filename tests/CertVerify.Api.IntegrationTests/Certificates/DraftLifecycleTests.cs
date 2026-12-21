@@ -80,6 +80,29 @@ public class DraftLifecycleTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task The_audit_log_says_that_a_private_field_changed_but_never_its_values()
+    {
+        var (client, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var roll = NextRoll();
+        var (id, etag) = await client.CreateDraftAsync(Draft(roll));
+        var edited = new
+        {
+            examId = Ssc2025, institutionId = Institution, rollNo = roll, registrationNo = "9988776655", studentGroup = "Science", gpa = 4.75m,
+            studentName = "Student A", fatherName = "New Father", motherName = "New Mother", dateOfBirth = "2010-02-02",
+        };
+
+        (await client.SendAsync(Put(id, edited, etag))).EnsureSuccessStatusCode();
+
+        var details = await api.QueryAsync(db => db.AuditLogs.Where(a => a.EntityId == id.ToString()).Select(a => a.Details).ToListAsync());
+        var changes = JsonDocument.Parse(details.Single(d => d!.Contains("changes", StringComparison.Ordinal))!).RootElement.GetProperty("changes");
+        Assert.Equal(["dateOfBirth", "fatherName", "motherName", "registrationNo"], changes.EnumerateObject().Select(c => c.Name).Order());
+        foreach (var secret in new[] { "9988776655", "2122334455", "Father", "Mother", "2010-02-02", "2009-01-01" })
+        {
+            Assert.DoesNotContain(details, d => d!.Replace("fatherName", "").Replace("motherName", "").Contains(secret, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
     public async Task Edit_without_If_Match_is_428()
     {
         var (client, _) = await api.SignedInAsync(StaffRoles.Issuer);

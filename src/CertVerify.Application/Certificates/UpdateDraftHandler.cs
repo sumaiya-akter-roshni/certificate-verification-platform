@@ -47,7 +47,7 @@ public sealed class UpdateDraftHandler(
         certificate.UpdatedAt = clock.GetUtcNow();
         try
         {
-            await audit.WriteAsync(new AuditEntry(AuditActions.Update, "Certificate", id.ToString(), new { changes }), cancellationToken);
+            await audit.WriteAsync(new AuditEntry(AuditActions.Update, AuditEntities.Certificate, id.ToString(), new { changes }), cancellationToken);
         }
         catch (UniqueConstraintException e) when (e.ConstraintName == DraftChecks.DuplicateRollConstraint)
         {
@@ -75,8 +75,11 @@ public sealed class UpdateDraftHandler(
         ["dateOfBirth"] = c.DateOfBirth.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
     };
 
-    /// <summary>Field → { from, to } for every field that changed.</summary>
+    // The audit log keeps rows forever, so it says that these changed, but never holds their values.
+    private static readonly string[] PrivateFields = ["registrationNo", "fatherName", "motherName", "dateOfBirth"];
+
+    /// <summary>Field → { from, to } for every field that changed; for a private field, only that it changed.</summary>
     private static Dictionary<string, object> Changes(Dictionary<string, string> before, Dictionary<string, string> after) =>
         before.Where(field => field.Value != after[field.Key])
-              .ToDictionary(field => field.Key, field => (object)new { from = field.Value, to = after[field.Key] });
+              .ToDictionary(field => field.Key, field => PrivateFields.Contains(field.Key) ? "changed" : (object)new { from = field.Value, to = after[field.Key] });
 }

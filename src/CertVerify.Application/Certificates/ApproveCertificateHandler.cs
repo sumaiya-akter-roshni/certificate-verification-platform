@@ -89,7 +89,7 @@ public sealed class ApproveCertificateHandler(
 
         var entry = await ledger.AppendAsync(LedgerEventType.Issued, certificate.Id, certificateNo, canonicalHash, cancellationToken);
         await audit.WriteAsync(
-            new AuditEntry(AuditActions.Approve, "Certificate", certificate.Id.ToString(), new { certificateNo, kid = key.Kid, ledgerSequence = entry.Sequence }),
+            new AuditEntry(AuditActions.Approve, AuditEntities.Certificate, certificate.Id.ToString(), new { certificateNo, kid = key.Kid, ledgerSequence = entry.Sequence }),
             cancellationToken);
 
         return new IssuedCertificate(certificate.Id, certificateNo, now, key.Kid, entry.Sequence);

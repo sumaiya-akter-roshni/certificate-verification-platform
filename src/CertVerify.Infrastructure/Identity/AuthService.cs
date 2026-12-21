@@ -19,7 +19,6 @@ internal sealed class AuthService(
     TimeProvider clock) : IAuthService
 {
     private const string AuthenticatorIssuer = "DEB Certificates";
-    private const string UserEntity = "User";
     private const int MaxEmailLength = 256;
 
     /// <summary>Checked when there is no account, so both answers take the same time and do not tell which emails exist.</summary>
@@ -110,7 +109,7 @@ internal sealed class AuthService(
         }
 
         await users.SetTwoFactorEnabledAsync(user, true);
-        await audit.WriteAsync(new AuditEntry(AuditActions.TwoFactorEnabled, UserEntity, user.Id.ToString(), ActorId: user.Id), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.TwoFactorEnabled, AuditEntities.User, user.Id.ToString(), ActorId: user.Id), cancellationToken);
         return new AuthResult(AuthStatus.Success, await CompleteLoginAsync(user, cancellationToken));
     }
 
@@ -167,7 +166,7 @@ internal sealed class AuthService(
         }
 
         stored.RevokedAt = clock.GetUtcNow();
-        await audit.WriteAsync(new AuditEntry(AuditActions.Logout, UserEntity, stored.UserId.ToString(), ActorId: stored.UserId), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.Logout, AuditEntities.User, stored.UserId.ToString(), ActorId: stored.UserId), cancellationToken);
     }
 
     public async Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -235,7 +234,7 @@ internal sealed class AuthService(
 
         var (accessToken, accessExpires) = tokens.CreateAccessToken(user, await users.GetRolesAsync(user));
         var (refreshToken, row) = AddRefreshToken(user.Id, now);
-        await audit.WriteAsync(new AuditEntry(AuditActions.Login, UserEntity, user.Id.ToString(), ActorId: user.Id), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.Login, AuditEntities.User, user.Id.ToString(), ActorId: user.Id), cancellationToken);
 
         return new IssuedTokens(accessToken, accessExpires, refreshToken, row.ExpiresAt);
     }
@@ -273,12 +272,12 @@ internal sealed class AuthService(
         await db.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, now), cancellationToken);
-        await audit.WriteAsync(new AuditEntry(AuditActions.RefreshTokenReused, UserEntity, userId.ToString(), ActorId: userId), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.RefreshTokenReused, AuditEntities.User, userId.ToString(), ActorId: userId), cancellationToken);
     }
 
     private Task AuditFailureAsync(ApplicationUser? user, string? email, string reason, CancellationToken cancellationToken) =>
         audit.WriteAsync(
-            new AuditEntry(AuditActions.LoginFailed, UserEntity, user?.Id.ToString(), new { email, reason }, ActorId: user?.Id),
+            new AuditEntry(AuditActions.LoginFailed, AuditEntities.User, user?.Id.ToString(), new { email, reason }, ActorId: user?.Id),
             cancellationToken);
 
     private static string FormatKey(string key) =>

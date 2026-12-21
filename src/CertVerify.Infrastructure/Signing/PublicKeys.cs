@@ -3,10 +3,12 @@ using CertVerify.Application.Signing;
 using CertVerify.Domain.Signing;
 using CertVerify.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace CertVerify.Infrastructure.Signing;
 
-internal sealed class PublicKeys(CertVerifyDbContext db) : IPublicKeys
+internal sealed class PublicKeys(CertVerifyDbContext db, LocalSigningKey ownKey, IOptions<SigningOptions> options, ILogger<PublicKeys> logger) : IPublicKeys
 {
     public async Task<ECDsa?> FindTrustedAsync(string kid, CancellationToken cancellationToken = default)
     {
@@ -21,6 +23,16 @@ internal sealed class PublicKeys(CertVerifyDbContext db) : IPublicKeys
 
         var key = ECDsa.Create();
         key.ImportFromPem(pem);
-        return key;
+        var fingerprint = Fingerprint(key);
+        if (fingerprint == ownKey.Fingerprint || options.Value.TrustedFingerprints.Contains(fingerprint, StringComparer.OrdinalIgnoreCase))
+        {
+            return key;
+        }
+
+        logger.LogCritical("Key {Kid} is in the database, but its fingerprint {Fingerprint} is not trusted (Signing:TrustedFingerprints).", kid, fingerprint);
+        key.Dispose();
+        return null;
     }
+
+    public static string Fingerprint(ECDsa key) => Convert.ToHexStringLower(SHA256.HashData(key.ExportSubjectPublicKeyInfo()));
 }

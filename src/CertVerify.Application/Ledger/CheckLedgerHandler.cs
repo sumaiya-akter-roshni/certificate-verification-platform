@@ -14,7 +14,7 @@ public sealed class CheckLedgerHandler(ILedgerChecks checks, ILedgerAlert alert,
         if (checkedById is not null)
         {
             await audit.WriteAsync(
-                new AuditEntry(AuditActions.LedgerCheck, "Ledger", Details: new { check.IsHealthy, check.EntriesChecked, check.BrokenSequence }),
+                new AuditEntry(AuditActions.LedgerCheck, AuditEntities.Ledger, Details: new { check.IsHealthy, check.EntriesChecked, check.BrokenSequence }),
                 cancellationToken);
         }
 

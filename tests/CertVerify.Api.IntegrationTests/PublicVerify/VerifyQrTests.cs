@@ -34,7 +34,7 @@ public class VerifyQrTests(ApiFactory api) : IClassFixture<ApiFactory>
         var approved = await (await approver.PostAsync($"/api/v1/certificates/{id}/approve", null)).Content.ReadFromJsonAsync<JsonElement>();
 
         await using var scope = api.Services.CreateAsyncScope();
-        var document = await scope.ServiceProvider.GetRequiredService<GetCertificateDocumentHandler>().HandleAsync(id);
+        var document = await scope.ServiceProvider.GetRequiredService<GetCertificateDocumentHandler>().HandleAsync(id, DocumentFile.Qr);
         return new Issued(id, approved.GetProperty("certificateNo").GetString()!, document.Document!.QrContent, approverUser.Id);
     }
 

@@ -14,4 +14,11 @@ public sealed class SigningOptions
 
     /// <summary>ECDSA P-256 private key, PKCS#8 PEM.</summary>
     public string? PrivateKeyPem { get; set; }
+
+    /// <summary>
+    /// Fingerprints (SHA-256 of the public key, hexadecimal) of the Board's older keys whose certificates stay valid.
+    /// This server's own key is always trusted. A key that is only in the database is not: whoever can write there
+    /// could add their own key and sign certificates with it.
+    /// </summary>
+    public string[] TrustedFingerprints { get; set; } = [];
 }

@@ -16,5 +16,7 @@ internal sealed class CertificateRepository(CertVerifyDbContext db) : ICertifica
 
     public void Add(Certificate certificate) => db.Certificates.Add(certificate);
 
+    public void Add(Revocation revocation) => db.Revocations.Add(revocation);
+
     public void Remove(Certificate certificate) => db.Certificates.Remove(certificate);
 }

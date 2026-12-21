@@ -8,17 +8,27 @@ public class LedgerChainVerifierTests
 {
     private static byte[] Hash(int n) => SHA256.HashData([(byte)n]);
 
-    private static LedgerCertificate Certificate(int n, CertificateStatus status = CertificateStatus.Issued) => new($"DEB-2026-{n:D7}", Hash(n), status);
+    private static Guid Id(int n) => new(n, 0, 0, new byte[8]);
 
-    private static LedgerEntry Entry(int n, byte[] previous, LedgerEventType type = LedgerEventType.Issued, byte[]? payload = null, byte[]? entryHash = null, string? number = null) => new()
+    private static LedgerCertificate Certificate(int n, CertificateStatus status = CertificateStatus.Issued, byte[]? revocation = null) =>
+        new(Id(n), $"DEB-2026-{n:D7}", Hash(n), status, revocation);
+
+    private static LedgerEntry Entry(
+        int n, byte[] previous, LedgerEventType type = LedgerEventType.Issued, byte[]? payload = null, byte[]? entryHash = null, string? number = null, Guid? certificate = null, DateTimeOffset? at = null)
     {
-        Sequence = n,
-        EventType = type,
-        CertificateNo = number ?? $"DEB-2026-{n:D7}",
-        PayloadHash = payload ?? Hash(n),
-        PreviousHash = previous,
-        EntryHash = entryHash ?? LedgerChain.EntryHash(payload ?? Hash(n), previous),
-    };
+        LedgerEntry With(byte[] hash) => new()
+        {
+            Sequence = n,
+            EventType = type,
+            CertificateId = certificate ?? Id(n),
+            CertificateNo = number ?? $"DEB-2026-{n:D7}",
+            PayloadHash = payload ?? Hash(n),
+            PreviousHash = previous,
+            EntryHash = hash,
+            CreatedAt = at ?? DateTimeOffset.UnixEpoch,
+        };
+        return With(entryHash ?? LedgerChain.EntryHash(With([])));
+    }
 
     private static List<LedgerEntry> Chain(int length)
     {
@@ -76,6 +86,21 @@ public class LedgerChainVerifierTests
     }
 
     [Fact]
+    public void A_changed_type_certificate_number_or_time_breaks_at_that_entry()
+    {
+        var chain = Chain(3);
+        LedgerEntry[] changed =
+        [
+            Entry(2, chain[0].EntryHash, type: LedgerEventType.Revoked, entryHash: chain[1].EntryHash),
+            Entry(2, chain[0].EntryHash, certificate: Id(9), entryHash: chain[1].EntryHash),
+            Entry(2, chain[0].EntryHash, number: "DEB-2026-0000009", entryHash: chain[1].EntryHash),
+            Entry(2, chain[0].EntryHash, at: DateTimeOffset.UnixEpoch.AddDays(1), entryHash: chain[1].EntryHash),
+        ];
+
+        Assert.All(changed, entry => AssertBroken(Run([chain[0], entry, chain[2]]), 2, LedgerProblem.ChangedEntry));
+    }
+
+    [Fact]
     public void A_payload_hash_of_the_wrong_length_is_a_changed_entry_not_a_crash()
     {
         var chain = Chain(2);
@@ -92,7 +117,7 @@ public class LedgerChainVerifierTests
         var verifier = new LedgerChainVerifier();
 
         verifier.Accept(chain[0], Certificate(1));
-        verifier.Accept(chain[1], new LedgerCertificate(chain[1].CertificateNo, Hash(99), CertificateStatus.Issued));
+        verifier.Accept(chain[1], Certificate(2) with { CanonicalHash = Hash(99) });
         verifier.Accept(chain[2], Certificate(3));
 
         AssertBroken(verifier, 3, LedgerProblem.BrokenLink);
@@ -122,21 +147,6 @@ public class LedgerChainVerifierTests
     }
 
     [Fact]
-    public void Issue_then_revoke_of_one_certificate_is_healthy()
-    {
-        var issued = Entry(1, LedgerChain.Genesis);
-        var revoked = Entry(2, issued.EntryHash, LedgerEventType.Revoked, number: issued.CertificateNo);
-        var certificate = Certificate(1, CertificateStatus.Revoked);
-        var verifier = new LedgerChainVerifier();
-
-        Assert.True(verifier.Accept(issued, certificate));
-        Assert.True(verifier.Accept(revoked, certificate));
-        verifier.Finish(certificateWithoutEntry: false);
-
-        Assert.Null(verifier.Problem);
-    }
-
-    [Fact]
     public void Entries_cut_off_the_end_are_noticed_from_the_last_healthy_check()
     {
         var chain = Chain(5);
@@ -157,5 +167,44 @@ public class LedgerChainVerifierTests
 
         AssertBroken(Run(chain, new LedgerChainVerifier(3, Hash(77))), 3, LedgerProblem.HistoryRewritten);
         Assert.Null(Run(chain, new LedgerChainVerifier(3, chain[2].EntryHash)).Problem);
+    }
+
+    [Fact]
+    public void A_revocation_must_match_its_entry()
+    {
+        var issued = Entry(1, LedgerChain.Genesis);
+        var revoked = LedgerChain.Next(issued, LedgerEventType.Revoked, Id(1), "DEB-2026-0000001", Hash(50), DateTimeOffset.UnixEpoch);
+
+        Assert.Null(Check(Certificate(1, CertificateStatus.Revoked, Hash(50))).Problem);
+        AssertBroken(Check(Certificate(1, CertificateStatus.Revoked, Hash(51))), 2, LedgerProblem.CertificateMismatch); // other reason, person or date
+        AssertBroken(Check(Certificate(1, CertificateStatus.Revoked)), 2, LedgerProblem.CertificateMismatch); // the revocation row is gone
+        AssertBroken(Check(Certificate(1)), 2, LedgerProblem.CertificateMismatch); // set back to Issued
+
+        LedgerChainVerifier Check(LedgerCertificate certificate)
+        {
+            var verifier = new LedgerChainVerifier();
+            _ = verifier.Accept(issued, certificate) && verifier.Accept(revoked, certificate);
+            return verifier;
+        }
+    }
+
+    /// <summary>What every public check asks: does the ledger tell the same story as this one certificate?</summary>
+    [Fact]
+    public void A_certificate_agrees_only_with_exactly_its_own_entries()
+    {
+        var issued = Entry(1, LedgerChain.Genesis);
+        var revoked = LedgerChain.Next(issued, LedgerEventType.Revoked, Id(1), "DEB-2026-0000001", Hash(50), DateTimeOffset.UnixEpoch);
+        var forged = Entry(1, LedgerChain.Genesis, at: DateTimeOffset.UnixEpoch.AddDays(1), entryHash: issued.EntryHash);
+
+        Assert.True(Certificate(1).AgreesWith([issued]));
+        Assert.True(Certificate(1, CertificateStatus.Revoked, Hash(50)).AgreesWith([issued, revoked]));
+
+        Assert.False(Certificate(1).AgreesWith([])); // never written to the ledger
+        Assert.False(Certificate(1).AgreesWith([issued, revoked])); // set back to Issued
+        Assert.False(Certificate(1, CertificateStatus.Revoked, Hash(50)).AgreesWith([issued])); // revoked without a ledger event
+        Assert.False(Certificate(1, CertificateStatus.Revoked, Hash(51)).AgreesWith([issued, revoked]));
+        Assert.False(Certificate(1).AgreesWith([forged]));
+        Assert.False(Certificate(2).AgreesWith([issued]));
+        Assert.False(Certificate(1).AgreesWith([issued, issued]));
     }
 }

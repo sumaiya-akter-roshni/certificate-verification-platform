@@ -7,4 +7,7 @@ public static class BoardCalendar
     public static readonly TimeSpan Offset = TimeSpan.FromHours(6);
 
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(now.ToOffset(Offset).DateTime);
+
+    /// <summary>The moment this day begins in Bangladesh.</summary>
+    public static DateTimeOffset StartOf(DateOnly day) => new(DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified), Offset);
 }
