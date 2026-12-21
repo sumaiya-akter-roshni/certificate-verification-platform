@@ -47,7 +47,7 @@ public static class UploadColumns
     ];
 
     /// <summary>"A, B or C".</summary>
-    private static string OneOf(IEnumerable<string> names)
+    internal static string OneOf(IEnumerable<string> names)
     {
         var list = names.ToList();
         return list.Count == 1 ? list[0] : $"{string.Join(", ", list[..^1])} or {list[^1]}";

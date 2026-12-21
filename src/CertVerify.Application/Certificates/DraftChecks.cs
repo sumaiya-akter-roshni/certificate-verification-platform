@@ -50,7 +50,10 @@ public sealed class DraftChecks(
     }
 
     public static DraftResult Duplicate(ExamItem exam, string rollNo) =>
-        new(DraftStatus.DuplicateRoll, Message: $"{exam.DisplayName} roll {rollNo} already exists.");
+        new(DraftStatus.DuplicateRoll, Message: DuplicateMessage(exam, rollNo));
+
+    /// <summary>The same words for a draft typed by hand and for a row of an uploaded file.</summary>
+    public static string DuplicateMessage(ExamItem exam, string rollNo) => $"{exam.DisplayName} roll {rollNo} already exists.";
 
     /// <summary>Null when the user may change this certificate; otherwise the reason they may not.</summary>
     public static DraftResult? CannotChange(Certificate? certificate, Guid userId) => certificate switch

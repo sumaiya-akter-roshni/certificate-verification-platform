@@ -81,7 +81,7 @@ public class BulkRowChecksTests
     [InlineData(UploadColumns.RegistrationNo, "12-34", "Registration number has digits only (up to 20).")]
     [InlineData(UploadColumns.StudentGroup, "Arts", "Group must be Science, Humanities or BusinessStudies.")]
     [InlineData(UploadColumns.Gpa, "", "Enter the GPA.")]
-    [InlineData(UploadColumns.Gpa, "A+", "The GPA is a number, like 4.50.")]
+    [InlineData(UploadColumns.Gpa, "A+", "The GPA is a number, like 4.83.")]
     [InlineData(UploadColumns.Gpa, "5.50", "GPA must be between 0.00 and 5.00.")]
     [InlineData(UploadColumns.Gpa, "4.567", "GPA has at most 2 decimal places.")]
     [InlineData(UploadColumns.StudentName, "", "Enter the student's name.")]
