@@ -11,7 +11,7 @@ All pages are in one Next.js app, `web/`, built to static files (`output: "expor
 | `/staff/login/` | `login-form.tsx`: password, then code or first 2FA set-up | anyone |
 | `/staff/invite/` | `invite-form.tsx`: a new person sets a password and the 2FA code from the link they were given | anyone with the link |
 | `/staff/` | `dashboard.tsx`: counts, recent public checks, and `ledger-panel.tsx` for Auditor and Super Admin | any login |
-| `/staff/certificates/` | `certificate-list.tsx` (search, status tabs, exam and institute filters) -> `certificate-table.tsx` -> `status-badge.tsx` | any login |
+| `/staff/certificates/` | `certificate-list.tsx` (search, status tabs, exam and institute filters; for an Issuer the upload template) -> `certificate-table.tsx` -> `status-badge.tsx` | any login |
 | `/staff/certificates/new/` | `new-draft.tsx` -> `draft-form.tsx` | Issuer, Super Admin |
 | `/staff/certificate/?id={id}` | `certificate-page.tsx` -> `certificate-details.tsx`, `student-files.tsx` (QR and PDF downloads), `draft-form.tsx`, `delete-draft.tsx`, `review-panel.tsx`, `revoke-panel.tsx`, `certificate-history.tsx` | any login; buttons by role |
 | `/staff/approvals/` | `approval-queue.tsx` -> `certificate-table.tsx` | Approver, Super Admin |
@@ -31,7 +31,7 @@ refused -> /staff/login/?returnUrl=...      no answer -> message with "Try again
 sign out -> every open tab goes to the login page
 ```
 
-`lib/staff-api.ts` has one function per endpoint. Each gives the value, or the API's problem with its messages per field.
+`lib/staff-api.ts` has one function per endpoint. Each gives the value, or the API's problem with its messages per field. Files that need the access token (PDF, QR, audit CSV, upload template) go through `lib/use-download.ts`, which saves them with `lib/save-file.ts`.
 
 ## Public site, for everyone (`web/`)
 

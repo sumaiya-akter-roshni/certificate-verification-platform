@@ -12,7 +12,7 @@ How work is planned, named, reviewed and merged is in [06_Development_Workflow.m
 | Tool | For |
 |---|---|
 | **.NET 10 SDK** | Everything. `global.json` accepts 10.0.100 or a later 10.0 version. With only another version installed, for example .NET 11, every `dotnet` command in this folder fails. |
-| **Docker Desktop** | SQL Server 2025, and two of the five test projects. Give Docker at least 4 GB of memory |
+| **Docker Desktop** | SQL Server 2025, and two of the six test projects. Give Docker at least 4 GB of memory |
 | **An authenticator app** | Every staff login needs a 6-digit code |
 | **Postman** (optional) | Calling the API by hand: [13_Postman.md](13_Postman.md) |
 
@@ -39,7 +39,7 @@ Then follow [Run locally for development](../README.md#run-locally-for-developme
 |---|---|
 | `dotnet tool restore` | Installs `dotnet-ef` 10.0.16 for this repository |
 | `dotnet build CertVerify.sln` | Builds everything. A warning stops the build |
-| `dotnet test CertVerify.sln` | Runs all five test projects. Docker must run |
+| `dotnet test CertVerify.sln` | Runs all six test projects. Docker must run |
 | `dotnet test tests/CertVerify.Domain.Tests` | Runs one test project |
 | `dotnet test <project> --collect:"XPlat Code Coverage"` | Also writes a coverage file into `TestResults/` |
 | `dotnet format CertVerify.sln --verify-no-changes` | Checks the formatting. Without the option it repairs it |
@@ -122,6 +122,15 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 | `CertVerify.Verification.Tests` | Exact bytes of the signed data, signatures | no |
 | `CertVerify.Infrastructure.Tests` | Rules inside the database (R1 to R8) | yes |
 | `CertVerify.Api.IntegrationTests` | The real API on a real database, from login to verification | yes |
+| `CertVerify.Tools.TestData.Tests` | The test data generator: valid rows, the planned mistakes, the upload columns | no |
+
+**Test files for bulk upload.** `testdata/` holds upload files made by `tools/CertVerify.Tools.TestData`: 500 valid rows, 50 rows with planned mistakes and the list of those mistakes, a file without the GPA column, and 10,000 rows. The seed is fixed, so the files come out the same within one calendar year (the exam years run up to the current year). To make them again:
+
+```bash
+dotnet run --project tools/CertVerify.Tools.TestData -- --out testdata
+```
+
+The files are written with Windows line ends (`\r\n`); the copies in the repository use `\n`. An upload must accept both.
 
 **Where a new test goes**
 

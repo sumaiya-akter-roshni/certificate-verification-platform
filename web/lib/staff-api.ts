@@ -200,6 +200,7 @@ export const listAuditEntries = (filters: URLSearchParams, page: number) =>
   read<PagedList<AuditEntry>>(`/audit-logs?${new URLSearchParams([...filters, ["page", String(page)], ["pageSize", String(PAGE_SIZE)]])}`);
 
 export const getAuditCsv = (filters: URLSearchParams) => call(`/audit-logs.csv?${filters}`, {}, (r) => r.blob());
+export const getUploadTemplate = () => call("/bulk-uploads/template", {}, (r) => r.blob());
 
 export const listExams = () => read<ExamOption[]>("/exams");
 export const addExam = (type: string, year: number | null) => call("/exams", json("POST", { type, year }), nothing);

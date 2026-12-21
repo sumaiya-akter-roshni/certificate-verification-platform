@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using CertVerify.Api.Auditing;
 using CertVerify.Api.Auth;
+using CertVerify.Api.BulkUploads;
 using CertVerify.Api.Certificates;
 using CertVerify.Api.Dashboard;
 using CertVerify.Api.Ledger;
@@ -69,6 +70,7 @@ app.MapHealthChecks("/health");
 app.MapAuthEndpoints();
 app.MapMasterDataEndpoints();
 app.MapCertificateEndpoints();
+app.MapBulkUploadEndpoints();
 app.MapLedgerEndpoints();
 app.MapAuditLogEndpoints();
 app.MapDashboardEndpoints();

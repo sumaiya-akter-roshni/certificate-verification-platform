@@ -63,7 +63,7 @@ Then each person can explain a complete part of the system.
 |-----------------|--------|---------|-------|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | Built |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built** |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Tables exist, feature is step 6 |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Tables exist; template and test files built; the rest is step 6 |
 
 "Tables exist" means that the model class and its table are there. The endpoint, handler, DTO and mapper are not.
 
@@ -213,8 +213,13 @@ say Revoked.
 
 Three pull requests:
 
-- [ ] **6a** Template download; upload of `.xlsx` or `.csv` up to 10 MB; check every row; preview with the reason
-      for each wrong row. The file is checked by its content, not only by its name.
+- [x] **6a.1** Template download, and the test data generator with its files in `testdata/`, on one list of
+      columns (`UploadColumns`). Pull requests #59 and #46 by `tithi584`, merged with #11.
+- [ ] **6a.2** Upload of `.xlsx` or `.csv` up to 10 MB; check every row; preview with the reason
+      for each wrong row. The file is checked by its content, not only by its name. Read only the first sheet
+      (the template's Example sheet must never be imported; the test files name their sheet "Students"), find the
+      columns by the headings in `UploadColumns`, and take a number or a text in every cell: a pasted roll number
+      is a number even in a text column.
 - [ ] **6b** Import the valid rows as drafts, submit them, error report as CSV. The API design has no endpoint for
       submitting a whole upload yet: add `POST /api/v1/bulk-uploads/{id}/submit` to
       [document 05](docs/05_API_Design.md).
@@ -368,7 +373,7 @@ Checked on 2026-12-22.
 | Pull request | What it is | Suggestion |
 |--------------|------------|------------|
 | #63 SQL Server, revocation, audit log; #64 forms before the page is ready | Both are part of #65 | Close them when #65 is merged |
-| #59 bulk upload template, #46 test data generator | Parts of step 6 | Merge. Step 6 needs them |
+| #59 bulk upload template, #46 test data generator | Parts of step 6 | Merged with #11, with the commits of `tithi584` |
 | #61 Merkle root calculator | Part of #26 in step 12 | Merge |
 | #53, #54 Blazor pages | New pages in the old public portal, which is deleted | Close. The same content is in `web/` |
 | #52 HTTPS for an own server | For the Docker setup | Useful for a real installation, not for this demo |

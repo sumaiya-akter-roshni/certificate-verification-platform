@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { saveFile } from "@/lib/save-file";
 import { getPdf, getQrImage, type Result } from "@/lib/staff-api";
+import { useDownload } from "@/lib/use-download";
 import { useLoad } from "@/lib/use-load";
 import { Message } from "./message";
 
@@ -12,20 +11,7 @@ const DOWNLOAD_PIXELS = 1000;
 /** The QR and the PDF. They need the access token, so they are fetched and not linked. */
 export function StudentFiles({ id, certificateNo }: { id: string; certificateNo: string }) {
   const { data: preview } = useLoad(id, () => loadPreview(id));
-  const [error, setError] = useState("");
-  const [isBusy, setIsBusy] = useState(false);
-
-  const download = async (file: Promise<Result<Blob>>, name: string) => {
-    setIsBusy(true);
-    setError("");
-    const result = await file;
-    setIsBusy(false);
-    if (result.ok) {
-      saveFile(result.value, name);
-    } else {
-      setError(result.problem.message);
-    }
-  };
+  const { download, error, isBusy } = useDownload();
 
   return (
     <section aria-labelledby="files-heading" className="mb-6 flex max-w-4xl flex-wrap items-center gap-6 rounded-xl border border-line p-4">
@@ -35,8 +21,8 @@ export function StudentFiles({ id, certificateNo }: { id: string; certificateNo:
         <p className="mt-1 mb-3 text-muted">The QR opens the public verify page and carries the Board&apos;s signature for offline checks.</p>
         {error && <Message kind="error">{error}</Message>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={isBusy} onClick={() => void download(getPdf(id), `${certificateNo}.pdf`)} className="button">Download PDF</button>
-          <button type="button" disabled={isBusy} onClick={() => void download(getQrImage(id, DOWNLOAD_PIXELS), `${certificateNo}-qr.png`)} className="button-outline">Download QR (PNG)</button>
+          <button type="button" disabled={isBusy} onClick={() => void download(() => getPdf(id), `${certificateNo}.pdf`)} className="button">Download PDF</button>
+          <button type="button" disabled={isBusy} onClick={() => void download(() => getQrImage(id, DOWNLOAD_PIXELS), `${certificateNo}-qr.png`)} className="button-outline">Download QR (PNG)</button>
         </div>
       </div>
     </section>

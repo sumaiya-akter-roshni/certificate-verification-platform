@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { getDraftOptions, listCertificates, type CertificateStatus } from "@/lib/staff-api";
+import { getDraftOptions, getUploadTemplate, listCertificates, type CertificateStatus } from "@/lib/staff-api";
 import { hasRole } from "@/lib/staff-roles";
+import { useDownload } from "@/lib/use-download";
 import { useFilters, withQuery } from "@/lib/use-filters";
 import { useLoad } from "@/lib/use-load";
 import { CertificateTable } from "./certificate-table";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
+import { Message } from "./message";
 import { readPage } from "./pager";
 import { useStaff } from "./staff-frame";
 
@@ -30,6 +32,7 @@ export function CertificateList() {
   const { form, filters, submit } = useFilters(FILTERS, !!options);
   const status = TABS.find(({ value }) => value === query.get("status"))?.value ?? "";
   const page = readPage(query.get("page"));
+  const template = useDownload();
 
   const withStatus = (value: string, rest: URLSearchParams) => new URLSearchParams([...(value ? [["status", value]] : []), ...rest]);
   const active = withStatus(status, filters);
@@ -42,8 +45,17 @@ export function CertificateList() {
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-4xl">Certificates</h1>
-        {hasRole(staff, "Issuer") && <Link href="/staff/certificates/new/" className="button">+ New certificate draft</Link>}
+        {hasRole(staff, "Issuer") && (
+          <div className="flex flex-wrap gap-2">
+            {/* US-11: the columns of a bulk upload. Uploading the file comes with US-12. */}
+            <button type="button" disabled={template.isBusy} onClick={() => void template.download(getUploadTemplate, "certificate-upload-template.xlsx")} className="button-outline">
+              {template.isBusy ? "Preparing…" : "Download the upload template"}
+            </button>
+            <Link href="/staff/certificates/new/" className="button">+ New certificate draft</Link>
+          </div>
+        )}
       </div>
+      {template.error && <Message kind="error">{template.error}</Message>}
 
       <form
         ref={form} onSubmit={submit((next) => withQuery(LIST, withStatus(status, next)), reload)} noValidate role="search" aria-label="Find certificates"

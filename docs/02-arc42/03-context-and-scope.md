@@ -30,7 +30,7 @@ Who and what the platform exchanges data with.
 
 - **Inside:** drafts, approval, signing, revocation, QR and PDF, ledger and nightly check, audit log,
   public verification, staff login and staff accounts by invitation, exams and institutes, search and dashboard.
-- **Planned, not in the code:** bulk upload, key rotation, the daily ledger roots page, the mobile app
+- **Planned, not in the code:** bulk upload (only its template is built), key rotation, the daily ledger roots page, the mobile app
   ([RTM](../05-rtm/README.md#gaps)).
 - **Decided, not built:** hosting the demo on MonsterASP.NET ([ADR-0011](../adr/0011-host-demo-on-monsterasp.md)).
   The Vercel settings for the pages are in the repository, but nothing is deployed there.

@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { ACTIONS, actionName, describeDetails, entityName } from "@/lib/audit";
 import { dhakaTime, dhakaToday } from "@/lib/format";
-import { saveFile } from "@/lib/save-file";
 import { getAuditCsv, listAuditEntries, type AuditEntry, type PagedList } from "@/lib/staff-api";
+import { useDownload } from "@/lib/use-download";
 import { useFilters, withQuery } from "@/lib/use-filters";
 import { useLoad } from "@/lib/use-load";
 import { Field, invalid } from "./field";
@@ -21,21 +20,10 @@ const FILTERS = ["user", "action", "from", "to", "certificateNo"];
 export function AuditLog() {
   const { form, filters, submit } = useFilters(FILTERS);
   const page = readPage(useSearchParams().get("page"));
-  const [exportError, setExportError] = useState("");
-  const [isExporting, setIsExporting] = useState(false);
+  const { download, error: exportError, isBusy: isExporting } = useDownload();
   const { data, problem, reload } = useLoad(`${filters}/${page}`, () => listAuditEntries(filters, page));
 
-  const exportCsv = async () => {
-    setIsExporting(true);
-    setExportError("");
-    const file = await getAuditCsv(filters);
-    setIsExporting(false);
-    if (file.ok) {
-      saveFile(file.value, `audit-log-${dhakaToday()}.csv`);
-    } else {
-      setExportError(file.problem.message);
-    }
-  };
+  const exportCsv = () => download(() => getAuditCsv(filters), `audit-log-${dhakaToday()}.csv`);
 
   const errors = problem?.errors ?? {};
   const isAboutFields = FILTERS.some((name) => errors[name]);

@@ -91,7 +91,7 @@
 
 ### 7.4 Bulk upload
 
-The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. There is no endpoint and no page yet.
+The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. The template download is built (`GET /api/v1/bulk-uploads/template`), and so is a generator of test files (`tools/CertVerify.Tools.TestData`). The upload, the preview, the import and their pages are not built yet.
 
 | The proposal asks for | Status | Requirement, issue |
 |---|---|---|
@@ -216,7 +216,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 435 .NET tests in five projects and 69 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Rules, API, database, security, the four results | **Done** | 462 .NET tests in six projects and 71 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
 | Run on every change | **Done** | `.github/workflows/checks.yml`, on every pull request. [#30] |
 | Browsers, phones, screen sizes | **Partly** | The browser tests run in Chromium, Firefox and WebKit (the engine of Safari), some at the width of a phone. Not tried on real phones |
 

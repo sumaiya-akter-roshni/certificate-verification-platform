@@ -8,9 +8,9 @@ commit `39b5265` on 2026-12-22. **FR-01 to FR-27 have the same number as the use
 issue** (FR-06 = US-06 = issue #6). FR-28 and later have no user story. The SRS IDs are in the Source
 column. A test path means that the test exists and covers the row.
 
-Test results on this commit: 435 .NET tests passed (Domain 23, Verification 17, Application 48,
-Infrastructure 56, Api 291), 69 browser tests passed (Chromium, Firefox, WebKit), and the Postman collection
-(75 requests sent, 114 assertions) had 0 failures.
+Test results on this commit: 462 .NET tests passed (Domain 23, Verification 17, Application 53,
+Infrastructure 56, Api 300, test data tool 13), 71 browser tests passed (Chromium, Firefox, WebKit), and the Postman collection
+(76 requests sent, 116 assertions) had 0 failures.
 
 **Status legend:** `Implemented` (code exists and does what the requirement says) ·
 `Partial` (some of it exists) · `Not implemented` (stated but missing in code) ·
@@ -31,7 +31,7 @@ Infrastructure 56, Api 291), 69 browser tests passed (Chromium, Firefox, WebKit)
 | FR-08 | Staff can search by number, name, roll or registration and filter by status, exam, year and institute | SRS US-08, FR-CERT-08 | [§5](../02-arc42/05-building-block-view.md) | `src/CertVerify.Application/Certificates/CertificateFilter.cs`, `src/CertVerify.Infrastructure/Certificates/CertificateReader.cs`, `src/CertVerify.Api/Certificates/CertificateEndpoints.cs`, `web/components/staff/certificate-list.tsx` | `tests/CertVerify.Api.IntegrationTests/Certificates/SearchCertificatesTests.cs`, `web/tests/staff-admin.spec.ts` | Implemented |
 | FR-09 | Staff can open a certificate and see its data, QR, key ID and history | SRS US-09, FR-CERT-09 | [§5](../02-arc42/05-building-block-view.md) | `web/components/staff/certificate-page.tsx`, `web/components/staff/certificate-details.tsx`, `web/components/staff/certificate-history.tsx`, `web/components/staff/student-files.tsx`, `src/CertVerify.Api/Certificates/CertificateEndpoints.cs` | `tests/CertVerify.Api.IntegrationTests/Auditing/AuditLogTests.cs`, `web/tests/staff-audit.spec.ts` | Implemented |
 | FR-10 | Staff can download the QR as PNG and the certificate as PDF once it is issued | SRS US-10, FR-SIGN-06 | [C4 Level 3](../03-c4-model/03-component.md#web-api) | `src/CertVerify.Application/Certificates/Documents/GetCertificateDocumentHandler.cs`, `src/CertVerify.Infrastructure/Documents/`, `web/components/staff/student-files.tsx` | `tests/CertVerify.Api.IntegrationTests/Certificates/DownloadTests.cs` | Implemented |
-| FR-11 | An Issuer can download an upload template | SRS US-11, FR-BULK-01 | [§11](../02-arc42/11-risks-and-technical-debt.md) | None | None (no automated test) | Not implemented |
+| FR-11 | An Issuer can download an upload template | SRS US-11, FR-BULK-01 | [API design §2.8](../05_API_Design.md#28-bulk-upload-apiv1bulk-uploads) | `src/CertVerify.Application/BulkUploads/UploadColumns.cs`, `src/CertVerify.Api/BulkUploads/UploadTemplate.cs`, `src/CertVerify.Api/BulkUploads/BulkUploadEndpoints.cs`, `web/components/staff/certificate-list.tsx`, `tools/CertVerify.Tools.TestData/` | `tests/CertVerify.Api.IntegrationTests/BulkUploads/UploadTemplateTests.cs`, `tests/CertVerify.Application.Tests/BulkUploads/UploadColumnsTests.cs`, `tests/CertVerify.Tools.TestData.Tests/UploadColumnTests.cs`, `web/tests/staff-pages.spec.ts` | Implemented |
 | FR-12 | An Issuer can upload a CSV or Excel file and see valid and invalid rows before importing | SRS US-12, FR-BULK-02 to 04 | [C4 Level 4](../03-c4-model/04-code.md) | `src/CertVerify.Domain/BulkUploads/` (tables only) | None (no automated test) | Not implemented |
 | FR-13 | An Issuer can import the valid rows as drafts and see a summary | SRS US-13, FR-BULK-05 to 06 | [C4 Level 4](../03-c4-model/04-code.md) | `src/CertVerify.Domain/BulkUploads/` (tables only) | None (no automated test) | Not implemented |
 | FR-14 | An Approver can approve a whole batch; each certificate is still signed separately | SRS US-14, FR-BULK-07 | [§6 Approve](../02-arc42/06-runtime-view.md#approve-and-sign-a-certificate) | None | None (no automated test) | Not implemented |
@@ -86,7 +86,7 @@ This matrix follows the SRS. Two other pages answer the same question from anoth
 
 ## Gaps
 
-- **Not implemented, Must in the SRS:** FR-11, FR-12, FR-13 (bulk upload), FR-19, FR-20 (mobile app).
+- **Not implemented, Must in the SRS:** FR-12, FR-13 (bulk upload), FR-19, FR-20 (mobile app). FR-11, the template, is built.
 - **Not implemented, Should or Could:** FR-14 (Should), FR-25 (Should), FR-21 (Could). NFR-10 and NFR-12 have no priority in the SRS.
 - **Partial:** FR-26 (the public ledger head and entries exist; there is no root for each day, and the nightly copy of ADR-0012 starts only when the site is online), NFR-11 (the backup is not scheduled by the code, and `/health` does not check the signing key).
 - **Different from the SRS wording:** FR-16 finds a certificate by number only together with its registration number (fix R-09 in [arc42 §11](../02-arc42/11-risks-and-technical-debt.md)).

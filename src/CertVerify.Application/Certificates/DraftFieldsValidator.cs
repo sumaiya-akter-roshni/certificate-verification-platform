@@ -9,7 +9,9 @@ public sealed class DraftFieldsValidator : AbstractValidator<DraftFields>
     public const decimal MinGpa = 0.00m;
     public const decimal MaxGpa = 5.00m;
     public const int NameMaxLength = 150;
-    private const int MinimumAgeAtExam = 10;
+    public const int IdMaxDigits = 20;
+    public const int MinimumAgeAtExam = 10;
+    private static readonly string Digits = $"^[0-9]{{1,{IdMaxDigits}}}$";
 
     public DraftFieldsValidator(TimeProvider clock)
     {
@@ -21,11 +23,11 @@ public sealed class DraftFieldsValidator : AbstractValidator<DraftFields>
 
         RuleFor(c => c.RollNo)
             .NotEmpty().WithMessage("Enter the roll number.")
-            .Matches(@"^[0-9]{1,20}$").WithMessage("Roll number has digits only (up to 20).");
+            .Matches(Digits).WithMessage($"Roll number has digits only (up to {IdMaxDigits}).");
 
         RuleFor(c => c.RegistrationNo)
             .NotEmpty().WithMessage("Enter the registration number.")
-            .Matches(@"^[0-9]{1,20}$").WithMessage("Registration number has digits only (up to 20).");
+            .Matches(Digits).WithMessage($"Registration number has digits only (up to {IdMaxDigits}).");
 
         RuleFor(c => c.StudentGroup)
             .NotEmpty().WithMessage("Choose the group.")

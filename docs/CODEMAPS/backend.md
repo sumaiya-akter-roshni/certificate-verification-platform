@@ -33,6 +33,7 @@ security headers (`UseWebSecurity`) -> exception handler (not in Development) ->
 | GET `/ledger/health` | Auditor | `ILedgerChecks` |
 | POST `/ledger/check` | Super Admin | `CheckLedgerHandler` |
 | GET `/users`, POST `/users`, PATCH `/users/{id}`, POST `/users/{id}/invite` | Super Admin | `ManageStaffHandler` (`IStaffAccounts`) |
+| GET `/bulk-uploads/template` | Issuer | `UploadTemplate` (the columns come from `UploadColumns` in Application) |
 | GET `/public/verify/{token}`, POST `/public/verify/number`, POST `/public/verify/search`, POST `/public/verify/qr` | anyone, 30/min per IP | `VerifyCertificateHandler` |
 | GET `/public/ledger/head`, GET `/public/ledger/entries/{sequence}` | anyone, 30/min per IP | `LedgerEndpoints` (last healthy entry, one entry's hash) |
 | GET `/.well-known/certificate-keys` (no prefix) | anyone, 30/min per IP | `IPublicKeys` (JWK Set) |
@@ -64,6 +65,7 @@ rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 
 - `src/CertVerify.Infrastructure/Identity/AuthService.cs` (login, 2FA, lockout, refresh)
 - `src/CertVerify.Application/PublicVerify/VerifyCertificateHandler.cs` (the verification order)
 - `src/CertVerify.Api/Certificates/CertificateEndpoints.cs` (drafts, approval, revocation, documents)
+- `src/CertVerify.Application/BulkUploads/UploadColumns.cs` (the columns of an upload file, used by the template and the test data tool)
 - `src/CertVerify.Api/Setup/ApiAuthentication.cs` (role policies; roles read from the database per request)
 - `src/CertVerify.Verification/CertificateJws.cs` (signature format)
 - `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs` (the chain check)

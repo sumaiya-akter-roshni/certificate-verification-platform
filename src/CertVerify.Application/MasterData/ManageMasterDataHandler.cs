@@ -134,13 +134,16 @@ public sealed class ExamFieldsValidator : AbstractValidator<ExamFields>
 
 public sealed class InstitutionFieldsValidator : AbstractValidator<InstitutionFields>
 {
+    public const int EiinLength = 6;
+    private static readonly string EiinPattern = $@"^\s*[0-9]{{{EiinLength}}}\s*$";
+
     public InstitutionFieldsValidator()
     {
         RuleLevelCascadeMode = CascadeMode.Stop;
 
         RuleFor(f => f.Eiin)
             .NotEmpty().WithMessage("Enter the EIIN.")
-            .Matches(@"^\s*[0-9]{6}\s*$").WithMessage("The EIIN has 6 digits.");
+            .Matches(EiinPattern).WithMessage($"The EIIN has {EiinLength} digits.");
         RuleFor(f => f.Name)
             .NotEmpty().WithMessage("Enter the name.")
             .MaximumLength(200).WithMessage("The name is too long.");

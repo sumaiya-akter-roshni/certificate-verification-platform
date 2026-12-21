@@ -24,6 +24,7 @@ Api                                -> Application, Infrastructure, Verification,
 Infrastructure                     -> Application
 Application                        -> Domain, Verification
 Domain, Verification, WebDefaults  -> nothing
+tools/CertVerify.Tools.TestData    -> Application (only the upload column names)
 ```
 
 | Project (`src/CertVerify.*`) | Job |
