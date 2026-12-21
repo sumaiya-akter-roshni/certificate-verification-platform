@@ -2637,7 +2637,488 @@
       ]
     },
     {
-      "name": "6. Ledger",
+      "name": "6. Revoke (cannot be undone)",
+      "item": [
+        {
+          "name": "Wrong certificate number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Says which field is wrong', () => pm.expect(pm.response.json().errors).to.have.property('confirmCertificateNo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "The number typed as confirmation must be the number of this certificate. Nothing is changed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"DEB-2026-9999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "revoke"
+                  ]
+                },
+                "description": "The number typed as confirmation must be the number of this certificate. Nothing is changed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"DEB-2026-9999999\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{approverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/validation\",\n  \"title\": \"Some fields are not valid.\",\n  \"status\": 422,\n  \"errors\": {\n    \"confirmCertificateNo\": [\n      \"Type the number of this certificate to confirm.\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Revoke",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is revoked', () => pm.expect(pm.response.json().status).to.eql('Revoked'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "Approver. Needs a reason and the certificate number as confirmation. Saves the revocation, a ledger entry and an audit entry together. It can never be undone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "revoke"
+                  ]
+                },
+                "description": "Approver. Needs a reason and the certificate number as confirmation. Saves the revocation, a ledger entry and an audit entry together. It can never be undone.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{approverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n  \"status\": \"Revoked\",\n  \"certificateNo\": \"DEB-2026-0000001\",\n  \"revokedAt\": \"2026-12-22T04:12:09.4410752+00:00\",\n  \"ledgerSequence\": 2\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify a revoked certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Result is Revoked', () => pm.expect(pm.response.json().result).to.eql('Revoked'));",
+                  "pm.test('Has the date', () => pm.expect(pm.response.json().revokedAt).to.match(/^\\d{4}-\\d{2}-\\d{2}$/));",
+                  "pm.test('Never shows the reason', () => pm.expect(pm.response.text()).to.not.include('wrong student'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo={{certificateNo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verify"
+              ],
+              "query": [
+                {
+                  "key": "certificateNo",
+                  "value": "{{certificateNo}}"
+                }
+              ]
+            },
+            "description": "Anyone. Says Revoked with the date. The reason is never shown to the public.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "The certificate is already revoked.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "revoke"
+                  ]
+                },
+                "description": "The certificate is already revoked.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{approverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/invalid-status\",\n  \"title\": \"Certificate is Revoked, not Issued.\",\n  \"status\": 409\n}"
+            }
+          ]
+        },
+        {
+          "name": "History of the certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const actions = pm.response.json().map(e => e.action);",
+                  "pm.test('Starts with Create and ends with Revoke', () => { pm.expect(actions[0]).to.eql('Create'); pm.expect(actions[actions.length - 1]).to.eql('Revoke'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "history"
+              ]
+            },
+            "description": "Any staff member. Who did what to this certificate and when, oldest first. Private fields are named when they change, but their values are never shown.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "history"
+                  ]
+                },
+                "description": "Any staff member. Who did what to this certificate and when, oldest first. Private fields are named when they change, but their values are never shown.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{issuerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "[\n  {\n    \"occurredAt\": \"2026-12-22T04:02:51.1093714+00:00\",\n    \"userName\": \"Demo Issuer\",\n    \"action\": \"Create\",\n    \"details\": {\n      \"exam\": \"SSC 2025\",\n      \"rollNo\": \"104520\"\n    }\n  },\n  {\n    \"occurredAt\": \"2026-12-22T04:12:09.4410752+00:00\",\n    \"userName\": \"Demo Approver\",\n    \"action\": \"Revoke\",\n    \"details\": {\n      \"certificateNo\": \"DEB-2026-0000001\",\n      \"reason\": \"Issued to the wrong student\",\n      \"ledgerSequence\": 2\n    }\n  }\n]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Ledger",
       "description": "Checks that nobody changed the history of issued certificates.",
       "item": [
         {
@@ -2813,7 +3294,318 @@
       ]
     },
     {
-      "name": "7. Refused requests",
+      "name": "8. Audit log",
+      "item": [
+        {
+          "name": "Newest entries",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has entries', () => pm.expect(pm.response.json().items).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Auditor or Super Admin. Who did what, newest first. The log can only be read: there is no request that changes it.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/audit-logs?page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit-logs"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Auditor or Super Admin. Who did what, newest first. The log can only be read: there is no request that changes it.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{auditorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": 42,\n      \"occurredAt\": \"2026-12-22T04:12:09.4410752+00:00\",\n      \"userId\": \"0e7c4f7b-7d5a-4f42-9a11-5c2f1f3f8a10\",\n      \"userName\": \"Demo Approver\",\n      \"userEmail\": \"approver@certverify.test\",\n      \"action\": \"Revoke\",\n      \"entityType\": \"Certificate\",\n      \"entityId\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n      \"certificateNo\": \"DEB-2026-0000001\",\n      \"details\": {\n        \"certificateNo\": \"DEB-2026-0000001\",\n        \"reason\": \"Issued to the wrong student\",\n        \"ledgerSequence\": 2\n      },\n      \"ipAddress\": \"203.0.113.7\"\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Filter by certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only this certificate', () => pm.response.json().items.forEach(i => pm.expect(i.certificateNo).to.eql(pm.environment.get('certificateNo'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?certificateNo={{certificateNo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "certificateNo",
+                  "value": "{{certificateNo}}"
+                }
+              ]
+            },
+            "description": "Everything done to one certificate.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by person, action and days",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only revocations', () => { pm.expect(pm.response.json().items).to.not.be.empty; pm.response.json().items.forEach(i => pm.expect(i.action).to.eql('Revoke')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?user={{approverEmail}}&action=Revoke&from=2026-01-01&to=2099-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "user",
+                  "value": "{{approverEmail}}"
+                },
+                {
+                  "key": "action",
+                  "value": "Revoke"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2099-12-31"
+                }
+              ]
+            },
+            "description": "`user` is part of a name or email. `from` and `to` are days in Bangladesh time. All filters can be used together.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Export as CSV",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is a CSV file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs.csv?certificateNo={{certificateNo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs.csv"
+              ],
+              "query": [
+                {
+                  "key": "certificateNo",
+                  "value": "{{certificateNo}}"
+                }
+              ]
+            },
+            "description": "The same filters, as a file for a spreadsheet. The export itself is written to the log.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "An action that does not exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?action=Nonsense",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "Nonsense"
+                }
+              ]
+            },
+            "description": "A wrong filter is refused, so that a spelling mistake does not look like an empty log.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "9. Refused requests",
       "description": "Requests that must fail: the security and the validation rules. Run folders 2 and 3 first. Errors use Problem Details (RFC 9457).",
       "item": [
         {
@@ -3066,6 +3858,104 @@
               "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"traceId\": \"00-a6045797e642efeb2b07c5efee9409f0-70bdbb794554d05d-00\"\n}"
             }
           ]
+        },
+        {
+          "name": "Wrong role reads the audit log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ]
+            },
+            "description": "An Issuer may not read the audit log.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wrong role revokes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "An Issuer may not revoke.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
         },
         {
           "name": "Wrong fields",

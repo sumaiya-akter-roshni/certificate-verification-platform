@@ -144,20 +144,6 @@ public class VerifyQrTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(VerificationResult.Tampered, entry.Result);
     }
 
-    [Fact]
-    public async Task A_revoked_certificate_is_Revoked()
-    {
-        var issued = await IssuedAsync();
-        await api.TamperAsync(async db =>
-        {
-            db.Revocations.Add(new Revocation { Id = Guid.NewGuid(), CertificateId = issued.Id, Reason = "Reason", RevokedById = issued.ApproverId, RevokedAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
-            await db.Certificates.Where(c => c.Id == issued.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CertificateStatus.Revoked));
-        });
-
-        Assert.Equal("Revoked", Result(await VerifyAsync(new { payload = issued.QrText })));
-    }
-
     [Theory]
     [InlineData("")]
     [InlineData("hello")]
