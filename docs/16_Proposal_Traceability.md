@@ -213,7 +213,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 305 test cases in five .NET projects and 39 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Rules, API, database, security, the four results | **Done** | 355 test cases in five .NET projects and 39 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
 | Run on every change | **Open** | By hand today. [#30] |
 | Browsers, phones, screen sizes | **Open** | By hand today. No story |
 
