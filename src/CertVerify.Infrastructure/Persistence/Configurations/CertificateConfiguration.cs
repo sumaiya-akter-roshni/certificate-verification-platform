@@ -11,6 +11,9 @@ namespace CertVerify.Infrastructure.Persistence.Configurations;
 
 internal sealed class CertificateConfiguration : IEntityTypeConfiguration<Certificate>
 {
+    /// <summary>The name EF Core gives this index anyway; written out because <see cref="SaveChangesExtensions"/> needs it.</summary>
+    public const string RollPerExamIndex = "IX_Certificates_ExamId_RollNo";
+
     public void Configure(EntityTypeBuilder<Certificate> builder)
     {
         builder.ToTable("Certificates", table =>
@@ -46,7 +49,7 @@ internal sealed class CertificateConfiguration : IEntityTypeConfiguration<Certif
 
         builder.HasIndex(c => c.CertificateNo).IsUnique();
         builder.HasIndex(c => c.VerificationToken).IsUnique();
-        builder.HasIndex(c => new { c.ExamId, c.RollNo }).IsUnique(); // R1
+        builder.HasIndex(c => new { c.ExamId, c.RollNo }).IsUnique().HasDatabaseName(RollPerExamIndex); // R1
         builder.HasIndex(c => new { c.Status, c.CreatedAt });
         builder.HasIndex(c => c.BulkUploadId);
 

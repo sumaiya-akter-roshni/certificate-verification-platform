@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>a6d4ea98-8ab9-49e8-9784-0d937ae496a4</UserSecretsId>
+    <!-- The free host gives 256 MB. The server collector keeps a heap per processor core; this one keeps one. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,7 +20,6 @@
     <ProjectReference Include="..\CertVerify.WebDefaults\CertVerify.WebDefaults.csproj" />
     <ProjectReference Include="..\CertVerify.Application\CertVerify.Application.csproj" />
     <ProjectReference Include="..\CertVerify.Infrastructure\CertVerify.Infrastructure.csproj" />
-    <ProjectReference Include="..\CertVerify.Verification\CertVerify.Verification.csproj" />
   </ItemGroup>
 
 </Project>

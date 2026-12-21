@@ -21,11 +21,11 @@ public sealed class DraftFieldsValidator : AbstractValidator<DraftFields>
 
         RuleFor(c => c.RollNo)
             .NotEmpty().WithMessage("Enter the roll number.")
-            .Matches(@"^\d{1,20}$").WithMessage("Roll number has digits only (up to 20).");
+            .Matches(@"^[0-9]{1,20}$").WithMessage("Roll number has digits only (up to 20).");
 
         RuleFor(c => c.RegistrationNo)
             .NotEmpty().WithMessage("Enter the registration number.")
-            .Matches(@"^\d{1,20}$").WithMessage("Registration number has digits only (up to 20).");
+            .Matches(@"^[0-9]{1,20}$").WithMessage("Registration number has digits only (up to 20).");
 
         RuleFor(c => c.StudentGroup)
             .NotEmpty().WithMessage("Choose the group.")

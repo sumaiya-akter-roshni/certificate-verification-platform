@@ -49,7 +49,7 @@ public sealed class UpdateDraftHandler(
         {
             await audit.WriteAsync(new AuditEntry(AuditActions.Update, AuditEntities.Certificate, id.ToString(), new { changes }), cancellationToken);
         }
-        catch (UniqueConstraintException e) when (e.ConstraintName == DraftChecks.DuplicateRollConstraint)
+        catch (UniqueConstraintException e) when (e.ConstraintName == UniqueRules.RollPerExam)
         {
             return DraftChecks.Duplicate(exam!, certificate.RollNo);
         }

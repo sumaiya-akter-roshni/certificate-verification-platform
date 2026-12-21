@@ -102,6 +102,26 @@ test("the home page explains the platform and leads to the staff sign-in", async
   await expect(page.getByText("student project")).toHaveCount(0); // only the demo has the banner
 });
 
+test("a slow answer says that the server is waking up", async ({ page }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.clock.install();
+  await page.route("**/api/**", async (route) => {
+    await answered;
+    await route.fulfill({ json: authentic });
+  });
+  await page.goto("/v/AbC");
+  await expect(page.getByText("Checking the certificate…")).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByText(/The server is waking up/)).toBeVisible();
+  answer();
+
+  await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+});
+
 test("too many checks", async ({ page }) => {
   await answerWith(page, {}, 429);
   await page.goto("/v/AbC");

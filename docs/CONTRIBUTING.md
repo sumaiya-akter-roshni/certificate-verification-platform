@@ -97,6 +97,7 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | `RateLimits:SessionPerMinute` | no | 60 | Refresh and logout requests per address |
 | `RateLimits:TotalPerMinute` | no | 600 | All requests per address |
 | `Ledger:CheckEveryNight` | no | true | Run the nightly ledger check inside the API |
+| `Database:StartupRetries` | no | 3 | How often the start tries the database again, after 2, 4 and 8 seconds, before it goes on without it |
 | `ReverseProxy:KnownNetworks` | behind a proxy on another machine | only this machine | Networks whose `X-Forwarded-For` is believed |
 | `AUTOMAPPER_LICENSE_KEY` (environment only) | no | a warning in the log | Licence key of AutoMapper |
 

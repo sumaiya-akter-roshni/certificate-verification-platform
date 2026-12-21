@@ -140,7 +140,7 @@ public sealed class InstitutionFieldsValidator : AbstractValidator<InstitutionFi
 
         RuleFor(f => f.Eiin)
             .NotEmpty().WithMessage("Enter the EIIN.")
-            .Matches(@"^\s*\d{6}\s*$").WithMessage("The EIIN has 6 digits.");
+            .Matches(@"^\s*[0-9]{6}\s*$").WithMessage("The EIIN has 6 digits.");
         RuleFor(f => f.Name)
             .NotEmpty().WithMessage("Enter the name.")
             .MaximumLength(200).WithMessage("The name is too long.");

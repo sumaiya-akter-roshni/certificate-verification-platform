@@ -1,3 +1,4 @@
+using System.Data.Common;
 using CertVerify.Domain.Signing;
 using CertVerify.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,40 @@ namespace CertVerify.Infrastructure.Signing;
 /// </summary>
 public static class SigningKeyRegistration
 {
+    /// <summary>
+    /// <see cref="RegisterSigningKeyAsync"/>, tried again while the database does not answer: on the free host it may
+    /// still be waking up. If it never answers, the API starts anyway, so it can answer once the database is back.
+    /// A key that does not match the registered one still stops the start.
+    /// </summary>
+    /// <param name="retries">How often to try again, after 2, 4, 8… seconds.</param>
+    public static async Task RegisterSigningKeyWhenTheDatabaseAnswersAsync(this IServiceProvider services, int retries, CancellationToken cancellationToken = default)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await services.RegisterSigningKeyAsync(cancellationToken);
+                return;
+            }
+            catch (Exception error) when (IsDatabaseUnavailable(error))
+            {
+                var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SigningKeyRegistration));
+                if (attempt >= retries)
+                {
+                    logger.LogError(error, "The database did not answer, so the signing key was not checked. A new key is registered at the next start.");
+                    return;
+                }
+
+                var wait = TimeSpan.FromSeconds(2 << attempt);
+                logger.LogWarning("The database did not answer. Trying again in {Wait}.", wait);
+                await Task.Delay(wait, cancellationToken);
+            }
+        }
+    }
+
+    private static bool IsDatabaseUnavailable(Exception error) =>
+        error is DbException or TimeoutException || error.InnerException is DbException or TimeoutException;
+
     public static async Task RegisterSigningKeyAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();

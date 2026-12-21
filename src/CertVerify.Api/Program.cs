@@ -79,5 +79,5 @@ if (app.Environment.IsDevelopment())
 {
     await app.SeedStaffAsync();
 }
-await app.Services.RegisterSigningKeyAsync();
+await app.Services.RegisterSigningKeyWhenTheDatabaseAnswersAsync(app.Configuration.GetValue("Database:StartupRetries", 3));
 app.Run();

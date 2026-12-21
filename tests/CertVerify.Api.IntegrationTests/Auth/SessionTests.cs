@@ -1,7 +1,9 @@
 using System.Net;
 using CertVerify.Api.IntegrationTests.Support;
+using CertVerify.Application.Auditing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 
 namespace CertVerify.Api.IntegrationTests.Auth;
 
@@ -21,6 +23,7 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.NotEqual(firstRefresh, secondRefresh);
         Assert.Equal(HttpStatusCode.OK, (await client.MeAsync(await AuthClient.AccessTokenAsync(refreshed))).StatusCode);
 
+        await ReplacedLongAgoAsync(user);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(firstRefresh)).StatusCode);
     }
 
@@ -31,10 +34,52 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
         var client = api.CreateHttpsClient();
         var (_, stolen) = await client.SignInAsync(user);
         var current = AuthClient.RefreshTokenFrom(await client.RefreshAsync(stolen))!;
+        await ReplacedLongAgoAsync(user);
 
         await client.RefreshAsync(stolen);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(current)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_same_token_again_at_once_is_a_reload_and_ends_nothing()
+    {
+        // A reload while the first answer is still on its way, often while the server wakes up, sends the old cookie again.
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var (_, first) = await client.SignInAsync(user);
+        Assert.Equal(HttpStatusCode.OK, (await client.RefreshAsync(first)).StatusCode);
+
+        var again = await client.RefreshAsync(first);
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.RefreshAsync(AuthClient.RefreshTokenFrom(again)!)).StatusCode);
+        Assert.False(await api.QueryAsync(db => db.AuditLogs.AnyAsync(a => a.Action == AuditActions.RefreshTokenReused && a.EntityId == user.Id.ToString())));
+    }
+
+    [Fact]
+    public async Task Two_calls_with_the_same_token_at_the_same_moment_both_get_tokens()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var (_, refresh) = await client.SignInAsync(user);
+
+        var answers = await Task.WhenAll(client.RefreshAsync(refresh), client.RefreshAsync(refresh));
+
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.StatusCode));
+    }
+
+    [Fact]
+    public async Task An_old_token_is_theft_once_its_replacement_was_used_even_at_once()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var (_, stolen) = await client.SignInAsync(user);
+        var second = AuthClient.RefreshTokenFrom(await client.RefreshAsync(stolen))!;
+        var third = AuthClient.RefreshTokenFrom(await client.RefreshAsync(second))!;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(stolen)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(third)).StatusCode);
     }
 
     [Fact]
@@ -105,4 +150,9 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         Assert.Equal([HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests], answers);
     }
+
+    /// <summary>Makes every replaced token of the person look as if it was replaced a minute ago, after the grace time.</summary>
+    private Task ReplacedLongAgoAsync(TestUser user) => api.QueryAsync(db => db.RefreshTokens
+        .Where(t => t.UserId == user.Id && t.RevokedAt != null)
+        .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, DateTimeOffset.UtcNow.AddMinutes(-1))));
 }

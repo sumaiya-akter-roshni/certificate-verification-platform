@@ -22,7 +22,7 @@ Look at these every morning:
 
 <!-- /AUTO-GENERATED -->
 
-The API also answers `GET /health` with `Healthy`. Docker asks it every 10 seconds. The answer only means that the program runs: it does not test the database. The address is not open to the internet.
+The API also answers `GET /health` with `Healthy`. Docker asks it every 10 seconds. It also tests the database: when the database does not answer, it says `Unhealthy` with status 503. The address is not open to the internet.
 
 ## 2. Alarms
 

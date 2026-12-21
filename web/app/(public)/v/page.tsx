@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { headingFor, VerifyResultView } from "@/components/verify-result";
 import { verifyByLink, type VerifyOutcome } from "@/lib/api";
+import { useIsSlow, WAKING_UP } from "@/lib/use-is-slow";
 
 /** The page a QR code opens: /v/{token}. The API sends this one file for every token. */
 export default function QrResultPage() {
   const [outcome, setOutcome] = useState<VerifyOutcome>();
+  const isSlow = useIsSlow(!outcome);
 
   useEffect(() => {
     let isCurrent = true;
@@ -36,7 +38,10 @@ export default function QrResultPage() {
         {outcome ? (
           <VerifyResultView outcome={outcome} invalidHint="Check that the QR code or link is complete." />
         ) : (
-          <p className="py-8 text-muted">Checking the certificate…</p>
+          <div className="py-8 text-muted">
+            <p>Checking the certificate…</p>
+            {isSlow && <p className="mt-2">{WAKING_UP}</p>}
+          </div>
         )}
       </div>
       <Link href="/" className="button-outline mt-4">Verify another certificate</Link>

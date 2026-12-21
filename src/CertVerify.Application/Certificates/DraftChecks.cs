@@ -12,8 +12,6 @@ public sealed class DraftChecks(
     ICertificateRepository certificates,
     TimeProvider clock)
 {
-    public const string DuplicateRollConstraint = "IX_Certificates_ExamId_RollNo";
-
     /// <summary>Returns the exam when every rule passes, or the failure to send back.</summary>
     /// <param name="existingId">The draft being edited, so its own roll is not counted as a duplicate.</param>
     public async Task<(ExamItem? Exam, DraftResult? Failure)> RunAsync(DraftFields fields, Guid? existingId, CancellationToken cancellationToken)
