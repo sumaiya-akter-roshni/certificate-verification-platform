@@ -44,6 +44,7 @@ Read these on GitHub (click to open):
 | 09 | [Security checklist](docs/09_Security_Checklist.md) |
 | 10 | [Backup and restore](docs/10_Backup_and_Restore.md) |
 | 12 | [Deployment with Docker](docs/12_Deployment.md) |
+| 13 | [Postman collection](docs/13_Postman.md) |
 
 Download these and open them on your computer (GitHub cannot preview them):
 
@@ -66,6 +67,8 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 Public site: https://localhost. Admin portal: https://admin.localhost. The browser warns about the self-made certificate. Accounts, demo steps and problems: [Deployment with Docker](docs/12_Deployment.md).
+
+To test the API, import the two files in [postman](postman) into Postman: [guide](docs/13_Postman.md).
 
 ## Run locally for development
 
