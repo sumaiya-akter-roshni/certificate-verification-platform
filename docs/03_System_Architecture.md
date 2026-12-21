@@ -464,7 +464,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Threat | Protection |
 |---|---|
 | Fake certificate made from scratch | It has no valid signature. Only the Board's private key can sign, and only the approve flow uses it. |
-| Someone edits a certificate in the database | The API re-checks the signature on every verification, so a changed name or GPA is Tampered. A changed status is found by the nightly check. The database also refuses changes to an issued certificate (trigger R5). |
+| Someone edits a certificate in the database | The API re-checks the signature on every verification, so a changed name or GPA is Tampered. A changed status is Tampered too, because every public check compares it with the ledger. The database also refuses changes to an issued certificate (trigger R5). |
 | Someone edits or deletes ledger history | The app's database user cannot `UPDATE` or `DELETE` the ledger tables (append-only, rule R6). The nightly check detects any broken hash. |
 | One staff member issues a fake certificate alone | Maker–checker: two different people must act, checked in code and in the database (rule R2). |
 | Stolen staff password | 2FA, account lockout after 5 failed logins for 15 minutes, a 15-minute access token, refresh tokens stored only as hashes, and each 2FA code works once. |
