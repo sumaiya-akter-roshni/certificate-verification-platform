@@ -42,6 +42,7 @@ Read these on GitHub (click to open):
 | 05 | [API design](docs/05_API_Design.md) |
 | 06 | [Development workflow, Definition of Done, testing](docs/06_Development_Workflow.md) |
 | 09 | [Security checklist](docs/09_Security_Checklist.md) |
+| 10 | [Backup and restore](docs/10_Backup_and_Restore.md) |
 
 Download these and open them on your computer (GitHub cannot preview them):
 
@@ -122,7 +123,7 @@ dotnet run --project src/CertVerify.Worker
 
 Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
 
-The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's address to `ForwardedHeadersOptions.KnownProxies`.
+The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
 
 To change the schema, edit the entity or its configuration, then add a migration:
 
@@ -136,6 +137,7 @@ The migration also creates the `certverify_app` database role. It can read and a
 |---|---|
 | `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, PublicPortal |
 | `tests/` | One test project per layer, plus API integration tests |
+| `deploy/` | Database backup and restore scripts |
 
 The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI workload.
 

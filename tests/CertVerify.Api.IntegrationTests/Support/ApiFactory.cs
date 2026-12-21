@@ -24,6 +24,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
     private int _userCounter;
 
+    /// <summary>The database server itself, for tests that run scripts on it.</summary>
+    public PostgreSqlContainer Postgres => _postgres;
+
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
