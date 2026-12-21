@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using CertVerify.Api.Auditing;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Certificates;
+using CertVerify.Api.Dashboard;
 using CertVerify.Api.Ledger;
 using CertVerify.Api.Mapping;
 using CertVerify.Api.MasterData;
@@ -69,6 +70,7 @@ app.MapMasterDataEndpoints();
 app.MapCertificateEndpoints();
 app.MapLedgerEndpoints();
 app.MapAuditLogEndpoints();
+app.MapDashboardEndpoints();
 app.MapPublicVerifyEndpoints();
 
 if (app.Environment.IsDevelopment())

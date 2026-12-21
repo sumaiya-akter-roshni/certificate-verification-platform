@@ -1,6 +1,7 @@
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Certificates;
+using CertVerify.Application.Dashboard;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
@@ -8,6 +9,7 @@ using CertVerify.Application.PublicVerify;
 using CertVerify.Application.Ledger;
 using CertVerify.Application.Signing;
 using CertVerify.Infrastructure.Certificates;
+using CertVerify.Infrastructure.Dashboard;
 using CertVerify.Infrastructure.Documents;
 using CertVerify.Infrastructure.Email;
 using CertVerify.Infrastructure.Ledger;
@@ -60,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<ICertificateNumbers, CertificateNumbers>();
         services.AddScoped<ILedgerWriter, LedgerWriter>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
+        services.AddScoped<IDashboardReader, DashboardReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddOptions<SigningOptions>()
             .Bind(configuration.GetSection(SigningOptions.SectionName))

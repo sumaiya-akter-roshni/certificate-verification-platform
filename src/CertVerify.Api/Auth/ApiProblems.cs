@@ -1,3 +1,6 @@
+using System.Text.Json;
+using FluentValidation.Results;
+
 namespace CertVerify.Api.Auth;
 
 /// <summary>Problem Details answers (docs/05_API_Design.md section 6). <c>type</c> is stable; the staff pages switch on it.</summary>
@@ -33,6 +36,11 @@ internal static class ApiProblems
             title: "Some fields are not valid.",
             type: TypeBase + "validation",
             statusCode: StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>The same, for a validator that says no.</summary>
+    public static IResult Validation(ValidationResult result) => Validation(result.Errors
+        .GroupBy(e => JsonNamingPolicy.CamelCase.ConvertName(e.PropertyName))
+        .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
 
     public static IResult NotFound(string title) =>
         Problem("not-found", title, StatusCodes.Status404NotFound);

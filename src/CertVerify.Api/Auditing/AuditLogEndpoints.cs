@@ -77,13 +77,6 @@ internal static class AuditLogEndpoints
 
     private static string Line(params string?[] cells) => string.Join(',', cells.Select(CsvCell.Text));
 
-    private static IResult? Problem(AuditLogFilter filter, IValidator<AuditLogFilter> validator)
-    {
-        var result = validator.Validate(filter);
-        return result.IsValid
-            ? null
-            : ApiProblems.Validation(result.Errors
-                .GroupBy(e => JsonNamingPolicy.CamelCase.ConvertName(e.PropertyName))
-                .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray()));
-    }
+    private static IResult? Problem(AuditLogFilter filter, IValidator<AuditLogFilter> validator) =>
+        validator.Validate(filter) is { IsValid: false } invalid ? ApiProblems.Validation(invalid) : null;
 }

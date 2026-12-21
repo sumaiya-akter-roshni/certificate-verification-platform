@@ -9,6 +9,7 @@ using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Users;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CertVerify.Api.Certificates;
@@ -16,6 +17,10 @@ namespace CertVerify.Api.Certificates;
 /// <summary>Certificate endpoints (docs/05_API_Design.md section 2.4).</summary>
 internal static class CertificateEndpoints
 {
+    /// <param name="Status">Draft, PendingApproval, Issued or Revoked.</param>
+    /// <param name="Search">Part of the number or name, or the start of the roll or registration number.</param>
+    public sealed record ListQuery(string? Status, string? Search, Guid? ExamId, int? Year, Guid? InstitutionId, int? Page, int? PageSize);
+
     public sealed record StatusResponse(Guid Id, CertificateStatus Status);
 
     public sealed record ApprovedResponse(Guid Id, CertificateStatus Status, string CertificateNo, DateTimeOffset IssuedAt, string KeyId, long LedgerSequence);
@@ -35,7 +40,7 @@ internal static class CertificateEndpoints
     {
         var group = app.MapGroup("/api/v1/certificates").WithTags("Certificates").RequireAuthorization();
 
-        group.MapGet("", ListAsync).WithSummary("List, newest first. status: Draft, PendingApproval, Issued or Revoked").Produces<PagedResult<CertificateSummary>>();
+        group.MapGet("", ListAsync).WithSummary("Search and filter, newest first. status: Draft, PendingApproval, Issued or Revoked").Produces<PagedResult<CertificateSummary>>();
         group.MapGet("/{id:guid}", GetAsync).WithSummary("One certificate. The ETag header is needed to edit it").Produces<CertificateDetails>();
         group.MapGet("/{id:guid}/history", HistoryAsync).WithSummary("Who did what to this certificate and when, oldest first").Produces<IReadOnlyList<HistoryResponse>>();
         group.MapPost("", CreateDraftAsync).RequireAuthorization(StaffRoles.Issuer).WithSummary("Issuer: create a draft").Produces<StatusResponse>(StatusCodes.Status201Created);
@@ -51,23 +56,30 @@ internal static class CertificateEndpoints
         return app;
     }
 
-    private static async Task<IResult> ListAsync(string? status, int? page, int? pageSize, ICertificateReader reader, CancellationToken ct)
+    private static async Task<IResult> ListAsync(
+        [AsParameters] ListQuery query, IValidator<CertificateFilter> validator, ICertificateReader reader, CancellationToken ct)
     {
-        CertificateStatus? filter = null;
-        if (!string.IsNullOrEmpty(status))
+        CertificateStatus? status = null;
+        if (!string.IsNullOrEmpty(query.Status))
         {
-            if (!Enum.GetNames<CertificateStatus>().Contains(status, StringComparer.OrdinalIgnoreCase))
+            if (!Enum.GetNames<CertificateStatus>().Contains(query.Status, StringComparer.OrdinalIgnoreCase))
             {
                 return ApiProblems.Validation(new Dictionary<string, string[]>
                 {
                     ["status"] = ["Status must be Draft, PendingApproval, Issued or Revoked."],
                 });
             }
-            filter = Enum.Parse<CertificateStatus>(status, ignoreCase: true);
+            status = Enum.Parse<CertificateStatus>(query.Status, ignoreCase: true);
         }
 
-        var (p, size) = PagedResult<CertificateSummary>.Clamp(page, pageSize);
-        return TypedResults.Ok(await reader.ListAsync(filter, p, size, ct));
+        var filter = new CertificateFilter(status, query.Search, query.ExamId, query.Year, query.InstitutionId);
+        if (validator.Validate(filter) is { IsValid: false } invalid)
+        {
+            return ApiProblems.Validation(invalid);
+        }
+
+        var (page, size) = PagedResult<CertificateSummary>.Clamp(query.Page, query.PageSize);
+        return TypedResults.Ok(await reader.ListAsync(filter, page, size, ct));
     }
 
     private static async Task<IResult> GetAsync(Guid id, ICertificateReader reader, HttpContext http, CancellationToken ct)

@@ -63,6 +63,14 @@ internal static class LedgerEndpoints
             : ApiProblems.NotFound("The ledger has no such entry.");
     }
 
+    /// <param name="check">Null when the ledger was never checked.</param>
+    public static LedgerStatus StatusOf(LedgerCheck? check) => check switch
+    {
+        null => LedgerStatus.NotChecked,
+        { IsHealthy: true } => LedgerStatus.Healthy,
+        _ => LedgerStatus.Broken,
+    };
+
     private static LedgerHealthResponse ToResponse(LedgerCheck? check, IMapper mapper) => check is null
         ? new(LedgerStatus.NotChecked, null, 0, null, null)
         : mapper.Map<LedgerHealthResponse>(check);
