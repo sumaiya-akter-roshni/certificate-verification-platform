@@ -1,3 +1,5 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using CertVerify.Application.Common;
 using CertVerify.Application.MasterData;
 using CertVerify.Infrastructure.Persistence;
@@ -5,18 +7,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CertVerify.Infrastructure.MasterData;
 
-internal sealed class MasterDataReader(CertVerifyDbContext db) : IMasterDataReader
+internal sealed class MasterDataReader(CertVerifyDbContext db, IMapper mapper) : IMasterDataReader
 {
     public async Task<IReadOnlyList<ExamItem>> ListExamsAsync(CancellationToken cancellationToken = default) =>
         await db.Exams.AsNoTracking()
             .OrderByDescending(e => e.Year).ThenBy(e => e.Type)
-            .Select(e => new ExamItem(e.Id, e.Type, e.Year, e.DisplayName))
+            .ProjectTo<ExamItem>(mapper.ConfigurationProvider)
             .ToListAsync(cancellationToken);
 
     public Task<ExamItem?> FindExamAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Exams.AsNoTracking()
             .Where(e => e.Id == id)
-            .Select(e => new ExamItem(e.Id, e.Type, e.Year, e.DisplayName))
+            .ProjectTo<ExamItem>(mapper.ConfigurationProvider)
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<PagedResult<InstitutionItem>> SearchInstitutionsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
@@ -32,7 +34,7 @@ internal sealed class MasterDataReader(CertVerifyDbContext db) : IMasterDataRead
         var items = await query
             .OrderBy(i => i.Name).ThenBy(i => i.Eiin)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(i => new InstitutionItem(i.Id, i.Eiin, i.Name, i.District))
+            .ProjectTo<InstitutionItem>(mapper.ConfigurationProvider)
             .ToListAsync(cancellationToken);
         return new PagedResult<InstitutionItem>(items, page, pageSize, total);
     }
@@ -40,7 +42,7 @@ internal sealed class MasterDataReader(CertVerifyDbContext db) : IMasterDataRead
     public Task<InstitutionItem?> FindInstitutionAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Institutions.AsNoTracking()
             .Where(i => i.Id == id)
-            .Select(i => new InstitutionItem(i.Id, i.Eiin, i.Name, i.District))
+            .ProjectTo<InstitutionItem>(mapper.ConfigurationProvider)
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> IsActiveInstitutionAsync(Guid id, CancellationToken cancellationToken = default) =>

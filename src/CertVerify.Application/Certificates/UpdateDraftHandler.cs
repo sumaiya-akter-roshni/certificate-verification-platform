@@ -1,3 +1,4 @@
+using AutoMapper;
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Certificates;
@@ -10,6 +11,7 @@ public sealed class UpdateDraftHandler(
     ICertificateRepository certificates,
     IAuditLog audit,
     ICurrentUser currentUser,
+    IMapper mapper,
     TimeProvider clock)
 {
     /// <param name="expectedVersion">The version the user opened (the ETag sent back in If-Match).</param>
@@ -35,7 +37,7 @@ public sealed class UpdateDraftHandler(
         }
 
         var before = Snapshot(certificate);
-        DraftChecks.Apply(fields, certificate);
+        mapper.Map(fields, certificate);
         var changes = Changes(before, Snapshot(certificate));
         if (changes.Count == 0)
         {

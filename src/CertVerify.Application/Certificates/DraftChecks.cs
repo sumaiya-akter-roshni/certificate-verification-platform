@@ -51,21 +51,6 @@ public sealed class DraftChecks(
         return (exam, null);
     }
 
-    /// <summary>Copies the (already checked) fields onto the certificate.</summary>
-    public static void Apply(DraftFields fields, Certificate certificate)
-    {
-        certificate.ExamId = fields.ExamId!.Value;
-        certificate.InstitutionId = fields.InstitutionId!.Value;
-        certificate.RollNo = fields.RollNo!.Trim();
-        certificate.RegistrationNo = fields.RegistrationNo!.Trim();
-        certificate.StudentGroup = Enum.Parse<StudentGroup>(fields.StudentGroup!.Trim(), ignoreCase: true);
-        certificate.Gpa = fields.Gpa!.Value;
-        certificate.StudentName = fields.StudentName!.Trim();
-        certificate.FatherName = fields.FatherName!.Trim();
-        certificate.MotherName = fields.MotherName!.Trim();
-        certificate.DateOfBirth = fields.DateOfBirth!.Value;
-    }
-
     public static DraftResult Duplicate(ExamItem exam, string rollNo) =>
         new(DraftStatus.DuplicateRoll, Message: $"{exam.DisplayName} roll {rollNo} already exists.");
 

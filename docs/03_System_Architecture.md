@@ -133,11 +133,13 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 | Layer | Contains | Depends on |
 |---|---|---|
 | Domain | `Certificate`, `Revocation`, `LedgerEntry`, enums, and the rules that never change: a draft can be submitted only by its creator, the approver cannot be the creator, an issued certificate cannot be edited. | Nothing |
-| Application | One class per use case: `CreateDraft`, `SubmitDraft`, `ApproveCertificate`, `RejectCertificate`, `RevokeCertificate`, `VerifyCertificate`, `ImportBulkFile`, and so on. Interfaces such as `ISigningService`, `ICertificateRepository`, `IFileStore`. FluentValidation validators. | Domain, Verification |
+| Application | One class per use case: `CreateDraft`, `SubmitDraft`, `ApproveCertificate`, `RejectCertificate`, `RevokeCertificate`, `VerifyCertificate`, `ImportBulkFile`, and so on. Interfaces such as `ISigningService`, `ICertificateRepository`, `IFileStore`. FluentValidation validators. The DTOs and the AutoMapper profiles that turn models into DTOs (`Mapping/`). | Domain, Verification |
 | Infrastructure | The real implementations of those interfaces: EF Core `DbContext` and migrations, `KeyVaultSigningService`, `FileKeySigningService` (development), QRCoder, PDF generator, MinIO client, Hangfire jobs. | Application |
-| Api | HTTP endpoints, JWT setup, role policies, rate limiter, global error handler (ProblemDetails), Swagger. | Application, Infrastructure |
+| Api | HTTP endpoints, their request and response DTOs and AutoMapper profile, JWT setup, role policies, rate limiter, global error handler (ProblemDetails), Swagger. | Application, Infrastructure |
 | Verification | The code that builds the canonical JSON, hashes it and checks a signature. | Nothing |
 | WebDefaults | Security headers, HSTS and proxy settings shared by the API and both portals. | Nothing |
+
+**DTO mapping:** the API never sends a model. AutoMapper builds the DTOs from the profiles in `CertVerify.Application/Mapping` and `CertVerify.Api/Mapping`; database reads use `ProjectTo`, so the SQL reads only the columns the DTO needs. Two things are still written by hand on purpose: the signed payload and the public certificate read back from it, because every signed field must be chosen one by one.
 
 **Why a separate Verification library:** the API and the mobile app must build the canonical JSON in exactly the same way, or the hashes will differ and real certificates will show as Tampered. Putting this code in one shared library, used by both, removes that risk.
 

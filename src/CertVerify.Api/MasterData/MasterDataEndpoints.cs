@@ -1,3 +1,4 @@
+using AutoMapper;
 using CertVerify.Application.Common;
 using CertVerify.Application.MasterData;
 
@@ -12,9 +13,8 @@ internal static class MasterDataEndpoints
     {
         var group = app.MapGroup("/api/v1").WithTags("Master data").RequireAuthorization();
 
-        group.MapGet("/exams", async (IMasterDataReader reader, CancellationToken ct) =>
-            TypedResults.Ok((await reader.ListExamsAsync(ct))
-                .Select(e => new ExamResponse(e.Id, e.Type.ToString().ToUpperInvariant(), e.Year, e.DisplayName))));
+        group.MapGet("/exams", async (IMasterDataReader reader, IMapper mapper, CancellationToken ct) =>
+            TypedResults.Ok(mapper.Map<IReadOnlyList<ExamResponse>>(await reader.ListExamsAsync(ct))));
 
         group.MapGet("/institutions", async (string? search, int? page, int? pageSize, IMasterDataReader reader, CancellationToken ct) =>
         {

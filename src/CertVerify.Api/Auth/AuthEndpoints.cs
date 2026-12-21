@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AutoMapper;
 using CertVerify.Application.Auth;
 using CertVerify.Api.Setup;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -40,12 +41,12 @@ internal static class AuthEndpoints
     private static async Task<IResult> VerifyTwoFactorAsync(TwoFactorRequest request, IAuthService auth, HttpResponse response, CancellationToken ct) =>
         TokensOrProblem(await auth.VerifyTwoFactorAsync(request.ChallengeToken ?? "", request.Code ?? "", ct), response);
 
-    private static async Task<IResult> GetTwoFactorSetupAsync(SetupTokenRequest request, IAuthService auth, CancellationToken ct)
+    private static async Task<IResult> GetTwoFactorSetupAsync(SetupTokenRequest request, IAuthService auth, IMapper mapper, CancellationToken ct)
     {
         var setup = await auth.GetTwoFactorSetupAsync(request.SetupToken ?? "", ct);
         return setup is null
             ? ApiProblems.SessionExpired()
-            : TypedResults.Ok(new TwoFactorSetupResponse(setup.SharedKey, setup.AuthenticatorUri));
+            : TypedResults.Ok(mapper.Map<TwoFactorSetupResponse>(setup));
     }
 
     private static async Task<IResult> EnableTwoFactorAsync(EnableTwoFactorRequest request, IAuthService auth, HttpResponse response, CancellationToken ct) =>
@@ -68,7 +69,7 @@ internal static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> MeAsync(ClaimsPrincipal user, IAuthService auth, CancellationToken ct)
+    private static async Task<IResult> MeAsync(ClaimsPrincipal user, IAuthService auth, IMapper mapper, CancellationToken ct)
     {
         if (!Guid.TryParse(user.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
         {
@@ -78,7 +79,7 @@ internal static class AuthEndpoints
         var profile = await auth.GetProfileAsync(userId, ct);
         return profile is null
             ? TypedResults.Unauthorized()
-            : TypedResults.Ok(new MeResponse(profile.Id, profile.FullName, profile.Email, profile.Roles));
+            : TypedResults.Ok(mapper.Map<MeResponse>(profile));
     }
 
     private static IResult TokensOrProblem(AuthResult result, HttpResponse response)
