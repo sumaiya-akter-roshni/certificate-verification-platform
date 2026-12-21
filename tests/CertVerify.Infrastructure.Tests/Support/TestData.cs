@@ -1,3 +1,4 @@
+using CertVerify.Domain.BulkUploads;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
 using CertVerify.Domain.Signing;
@@ -73,7 +74,7 @@ internal static class TestData
     public static SigningKey RetiredKey() => Key(SigningKeyStatus.Retired);
 
     /// <summary>Saves an issued certificate made by one user and approved by another.</summary>
-    public static async Task<Certificate> AddIssuedAsync(CertVerifyDbContext db)
+    public static async Task<Certificate> AddIssuedAsync(CertVerifyDbContext db, string? token = null)
     {
         var maker = await AddUserAsync(db);
         var checker = await AddUserAsync(db);
@@ -82,7 +83,9 @@ internal static class TestData
         var certificate = Draft(maker.Id);
         certificate.Status = CertificateStatus.Issued;
         certificate.CertificateNo = $"DEB-2025-{Next():D7}";
+        certificate.VerificationToken = token ?? $"T{certificate.CertificateNo}";
         certificate.ApprovedById = checker.Id;
+        certificate.SubmittedAt = DateTimeOffset.UtcNow;
         certificate.IssuedAt = DateTimeOffset.UtcNow;
         certificate.PrivateSalt = new byte[16];
         certificate.CanonicalHash = new byte[32];
@@ -92,6 +95,14 @@ internal static class TestData
         db.Certificates.Add(certificate);
         await db.SaveChangesAsync();
         return certificate;
+    }
+
+    public static async Task<Guid> AddBulkUploadAsync(CertVerifyDbContext db, Guid uploadedById)
+    {
+        var upload = new BulkUpload { Id = Guid.NewGuid(), FileName = "a.csv", StoragePath = "a.csv", FileHash = [1], UploadedById = uploadedById };
+        db.BulkUploads.Add(upload);
+        await db.SaveChangesAsync();
+        return upload.Id;
     }
 
     public static async Task<LedgerEntry> AddLedgerEntryAsync(CertVerifyDbContext db)

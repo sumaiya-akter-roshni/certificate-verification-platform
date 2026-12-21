@@ -19,7 +19,7 @@ public enum DraftStatus
 public sealed record DraftResult(
     DraftStatus Status,
     Guid? Id = null,
-    uint? Version = null,
+    ulong? Version = null,
     IReadOnlyDictionary<string, string[]>? Errors = null,
     string? Message = null)
 {

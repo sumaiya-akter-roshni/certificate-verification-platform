@@ -1,12 +1,18 @@
+using System.Text.RegularExpressions;
 using CertVerify.Application.Common;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace CertVerify.Infrastructure.Persistence;
 
-internal static class SaveChangesExtensions
+internal static partial class SaveChangesExtensions
 {
-    private const string UniqueViolation = "23505";
+    private const int DuplicateIndexKey = 2601;
+    private const int DuplicateConstraintKey = 2627;
+
+    // SQL Server names the index only inside the message. The text around it depends on the server's language, the name does not.
+    [GeneratedRegex(@"'((?:IX|PK|AK)_\w+|\w+Index)'")]
+    private static partial Regex IndexName();
 
     /// <summary>
     /// Saves, and turns database refusals into exceptions the Application layer understands:
@@ -22,9 +28,9 @@ internal static class SaveChangesExtensions
         {
             throw new ConcurrencyConflictException(e);
         }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: UniqueViolation } postgres)
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: DuplicateIndexKey or DuplicateConstraintKey } sql)
         {
-            throw new UniqueConstraintException(postgres.ConstraintName ?? "", e);
+            throw new UniqueConstraintException(IndexName().Match(sql.Message).Groups[1].Value, e);
         }
     }
 }

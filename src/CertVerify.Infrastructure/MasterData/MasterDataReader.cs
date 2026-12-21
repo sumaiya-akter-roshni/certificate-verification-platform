@@ -27,7 +27,7 @@ internal sealed class MasterDataReader(CertVerifyDbContext db, IMapper mapper) :
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = "%" + EscapeLike(search.Trim()) + "%";
-            query = query.Where(i => EF.Functions.ILike(i.Name, pattern, "\\") || EF.Functions.ILike(i.Eiin, pattern, "\\"));
+            query = query.Where(i => EF.Functions.Like(i.Name, pattern, "\\") || EF.Functions.Like(i.Eiin, pattern, "\\"));
         }
 
         var total = await query.CountAsync(cancellationToken);
@@ -51,5 +51,6 @@ internal sealed class MasterDataReader(CertVerifyDbContext db, IMapper mapper) :
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)
              .Replace("%", "\\%", StringComparison.Ordinal)
-             .Replace("_", "\\_", StringComparison.Ordinal);
+             .Replace("_", "\\_", StringComparison.Ordinal)
+             .Replace("[", "\\[", StringComparison.Ordinal);
 }

@@ -209,15 +209,15 @@ internal static class CertificateEndpoints
         _ => throw new InvalidOperationException($"No HTTP answer for {result.Status}."),
     };
 
-    private static string ETag(uint version) => $"\"{version.ToString(CultureInfo.InvariantCulture)}\"";
+    private static string ETag(ulong version) => $"\"{version.ToString(CultureInfo.InvariantCulture)}\"";
 
-    private static bool TryReadETag(string header, out uint version)
+    private static bool TryReadETag(string header, out ulong version)
     {
         var value = header.Trim();
         if (value.StartsWith("W/", StringComparison.Ordinal))
         {
             value = value[2..];
         }
-        return uint.TryParse(value.Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out version);
+        return ulong.TryParse(value.Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out version);
     }
 }

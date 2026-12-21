@@ -1,5 +1,6 @@
 # Run once, before the first start. Writes deploy/.env (secrets) and deploy/certs (HTTPS certificate).
 # docker compose -f deploy/setup.yml run --rm setup
+# With demo accounts for Issuer, Approver and Auditor: put DEMO_ACCOUNTS=yes in front.
 name: certverify-setup
 services:
   setup:
@@ -9,4 +10,5 @@ services:
       PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
       ADMIN_HOST: ${ADMIN_HOST:-admin.localhost}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@certverify.test}
+      DEMO_ACCOUNTS: ${DEMO_ACCOUNTS:-}
     volumes: [".:/deploy"]

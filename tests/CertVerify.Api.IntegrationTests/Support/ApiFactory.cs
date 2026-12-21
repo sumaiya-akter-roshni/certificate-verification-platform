@@ -1,16 +1,16 @@
 using CertVerify.Domain.Users;
 using CertVerify.Infrastructure.Identity;
 using CertVerify.Infrastructure.Persistence;
+using CertVerify.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 
 namespace CertVerify.Api.IntegrationTests.Support;
 
-/// <summary>The real API on a real PostgreSQL 16 in Docker.</summary>
+/// <summary>The real API with its own database on a real SQL Server in Docker.</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string TestSigningKey = "test-only-signing-key-0123456789-abcdefghij";
@@ -21,29 +21,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public static System.Security.Cryptography.ECDsa CertificateKey { get; } =
         System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
     private int _userCounter;
 
-    /// <summary>The database server itself, for tests that run scripts on it.</summary>
-    public PostgreSqlContainer Postgres => _postgres;
+    public TestDatabase Database { get; private set; } = default!;
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync();
-        await using var db = new CertVerifyDbContext(
-            new DbContextOptionsBuilder<CertVerifyDbContext>().UseNpgsql(_postgres.GetConnectionString()).Options);
-        await db.Database.MigrateAsync();
-    }
+    public async Task InitializeAsync() => Database = await TestSqlServer.NewDatabaseAsync();
 
-    async Task IAsyncLifetime.DisposeAsync()
-    {
-        await base.DisposeAsync();
-        await _postgres.DisposeAsync();
-    }
+    Task IAsyncLifetime.DisposeAsync() => base.DisposeAsync().AsTask();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:CertVerify", _postgres.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:CertVerify", Database.Application);
         builder.UseSetting("Jwt:SigningKey", TestSigningKey);
         builder.UseSetting("RateLimits:LoginPerMinute", "1000");
         builder.UseSetting("RateLimits:PublicPerMinute", "1000");
@@ -88,16 +76,30 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>
-    /// Changes the database the way an attacker with full database access could: as superuser, with the
-    /// guard triggers switched off for this one transaction.
+    /// Changes the database the way an attacker with the owner's rights could: with the guard trigger switched off.
     /// </summary>
-    public Task TamperAsync(Func<CertVerifyDbContext, Task> change) => QueryAsync(async db =>
+    public async Task TamperAsync(Func<CertVerifyDbContext, Task> change)
     {
+        await using var db = TestSqlServer.CreateContext(Database.Owner);
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = replica");
+        await db.Database.ExecuteSqlRawAsync("DISABLE TRIGGER Certificates_GuardIssued ON Certificates");
         await change(db);
+        await db.Database.ExecuteSqlRawAsync("ENABLE TRIGGER Certificates_GuardIssued ON Certificates");
         await transaction.CommitAsync();
-        return 0;
+    }
+
+    /// <summary>
+    /// The same for ledger rows. SQL Server never changes a row of an append-only table, so the attacker has to put
+    /// a normal table with the same rows in its place first.
+    /// </summary>
+    public Task TamperLedgerAsync(Func<CertVerifyDbContext, Task> change) => TamperAsync(async db =>
+    {
+        await db.Database.ExecuteSqlRawAsync("""
+            SELECT * INTO CopiedEntries FROM LedgerEntries;
+            DROP TABLE LedgerEntries;
+            EXEC sp_rename 'CopiedEntries', 'LedgerEntries';
+            """);
+        await change(db);
     });
 
     public async Task<T> QueryAsync<T>(Func<CertVerifyDbContext, Task<T>> query)

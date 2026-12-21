@@ -32,8 +32,8 @@ internal sealed class LedgerChecks(CertVerifyDbContext db, TimeProvider clock) :
 
     private async Task<LedgerChainVerifier> VerifyAsync(CancellationToken cancellationToken)
     {
-        // Repeatable read: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.
-        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        // Snapshot: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.
+        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.Snapshot, cancellationToken);
 
         var known = await db.LedgerChecks.AsNoTracking()
             .Where(c => c.Problem == null && c.EntriesChecked > 0)

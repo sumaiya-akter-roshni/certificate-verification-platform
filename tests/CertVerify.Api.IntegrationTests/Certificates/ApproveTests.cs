@@ -164,6 +164,25 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Forty_approvals_at_once_give_forty_numbers_in_a_row_and_an_unbroken_ledger()
+    {
+        const int count = 40;
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var (approver, _) = await api.SignedInAsync(StaffRoles.Approver);
+        var ids = await Task.WhenAll(Enumerable.Range(0, count).Select(_ => issuer.CreatePendingAsync()));
+
+        var answers = await Task.WhenAll(ids.Select(id => ApproveAsync(approver, id)));
+
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
+        var numbers = await api.QueryAsync(db => db.Certificates.Where(c => ids.Contains(c.Id)).Select(c => c.CertificateNo!).ToListAsync());
+        var serials = numbers.Select(n => int.Parse(n[^7..], System.Globalization.CultureInfo.InvariantCulture)).Order().ToList();
+        Assert.Equal(Enumerable.Range(serials[0], count), serials);
+        var (superAdmin, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+        var check = await (await superAdmin.PostAsync("/api/v1/ledger/check", null)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Healthy", check.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task If_signing_fails_nothing_is_saved_and_no_number_is_used_up()
     {
         var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);

@@ -9,7 +9,7 @@ namespace CertVerify.Infrastructure.Persistence;
 /// </summary>
 public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<CertVerifyDbContext>
 {
-    private const string PlaceholderConnection = "Host=localhost;Port=5432;Database=certverify";
+    private const string PlaceholderConnection = "Server=localhost;Database=certverify";
 
     public CertVerifyDbContext CreateDbContext(string[] args)
     {
@@ -17,7 +17,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Cer
             ?? PlaceholderConnection;
 
         var options = new DbContextOptionsBuilder<CertVerifyDbContext>()
-            .UseNpgsql(connectionString)
+            .UseSqlServer(connectionString)
             .Options;
 
         return new CertVerifyDbContext(options);

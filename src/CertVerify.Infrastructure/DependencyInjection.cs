@@ -73,7 +73,7 @@ public static class DependencyInjection
                 $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
         }
 
-        services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<CertVerifyDbContext>(options => options.UseSqlServer(connectionString));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAuditLog, AuditLogWriter>();
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));

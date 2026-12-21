@@ -15,7 +15,7 @@ public sealed class UpdateDraftHandler(
     TimeProvider clock)
 {
     /// <param name="expectedVersion">The version the user opened (the ETag sent back in If-Match).</param>
-    public async Task<DraftResult> HandleAsync(Guid id, uint expectedVersion, DraftFields fields, CancellationToken cancellationToken = default)
+    public async Task<DraftResult> HandleAsync(Guid id, ulong expectedVersion, DraftFields fields, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(fields);
         var userId = currentUser.UserId ?? throw new InvalidOperationException("Editing a draft needs a logged-in user.");
