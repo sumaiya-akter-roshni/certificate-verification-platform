@@ -1,0 +1,96 @@
+name: Deploy API
+
+# Publishes the API to MonsterASP.NET with Web Deploy, the way their command-line guide does it
+# (https://help.monsterasp.net/websites/deploy/command-line). It runs only when started by hand, and only in a
+# repository that has the variable MONSTERASP_SITE (the site id, siteXXXXX). The Web Deploy password and the
+# database owner's connection string are secrets. The API's own settings stay in the host's control panel
+# (docs/15_Three_Tier_Architecture_Plan.md, section 8.3).
+on:
+  workflow_dispatch:
+    inputs:
+      setup-database:
+        description: "First bring the tables up to date and create the first accounts (setup-database)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to MonsterASP.NET
+    if: vars.MONSTERASP_SITE != ''
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Without a runtime identifier and started through "dotnet", the same files run in a 32-bit and in a
+      # 64-bit application pool; the host does not say which one a site gets. Only Windows' native files stay.
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish src/CertVerify.Api -c Release -o publish -p:UseAppHost=false
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+          Get-ChildItem publish/runtimes -Directory | Where-Object Name -notin 'win', 'win-x86', 'win-x64' | Remove-Item -Recurse -Force
+          New-Item -ItemType Directory -Force publish/logs | Out-Null
+
+      # As the database owner, from here: the API itself later signs in as a user that cannot change tables.
+      - name: Set up the database
+        if: inputs.setup-database
+        working-directory: publish
+        env:
+          ConnectionStrings__CertVerify: ${{ secrets.DB_OWNER_CONNECTION_STRING }}
+          Seed__AdminEmail: ${{ secrets.SEED_ADMIN_EMAIL }}
+          Seed__AdminPassword: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          Seed__DemoPassword: ${{ secrets.SEED_DEMO_PASSWORD }}
+        run: dotnet CertVerify.Api.dll setup-database
+
+      - name: Install Web Deploy
+        shell: pwsh
+        run: |
+          choco install webdeploy --version 4.0.20260713 -y --no-progress
+          $msdeploy = Get-ChildItem 'C:\Program Files\IIS' -Recurse -Filter msdeploy.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $msdeploy) { throw "Web Deploy is installed, but msdeploy.exe was not found." }
+          "MSDEPLOY=$($msdeploy.FullName)" >> $env:GITHUB_ENV
+
+      # AppOffline puts app_offline.htm into the site while the files are replaced and takes it away afterwards.
+      # The application pool is never stopped: the host's guide warns that a stopped pool stays stopped.
+      - name: Copy to MonsterASP.NET
+        shell: pwsh
+        env:
+          SITE: ${{ vars.MONSTERASP_SITE }}
+          PASSWORD: ${{ secrets.MONSTERASP_DEPLOY_PASSWORD }}
+        run: |
+          if (-not $env:PASSWORD) { throw "The secret MONSTERASP_DEPLOY_PASSWORD is missing." }
+          $url = "https://$env:SITE.siteasp.net:8172/msdeploy.axd?site=$env:SITE"
+          & $env:MSDEPLOY -verb:sync "-source:contentPath=$PWD\publish" "-dest:contentPath=$env:SITE,computerName=$url,userName=$env:SITE,password=$env:PASSWORD,authType=Basic,includeAcls=False" -allowUntrusted -enableRule:AppOffline -disableLink:AppPoolExtension -disableLink:ContentExtension -disableLink:CertificateExtension
+          if ($LASTEXITCODE -ne 0) { throw "Web Deploy stopped with exit code $LASTEXITCODE." }
+
+      # The first start after a copy takes a while on the free plan.
+      - name: Wait until the API answers
+        if: vars.API_URL != ''
+        shell: pwsh
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          for ($try = 1; $try -le 12; $try++) {
+            try {
+              $answer = Invoke-WebRequest "$env:API_URL/health" -TimeoutSec 30 -MaximumRedirection 0 -SkipHttpErrorCheck
+              Write-Host "Try ${try}: $($answer.StatusCode) $($answer.Content)"
+              if ($answer.StatusCode -eq 200) { exit 0 }
+            } catch {
+              Write-Host "Try ${try}: $($_.Exception.Message)"
+            }
+            Start-Sleep -Seconds 10
+          }
+          throw "The API did not answer 200 on /health. Read logs\stdout_*.log in the site's folder."
