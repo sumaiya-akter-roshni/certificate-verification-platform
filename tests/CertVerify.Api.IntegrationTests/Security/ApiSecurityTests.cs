@@ -125,30 +125,52 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Login_attempts_are_counted_per_person_behind_the_portal()
+    public async Task Login_attempts_are_counted_per_person_behind_the_proxy()
     {
         await using var app = api.WithWebHostBuilder(web =>
         {
             web.UseSetting("RateLimits:LoginPerMinute", "1");
-            web.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, LoopbackPortal>());
+            web.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new CallsComeFrom(IPAddress.Loopback)));
         });
         using var client = ClientOf(app);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFrom("198.51.100.1"));
-        Assert.Equal(HttpStatusCode.TooManyRequests, await LoginFrom("198.51.100.1"));
-        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFrom("198.51.100.2"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "198.51.100.1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await LoginFromAsync(client, "198.51.100.1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "198.51.100.2"));
 
         // One home owns a whole IPv6 /64 block; changing the last part is not a new visitor.
-        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFrom("2001:db8:1:1::1"));
-        Assert.Equal(HttpStatusCode.TooManyRequests, await LoginFrom("2001:db8:1:1::2"));
-        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFrom("2001:db8:1:2::1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "2001:db8:1:1::1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await LoginFromAsync(client, "2001:db8:1:1::2"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "2001:db8:1:2::1"));
+    }
 
-        async Task<HttpStatusCode> LoginFrom(string ip)
+    [Theory]
+    [InlineData("10.1.2.3", HttpStatusCode.Unauthorized)] // our proxy: a new visitor has their own attempts
+    [InlineData("203.0.113.9", HttpStatusCode.TooManyRequests)] // a visitor who makes up new addresses
+    public async Task Only_a_known_proxy_may_tell_the_visitors_IP(string caller, HttpStatusCode secondVisitor)
+    {
+        await using var app = api.WithWebHostBuilder(web =>
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login") { Content = JsonContent.Create(new { email = "nobody@deb.test", password = "x" }) };
-            request.Headers.Add("X-Forwarded-For", ip);
-            return (await client.SendAsync(request)).StatusCode;
-        }
+            web.UseSetting("RateLimits:LoginPerMinute", "1");
+            web.UseSetting("ReverseProxy:KnownNetworks:0", "10.1.0.0/16");
+            web.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new CallsComeFrom(IPAddress.Parse(caller))));
+        });
+        using var client = ClientOf(app);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "198.51.100.1"));
+        Assert.Equal(secondVisitor, await LoginFromAsync(client, "198.51.100.2"));
+    }
+
+    [Fact]
+    public async Task HTTP_is_redirected_to_HTTPS()
+    {
+        await using var app = api.WithWebHostBuilder(web => web.UseSetting("https_port", "443"));
+        using var client = app.CreateClient(new() { BaseAddress = new Uri("http://api.test"), AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/api/v1/me");
+
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+        Assert.Equal("https", response.Headers.Location!.Scheme);
     }
 
     [Fact]
@@ -182,13 +204,20 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.DoesNotContain(details, d => d?.Length > 1000);
     }
 
-    private sealed class LoopbackPortal : IStartupFilter
+    private static async Task<HttpStatusCode> LoginFromAsync(HttpClient client, string ip)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login") { Content = JsonContent.Create(new { email = "nobody@deb.test", password = "x" }) };
+        request.Headers.Add("X-Forwarded-For", ip);
+        return (await client.SendAsync(request)).StatusCode;
+    }
+
+    private sealed class CallsComeFrom(IPAddress address) : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             app.Use((http, following) =>
             {
-                http.Connection.RemoteIpAddress = IPAddress.Loopback;
+                http.Connection.RemoteIpAddress = address;
                 return following(http);
             });
             next(app);

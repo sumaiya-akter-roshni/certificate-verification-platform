@@ -53,7 +53,7 @@
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Check by certificate number or by exam details | **Done** | `PublicPortal/Components/Pages/Home.razor` | FR-VER-02, [#16] |
+| Check by certificate number or by exam details | **Done** | `web/components/verify-forms.tsx` | FR-VER-02, [#16] |
 | Call to scan the QR code | **Partly** | One sentence points to the phone camera. The page has no upload and no scanner | FR-VER-05, no story |
 | Introduction, "How it works", trust, mobile app | **No story** | Open pull request [#54] adds a landing page and `/how-it-works` | FR-LAND-01, FR-LAND-02 |
 | Link to the staff login | **No story** | Open pull request [#53] adds it | FR-LAND-03 |
@@ -140,7 +140,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Page behind the QR link | **Done** | `PublicPortal/Components/Pages/Verify/VerifyResultPage.razor` | FR-VER-01, [#15] |
+| Page behind the QR link | **Done** | `web/app/(public)/v/page.tsx` | FR-VER-01, [#15] |
 | Form for details | **Done** | Number, or exam, year, roll and registration number | FR-VER-02, [#16] |
 | "Board" as a field | **Not needed** | Only one Board uses the platform | |
 | Check of token, record and proof | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs` | FR-VER-03, [#15], [#17] |

@@ -12,7 +12,7 @@ How work is planned, named, reviewed and merged is in [06_Development_Workflow.m
 | Tool | For |
 |---|---|
 | **.NET 10 SDK** | Everything. `global.json` accepts 10.0.100 or a later 10.0 version. With only another version installed, for example .NET 11, every `dotnet` command in this folder fails. |
-| **Docker Desktop** | PostgreSQL 16, and two of the six test projects |
+| **Docker Desktop** | PostgreSQL 16, and two of the five test projects |
 | **An authenticator app** | Every staff login needs a 6-digit code |
 | **Postman** (optional) | Calling the API by hand: [13_Postman.md](13_Postman.md) |
 
@@ -39,7 +39,7 @@ Then follow [Run locally for development](../README.md#run-locally-for-developme
 |---|---|
 | `dotnet tool restore` | Installs `dotnet-ef` 10.0.16 for this repository |
 | `dotnet build CertVerify.sln` | Builds everything. A warning stops the build |
-| `dotnet test CertVerify.sln` | Runs all six test projects. Docker must run |
+| `dotnet test CertVerify.sln` | Runs all five test projects. Docker must run |
 | `dotnet test tests/CertVerify.Domain.Tests` | Runs one test project |
 | `dotnet test <project> --collect:"XPlat Code Coverage"` | Also writes a coverage file into `TestResults/` |
 | `dotnet format CertVerify.sln --verify-no-changes` | Checks the formatting. Without the option it repairs it |
@@ -118,7 +118,6 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 | `CertVerify.Domain.Tests` | The ledger hash chain, and every way to break it | no |
 | `CertVerify.Application.Tests` | Input rules, mapping, schedule of the nightly check | no |
 | `CertVerify.Verification.Tests` | Exact bytes of the signed data, signatures | no |
-| `CertVerify.Portals.Tests` | Security of both websites, with a stand-in API | no |
 | `CertVerify.Infrastructure.Tests` | Rules inside the database (R1 to R8) | yes |
 | `CertVerify.Api.IntegrationTests` | The real API on a real database, from login to verification | yes |
 
@@ -155,7 +154,7 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 
 **Add a page**
 
-Read [15_Three_Tier_Architecture_Plan.md](15_Three_Tier_Architecture_Plan.md) first. All pages are in `web/`. The Blazor projects are not used any more, so add nothing there.
+Read [15_Three_Tier_Architecture_Plan.md](15_Three_Tier_Architecture_Plan.md) first. All pages are in `web/`.
 
 ---
 

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace CertVerify.WebDefaults;
 
-/// <summary>Security settings shared by the API and both portals (docs/09_Security_Checklist.md).</summary>
+/// <summary>Security settings of the API and the pages it sends (docs/09_Security_Checklist.md).</summary>
 public static class WebSecurity
 {
     /// <summary>Networks (CIDR) whose X-Forwarded-* headers are believed, besides loopback. For example the Docker network of Nginx.</summary>
@@ -20,7 +20,6 @@ public static class WebSecurity
         ArgumentNullException.ThrowIfNull(builder);
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
         builder.Services.AddHttpContextAccessor();
-        builder.Services.AddTransient<ForwardedForHandler>();
 
         // Only known proxies are believed, so a visitor cannot fake an IP to escape the rate limit.
         var networks = builder.Configuration.GetSection(KnownNetworksSetting).Get<string[]>() ?? [];
@@ -34,7 +33,7 @@ public static class WebSecurity
         });
     }
 
-    /// <summary>First in the pipeline: real client IP, then then headers on every answer, also errors.</summary>
+    /// <summary>First in the pipeline: real client IP, then the headers on every answer, also errors.</summary>
     public static void UseWebSecurity(this WebApplication app, Func<HttpContext, string> contentSecurityPolicy)
     {
         ArgumentNullException.ThrowIfNull(app);
