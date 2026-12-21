@@ -41,6 +41,9 @@ export async function login(email: string, password: string): Promise<StepResult
 export const getAuthenticatorSetup = (setupToken: string) =>
   post<{ sharedKey: string; authenticatorUri: string }>("/2fa/setup", { setupToken });
 
+/** An invited person sets the first password. After that they sign in like everybody else. */
+export const acceptInvite = (token: string, password: string) => post<null>("/invite/accept", { token, password });
+
 /** The second step. After it the staff member is signed in. */
 export async function confirmCode({ kind, token }: LoginStep, code: string): Promise<StepResult<null>> {
   const result = await (kind === "code"
@@ -142,7 +145,7 @@ async function post<T>(path: string, body: object): Promise<StepResult<T>> {
       body: JSON.stringify(body),
       cache: "no-store",
     });
-    return response.ok ? { ok: true, value: (await response.json()) as T } : { ok: false, problem: await readProblem(response) };
+    return response.ok ? { ok: true, value: (response.status === 204 ? null : await response.json()) as T } : { ok: false, problem: await readProblem(response) };
   } catch {
     return { ok: false, problem: noAnswer };
   }

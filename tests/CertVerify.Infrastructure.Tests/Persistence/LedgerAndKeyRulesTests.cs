@@ -1,106 +1,87 @@
+using CertVerify.Domain.Auditing;
 using CertVerify.Domain.Ledger;
 using CertVerify.Domain.Signing;
 using CertVerify.Infrastructure.Tests.Support;
+using CertVerify.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace CertVerify.Infrastructure.Tests.Persistence;
 
 /// <summary>Rules R6 and R7 from the ERD, checked on a real database.</summary>
-[Collection(PostgresCollection.Name)]
-public class LedgerAndKeyRulesTests(PostgresFixture postgres)
+[Collection(DatabaseCollection.Name)]
+public class LedgerAndKeyRulesTests(DatabaseFixture database)
 {
-    private const string AppRole = "certverify_app";
-
-    [Fact]
-    public async Task R6_ledger_entry_cannot_be_updated()
+    [Theory]
+    [InlineData("LedgerEntries", "CreatedAt = SYSDATETIMEOFFSET()")]
+    [InlineData("LedgerChecks", "EntriesChecked = 9")]
+    [InlineData("AuditLogs", "Action = 'X'")]
+    public async Task R6_ledger_and_audit_rows_cannot_be_changed_or_deleted_not_even_by_the_owner(string table, string change)
     {
-        await using var db = postgres.CreateContext();
-        var entry = await TestData.AddLedgerEntryAsync(db);
-
-        var error = await DbAssert.SqlFailsAsync(
-            () => db.Database.ExecuteSqlAsync($"""UPDATE "LedgerEntries" SET "CertificateNo" = 'X' WHERE "Sequence" = {entry.Sequence}"""),
-            DbAssert.RaisedByTrigger);
-        Assert.Contains("cannot be changed or deleted", error.MessageText);
-    }
-
-    [Fact]
-    public async Task R6_ledger_entry_cannot_be_deleted()
-    {
-        await using var db = postgres.CreateContext();
-        var entry = await TestData.AddLedgerEntryAsync(db);
-
-        await DbAssert.SqlFailsAsync(
-            () => db.Database.ExecuteSqlAsync($"""DELETE FROM "LedgerEntries" WHERE "Sequence" = {entry.Sequence}"""),
-            DbAssert.RaisedByTrigger);
-    }
-
-    [Fact]
-    public async Task R6_ledger_cannot_be_truncated()
-    {
-        await using var db = postgres.CreateContext();
+        await using var db = database.CreateContext();
         await TestData.AddLedgerEntryAsync(db);
-
-        await DbAssert.SqlFailsAsync(
-            () => db.Database.ExecuteSqlRawAsync("""TRUNCATE "LedgerEntries" CASCADE"""),
-            DbAssert.RaisedByTrigger);
-    }
-
-    [Fact]
-    public async Task R6_app_role_can_read_and_add_ledger_rows_but_not_change_them()
-    {
-        await using var db = postgres.CreateContext();
-        var entry = await TestData.AddLedgerEntryAsync(db);
-
-        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
-        await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await Execute(connection, $"SET LOCAL ROLE {AppRole}");
-
-        await Execute(connection, $"""SELECT count(*) FROM "LedgerEntries" """);
-        var error = await DbAssert.SqlFailsAsync(
-            () => Execute(connection, $"""UPDATE "LedgerEntries" SET "CertificateNo" = 'X' WHERE "Sequence" = {entry.Sequence}"""),
-            DbAssert.PermissionDenied);
-        Assert.Contains("LedgerEntries", error.MessageText);
-    }
-
-    [Fact]
-    public async Task R6_ledger_check_results_cannot_be_changed_or_deleted()
-    {
-        await using var db = postgres.CreateContext();
         db.LedgerChecks.Add(new LedgerCheck { CheckedAt = DateTimeOffset.UtcNow });
+        db.AuditLogs.Add(new AuditLog { Action = "Test", EntityType = "Test", OccurredAt = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
 
-        await DbAssert.SqlFailsAsync(
-            () => db.Database.ExecuteSqlRawAsync("""UPDATE "LedgerChecks" SET "EntriesChecked" = 9"""), DbAssert.RaisedByTrigger);
-        await DbAssert.SqlFailsAsync(
-            () => db.Database.ExecuteSqlRawAsync("""DELETE FROM "LedgerChecks" """), DbAssert.RaisedByTrigger);
-        await DbAssert.SqlFailsAsync(
-            () => db.Database.ExecuteSqlRawAsync("""TRUNCATE "LedgerChecks" """), DbAssert.RaisedByTrigger);
+        await DbAssert.SqlFailsAsync(() => TestSqlServer.ExecuteAsync(database.OwnerConnectionString, $"UPDATE {table} SET {change}"), DbAssert.AppendOnly);
+        await DbAssert.SqlFailsAsync(() => TestSqlServer.ExecuteAsync(database.OwnerConnectionString, $"DELETE FROM {table}"), DbAssert.AppendOnly);
+        await Assert.ThrowsAnyAsync<Exception>(() => TestSqlServer.ExecuteAsync(database.OwnerConnectionString, $"TRUNCATE TABLE {table}"));
     }
 
     [Fact]
-    public async Task R6_app_role_can_insert_ledger_rows()
+    public async Task R6_the_application_can_add_and_read_ledger_rows_but_not_switch_off_the_rules()
     {
-        await using var db = postgres.CreateContext();
+        await using var app = TestSqlServer.CreateContext(database.AppConnectionString);
+
+        var entry = await TestData.AddLedgerEntryAsync(app);
+
+        Assert.True(await app.LedgerEntries.AnyAsync(e => e.Sequence == entry.Sequence));
+        await Assert.ThrowsAnyAsync<Exception>(() => app.Database.ExecuteSqlRawAsync("DISABLE TRIGGER Certificates_GuardIssued ON Certificates"));
+        await Assert.ThrowsAnyAsync<Exception>(() => app.Database.ExecuteSqlRawAsync("DROP TABLE LedgerChecks"));
+        await DbAssert.SqlFailsAsync(() => app.Database.ExecuteSqlRawAsync("DELETE FROM __EFMigrationsHistory"), DbAssert.PermissionDenied);
+    }
+
+    /// <summary>For four rows or more EF uses MERGE, which SQL Server refuses for an append-only table.</summary>
+    [Fact]
+    public async Task R6_many_rows_can_be_added_in_one_save()
+    {
+        await using var app = TestSqlServer.CreateContext(database.AppConnectionString);
+        var mark = Guid.NewGuid().ToString();
+        app.AuditLogs.AddRange(Enumerable.Range(0, 60).Select(_ => new AuditLog { Action = "Test", EntityType = mark, OccurredAt = DateTimeOffset.UtcNow }));
+        await app.SaveChangesAsync();
+        app.LedgerChecks.AddRange(Enumerable.Range(0, 5).Select(_ => new LedgerCheck { CheckedAt = DateTimeOffset.UtcNow }));
+        await app.SaveChangesAsync();
+
+        Assert.Equal(60, await app.AuditLogs.CountAsync(a => a.EntityType == mark));
+        Assert.All(app.AuditLogs.Local, a => Assert.True(a.Id > 0));
+    }
+
+    [Fact]
+    public async Task R6_a_certificate_is_issued_once_in_the_ledger()
+    {
+        await using var db = database.CreateContext();
         var entry = await TestData.AddLedgerEntryAsync(db);
-        var sequence = TestData.Next();
+        db.LedgerEntries.Add(new LedgerEntry
+        {
+            Sequence = TestData.Next(),
+            EventType = LedgerEventType.Issued,
+            CertificateId = entry.CertificateId,
+            CertificateNo = entry.CertificateNo,
+            PayloadHash = Guid.NewGuid().ToByteArray(),
+            PreviousHash = new byte[32],
+            EntryHash = Guid.NewGuid().ToByteArray(),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
 
-        await using var connection = new NpgsqlConnection(postgres.ConnectionString);
-        await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await Execute(connection, $"SET LOCAL ROLE {AppRole}");
+        var error = await DbAssert.SaveFailsAsync(db, DbAssert.UniqueViolation);
 
-        await Execute(connection, $"""
-            INSERT INTO "LedgerEntries" ("Sequence", "EventType", "CertificateId", "CertificateNo", "PayloadHash", "PreviousHash", "EntryHash", "CreatedAt")
-            VALUES ({sequence}, 2, '{entry.CertificateId}', '{entry.CertificateNo}', '\x01', '\x02', '\x{sequence:x8}', now())
-            """);
+        Assert.Contains("IX_LedgerEntries_CertificateId_EventType", error.Message);
     }
 
     [Fact]
     public async Task R7_only_one_signing_key_can_be_active()
     {
-        await using var db = postgres.CreateContext();
+        await using var db = database.CreateContext();
         await using var transaction = await db.Database.BeginTransactionAsync();
         db.SigningKeys.Add(TestData.Key(SigningKeyStatus.Active));
         await db.SaveChangesAsync();
@@ -108,12 +89,6 @@ public class LedgerAndKeyRulesTests(PostgresFixture postgres)
         db.SigningKeys.Add(TestData.Key(SigningKeyStatus.Active));
 
         var error = await DbAssert.SaveFailsAsync(db, DbAssert.UniqueViolation);
-        Assert.Equal("IX_SigningKeys_OneActive", error.ConstraintName);
-    }
-
-    private static async Task Execute(NpgsqlConnection connection, string sql)
-    {
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
+        Assert.Contains("IX_SigningKeys_OneActive", error.Message);
     }
 }

@@ -1,3 +1,6 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -14,6 +17,15 @@ public static class WebSecurity
 {
     /// <summary>Networks (CIDR) whose X-Forwarded-* headers are believed, besides loopback. For example the Docker network of Nginx.</summary>
     public const string KnownNetworksSetting = "ReverseProxy:KnownNetworks";
+
+    /// <summary>
+    /// When the pages stand on Vercel, its server passes the API calls on, from addresses that change. It adds this
+    /// secret to each of them, and only then is the visitor's address in <see cref="VisitorAddressHeader"/> believed.
+    /// </summary>
+    public const string OriginSecretSetting = "ReverseProxy:Secret";
+
+    private const string OriginSecretHeader = "X-Origin-Secret";
+    private const string VisitorAddressHeader = "X-Vercel-Forwarded-For";
 
     public static void AddWebSecurity(this WebApplicationBuilder builder)
     {
@@ -38,12 +50,30 @@ public static class WebSecurity
     {
         ArgumentNullException.ThrowIfNull(app);
         app.UseForwardedHeaders();
+        var secret = app.Configuration[OriginSecretSetting];
+        if (!string.IsNullOrEmpty(secret))
+        {
+            app.UseVisitorAddress(Encoding.UTF8.GetBytes(secret));
+        }
         app.UseMiddleware<SecurityHeadersMiddleware>(contentSecurityPolicy);
-        if (!app.Environment.IsDevelopment() && !app.Configuration.GetSection(KnownNetworksSetting).GetChildren().Any())
+        if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(secret) && !app.Configuration.GetSection(KnownNetworksSetting).GetChildren().Any())
         {
             app.Logger.LogWarning(
-                "{Setting} is empty: behind a proxy on another machine or container, all visitors share one IP and one rate limit.",
-                KnownNetworksSetting);
+                "{Setting} and {Secret} are empty: behind a proxy on another machine or container, all visitors share one IP and one rate limit.",
+                KnownNetworksSetting, OriginSecretSetting);
         }
     }
+
+    private static void UseVisitorAddress(this WebApplication app, byte[] secret) =>
+        app.Use((http, next) =>
+        {
+            var headers = http.Request.Headers;
+            var isPassedOn = CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(headers[OriginSecretHeader].ToString()), secret);
+            if (isPassedOn && IPAddress.TryParse(headers[VisitorAddressHeader].ToString(), out var visitor))
+            {
+                http.Connection.RemoteIpAddress = visitor;
+            }
+            headers.Remove(OriginSecretHeader); // nothing after this needs it, so it cannot end up in a log
+            return next(http);
+        });
 }

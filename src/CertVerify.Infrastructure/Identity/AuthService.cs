@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using System.Text.RegularExpressions;
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Common;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace CertVerify.Infrastructure.Identity;
 
-internal sealed class AuthService(
+internal sealed partial class AuthService(
     UserManager<ApplicationUser> users,
     CertVerifyDbContext db,
     TokenService tokens,
@@ -19,12 +20,35 @@ internal sealed class AuthService(
     TimeProvider clock) : IAuthService
 {
     private const string AuthenticatorIssuer = "DEB Certificates";
-    private const string UserEntity = "User";
     private const int MaxEmailLength = 256;
 
     /// <summary>Checked when there is no account, so both answers take the same time and do not tell which emails exist.</summary>
     private static readonly Lazy<string> NoAccountHash =
         new(() => new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser { FullName = "" }, Guid.NewGuid().ToString()));
+
+    public async Task<InviteAnswer> AcceptInviteAsync(string inviteToken, string password, CancellationToken cancellationToken = default)
+    {
+        var user = await UserFromStepTokenAsync(inviteToken, TokenService.InvitePurpose, checkStamp: true);
+        if (user is null || user.PasswordHash is not null)
+        {
+            return new InviteAnswer(IsAccepted: false);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await users.AddPasswordAsync(user, password); // also a new security stamp, so the invitation is used up
+        if (!result.Succeeded)
+        {
+            // Two requests with the same invitation: the second one finds the account changed.
+            var isUsed = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+            return new InviteAnswer(IsAccepted: false, isUsed ? null : result.Errors.Select(e => e.Description).ToList());
+        }
+
+        await audit.WriteAsync(
+            new AuditEntry(AuditActions.Update, AuditEntities.User, user.Id.ToString(), new { email = user.Email, passwordSet = true }, ActorId: user.Id),
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new InviteAnswer(IsAccepted: true);
+    }
 
     public async Task<LoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
@@ -34,10 +58,10 @@ internal sealed class AuthService(
         }
 
         var user = await users.FindByEmailAsync(email.Trim());
-        if (user is null || !user.IsActive)
+        if (user is null || !user.IsActive || user.PasswordHash is null)
         {
             users.PasswordHasher.VerifyHashedPassword(user ?? new ApplicationUser { FullName = "" }, NoAccountHash.Value, password);
-            await AuditFailureAsync(user, email, user is null ? "unknown email" : "inactive account", cancellationToken);
+            await AuditFailureAsync(user, email, user is null ? "unknown email" : user.IsActive ? "no password yet" : "inactive account", cancellationToken);
             return LoginResult.Invalid;
         }
 
@@ -110,7 +134,7 @@ internal sealed class AuthService(
         }
 
         await users.SetTwoFactorEnabledAsync(user, true);
-        await audit.WriteAsync(new AuditEntry(AuditActions.TwoFactorEnabled, UserEntity, user.Id.ToString(), ActorId: user.Id), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.TwoFactorEnabled, AuditEntities.User, user.Id.ToString(), ActorId: user.Id), cancellationToken);
         return new AuthResult(AuthStatus.Success, await CompleteLoginAsync(user, cancellationToken));
     }
 
@@ -167,7 +191,19 @@ internal sealed class AuthService(
         }
 
         stored.RevokedAt = clock.GetUtcNow();
-        await audit.WriteAsync(new AuditEntry(AuditActions.Logout, UserEntity, stored.UserId.ToString(), ActorId: stored.UserId), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.Logout, AuditEntities.User, stored.UserId.ToString(), ActorId: stored.UserId), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>?> GetCurrentRolesAsync(Guid userId, string securityStamp, CancellationToken cancellationToken = default)
+    {
+        var user = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId && u.IsActive && u.SecurityStamp == securityStamp)
+            .Select(u => new
+            {
+                Roles = db.UserRoles.Where(ur => ur.UserId == u.Id).Join(db.Roles, ur => ur.RoleId, r => r.Id, (_, r) => r.Name!).ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        return user?.Roles;
     }
 
     public async Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -191,7 +227,7 @@ internal sealed class AuthService(
         }
 
         var user = await users.FindByIdAsync(step.Value.UserId.ToString());
-        if (user is null || !user.IsActive || (checkStamp && user.SecurityStamp != step.Value.Stamp))
+        if (user is null || !user.IsActive || TokenService.PasswordMark(user) != step.Value.PasswordMark || (checkStamp && user.SecurityStamp != step.Value.Stamp))
         {
             return null;
         }
@@ -207,9 +243,17 @@ internal sealed class AuthService(
         }
 
         var cleaned = (code ?? "").Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
-        if (await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleaned))
+        var key = await users.GetAuthenticatorKeyAsync(user);
+        if (key is not null && AuthenticatorCode.MatchingStep(key, cleaned, clock.GetUtcNow()) is { } step)
         {
-            return AuthStatus.Success;
+            if (await UseStepAsync(user.Id, step, cancellationToken))
+            {
+                return AuthStatus.Success;
+            }
+
+            // Not a guess, so it does not count toward the lockout.
+            await AuditFailureAsync(user, user.Email, "used code", cancellationToken);
+            return AuthStatus.UsedCode;
         }
 
         return await CountFailureAsync(user, "wrong code", cancellationToken) == AuthStatus.LockedOut
@@ -217,11 +261,27 @@ internal sealed class AuthService(
             : AuthStatus.InvalidCode;
     }
 
-    /// <summary>Counts a failed password or code. The fifth failure locks the account (Identity lockout options).</summary>
+    /// <summary>One UPDATE decides, so the same code sent twice at the same moment still works only once.</summary>
+    private async Task<bool> UseStepAsync(Guid userId, long step, CancellationToken cancellationToken) =>
+        await db.Users
+            .Where(u => u.Id == userId && (u.LastTwoFactorStep == null || u.LastTwoFactorStep < step))
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.LastTwoFactorStep, step), cancellationToken) == 1;
+
+    /// <summary>
+    /// Counts a failed password or code. The fifth failure locks the account (Identity lockout options). One UPDATE
+    /// counts, because UserManager.AccessFailedAsync loses all but one of the failures that arrive at the same moment.
+    /// </summary>
     private async Task<AuthStatus> CountFailureAsync(ApplicationUser user, string reason, CancellationToken cancellationToken)
     {
-        await users.AccessFailedAsync(user);
-        var locked = await users.IsLockedOutAsync(user);
+        var now = clock.GetUtcNow();
+        var lockout = users.Options.Lockout;
+        DateTimeOffset? lockedUntil = now + lockout.DefaultLockoutTimeSpan;
+        await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(u => u.LockoutEnd, u => u.AccessFailedCount + 1 >= lockout.MaxFailedAccessAttempts ? lockedUntil : u.LockoutEnd)
+                .SetProperty(u => u.AccessFailedCount, u => u.AccessFailedCount + 1 >= lockout.MaxFailedAccessAttempts ? 0 : u.AccessFailedCount + 1),
+            cancellationToken);
+        var locked = await db.Users.AnyAsync(u => u.Id == user.Id && u.LockoutEnd > now, cancellationToken);
         await AuditFailureAsync(user, user.Email, locked ? $"{reason}, now locked" : reason, cancellationToken);
         return locked ? AuthStatus.LockedOut : AuthStatus.InvalidCode;
     }
@@ -235,7 +295,7 @@ internal sealed class AuthService(
 
         var (accessToken, accessExpires) = tokens.CreateAccessToken(user, await users.GetRolesAsync(user));
         var (refreshToken, row) = AddRefreshToken(user.Id, now);
-        await audit.WriteAsync(new AuditEntry(AuditActions.Login, UserEntity, user.Id.ToString(), ActorId: user.Id), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.Login, AuditEntities.User, user.Id.ToString(), ActorId: user.Id), cancellationToken);
 
         return new IssuedTokens(accessToken, accessExpires, refreshToken, row.ExpiresAt);
     }
@@ -273,13 +333,23 @@ internal sealed class AuthService(
         await db.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAt, now), cancellationToken);
-        await audit.WriteAsync(new AuditEntry(AuditActions.RefreshTokenReused, UserEntity, userId.ToString(), ActorId: userId), cancellationToken);
+        await audit.WriteAsync(new AuditEntry(AuditActions.RefreshTokenReused, AuditEntities.User, userId.ToString(), ActorId: userId), cancellationToken);
     }
 
-    private Task AuditFailureAsync(ApplicationUser? user, string? email, string reason, CancellationToken cancellationToken) =>
-        audit.WriteAsync(
-            new AuditEntry(AuditActions.LoginFailed, UserEntity, user?.Id.ToString(), new { email, reason }, ActorId: user?.Id),
+    /// <summary>
+    /// The audit log is kept for good. A password typed into the email box must not get into it, so only text that
+    /// looks like an email address is written down.
+    /// </summary>
+    private Task AuditFailureAsync(ApplicationUser? user, string? typed, string reason, CancellationToken cancellationToken)
+    {
+        var email = user?.Email ?? (typed is not null && EmailFormat().IsMatch(typed.Trim()) ? typed.Trim() : "(not an email address)");
+        return audit.WriteAsync(
+            new AuditEntry(AuditActions.LoginFailed, AuditEntities.User, user?.Id.ToString(), new { email, reason }, ActorId: user?.Id),
             cancellationToken);
+    }
+
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    private static partial Regex EmailFormat();
 
     private static string FormatKey(string key) =>
         string.Join(' ', key.ToLowerInvariant().Chunk(4).Select(chunk => new string(chunk)));

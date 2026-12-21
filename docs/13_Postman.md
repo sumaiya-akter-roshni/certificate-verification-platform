@@ -9,18 +9,25 @@
 
 | File | What it is |
 |---|---|
-| `postman/CertVerify.postman_collection.json` | All 25 endpoints in 7 folders, 36 requests, each with tests |
-| `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords |
+| `postman/CertVerify.postman_collection.json` | 65 requests in 10 folders, each with its own tests |
+| `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords and 2FA keys |
+
+**Last run on this code:** 75 requests sent (the 65, plus the automatic logins) and 114 checks, 0 failures.
+
+The collection covers every endpoint of the API under `/api` and `/.well-known` (41 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
 
 | Folder | What it shows |
 |---|---|
 | 1. Login (Auth) | Password, 2FA, refresh and logout, step by step |
-| 2. Master data | Exams and institutions |
+| 2. Master data | Exams and institutes |
 | 3. Issue a certificate | Draft, edit, submit, approve, QR and PDF |
 | 4. Reject and delete | Send a draft back, delete it |
-| 5. Public verify | What anybody can check, without login |
-| 6. Ledger | Is the history unchanged? |
-| 7. Refused requests | Wrong role, wrong fields, duplicate roll number and other errors |
+| 5. Public verify (no login) | What anybody can check, without login |
+| 6. Revoke (cannot be undone) | Revoke an issued certificate for good |
+| 7. Ledger | Is the history unchanged? |
+| 8. Audit log | Who did what, and the CSV export |
+| 9. Administration (Super Admin) | Staff accounts, roles and switching accounts on and off |
+| 10. Refused requests | Wrong role, wrong fields, duplicate roll number and other errors |
 
 **You do not copy tokens.** Before each request the collection logs in with the right account, also with 2FA, and keeps the token until it expires.
 
@@ -28,13 +35,13 @@
 
 ## 2. Start the API for Postman
 
-First do step 1 of [Deployment](12_Deployment.md) once; it makes `deploy/.env`. Then run this one line from the project folder:
+First do step 1 of [Deployment](12_Deployment.md) once, with the demo accounts; it makes `deploy/.env`. Then run this one line from the project folder:
 
 ```bash
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.postman.yml up -d --build
 ```
 
-It starts the whole platform and also opens the API at `http://localhost:5283`, for this computer only. Do not use the second file on a server.
+It starts the whole platform and also opens the API at `http://localhost:5283`, for this computer only (`127.0.0.1`). The second file also raises the login limit to 60 requests a minute, because the collection logs in often. Do not use the second file on a server.
 
 ---
 
@@ -45,17 +52,17 @@ It starts the whole platform and also opens the API at `http://localhost:5283`, 
 3. Open the environment and fill in two values from `deploy/.env`: `adminPassword` (`ADMIN_PASSWORD`) and `demoPassword` (`DEMO_PASSWORD`).
 4. Press the three dots next to the collection, then **Run**, and start the run. Every test must be green.
 
-You can also send one request at a time. Run folder 2 before 3, and folder 3 before 5 and 7, because they use the saved IDs.
+You can also send one request at a time. Run folder 2 before 3, and folder 3 before 5 and 7, because they use the saved IDs. Folder 6 revokes a certificate for good, so afterwards that certificate is Revoked. Run the folders in number order to keep it simple.
 
 **To see Authentic from a QR:** scan the QR image with a phone, and paste the whole text in the variable `qrText`. Without it, the two QR requests send made-up text and expect Invalid.
 
 ---
 
-## 4. 2FA and the admin portal
+## 4. 2FA and the staff pages
 
-The first run turns on 2FA for the four accounts and saves their keys in the environment: `adminTotpKey`, `issuerTotpKey`, `approverTotpKey` and `auditorTotpKey`. To sign in on the admin portal with the same account, add its key to your authenticator app ("Enter a setup key").
+The first run turns on 2FA for the four accounts and saves their keys in the environment: `adminTotpKey`, `issuerTotpKey`, `approverTotpKey` and `auditorTotpKey`. To sign in on the staff pages with the same account, add its key to your authenticator app ("Enter a setup key").
 
-If you set up 2FA on the portal first, Postman does not know the key. Copy the key that the portal shows under the QR code and paste it in the variable. If you no longer have it, type the code that your phone shows now in the variable `issuerCode` (or `adminCode`, and so on) and send a request at once; it works for one login.
+If you set up 2FA on the staff pages first, Postman does not know the key. Copy the key that the pages show under the QR code and paste it in the variable. If you no longer have it, type the code that your phone shows now in the variable `issuerCode` (or `adminCode`, and so on) and send a request at once; it works for one login.
 
 The filled-in environment holds passwords and 2FA keys. **Do not export it to the project or share it.**
 
@@ -71,4 +78,4 @@ The filled-in environment holds passwords and 2FA keys. **Do not export it to th
 | `Login of ... failed at 2fa: 401` | The saved key belongs to an older database. Clear the four `TotpKey` variables, or paste the right key. |
 | Status 429 | Too many requests in one minute. Wait a minute. |
 
-When an endpoint is added or changed, change the collection in Postman, export it (Collection v2.1) over the old file, and check that no password is in it. An automated test compares the collection with the API.
+When an endpoint is added or changed, change the collection in Postman, export it (Collection v2.1) over the old file, and check that no password is in it. An automated test (`PostmanCollectionTests`) compares the collection with the API.

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using CertVerify.Api.IntegrationTests.Support;
 using CertVerify.Application.Certificates.Documents;
+using CertVerify.Domain.Users;
 using CertVerify.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -19,12 +20,14 @@ namespace CertVerify.Api.IntegrationTests.Security;
 /// <summary>API rules from docs/09_Security_Checklist.md.</summary>
 public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    private const string VerifyUrl = "/api/v1/public/verify?certificateNo=DEB-2026-0000001";
+    private const string VerifyUrl = "/api/v1/public/verify/AbC_123-xyz0";
 
     /// <summary>Every endpoint open without a login. Add to this list only on purpose.</summary>
     private static readonly string[] OpenEndpoints =
     [
         "ANY /health",
+        "GET /.well-known/certificate-keys",
+        "POST /api/v1/auth/invite/accept",
         "POST /api/v1/auth/login",
         "POST /api/v1/auth/2fa",
         "POST /api/v1/auth/2fa/setup",
@@ -32,7 +35,9 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
         "POST /api/v1/auth/refresh",
         "POST /api/v1/auth/logout",
         "GET /api/v1/public/verify/{token}",
-        "GET /api/v1/public/verify",
+        "GET /api/v1/public/ledger/head",
+        "GET /api/v1/public/ledger/entries/{sequence:long}",
+        "POST /api/v1/public/verify/number",
         "POST /api/v1/public/verify/search",
         "POST /api/v1/public/verify/qr",
     ];
@@ -159,6 +164,20 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, await LoginFromAsync(client, "198.51.100.1"));
         Assert.Equal(secondVisitor, await LoginFromAsync(client, "198.51.100.2"));
+    }
+
+    [Theory]
+    [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/certificates")]
+    [InlineData("/api/v1/audit-logs")]
+    public async Task Staff_answers_are_not_kept_by_a_browser_or_a_server_between(string path)
+    {
+        var (client, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
     }
 
     [Fact]

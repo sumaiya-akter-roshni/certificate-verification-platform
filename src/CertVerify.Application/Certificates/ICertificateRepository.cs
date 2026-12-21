@@ -16,5 +16,7 @@ public interface ICertificateRepository
 
     void Add(Certificate certificate);
 
+    void Add(Revocation revocation);
+
     void Remove(Certificate certificate);
 }

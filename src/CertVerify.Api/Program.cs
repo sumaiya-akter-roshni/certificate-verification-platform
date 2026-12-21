@@ -1,10 +1,13 @@
 using System.Text.Json.Serialization;
+using CertVerify.Api.Auditing;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Certificates;
+using CertVerify.Api.Dashboard;
 using CertVerify.Api.Ledger;
 using CertVerify.Api.Mapping;
 using CertVerify.Api.MasterData;
 using CertVerify.Api.PublicVerify;
+using CertVerify.Api.Users;
 using CertVerify.Application;
 using CertVerify.Api.Services;
 using CertVerify.Api.Setup;
@@ -21,15 +24,19 @@ const long MaxRequestBytes = 1024 * 1024;
 
 builder.AddWebSecurity();
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = MaxRequestBytes);
+builder.Services.Configure<IISServerOptions>(iis => iis.MaxRequestBodySize = MaxRequestBytes); // on a Windows host Kestrel is not used
 builder.Services.AddApiDocumentation();
 builder.Services.AddProblemDetails();
-builder.Services.AddHealthChecks();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplication(typeof(ApiProfile).Assembly);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiAuthentication();
 builder.Services.AddApiRateLimits(builder.Configuration);
+if (builder.Configuration.GetValue("Ledger:CheckEveryNight", defaultValue: true))
+{
+    builder.Services.AddHostedService<DailyLedgerCheck>();
+}
 
 var app = builder.Build();
 
@@ -63,6 +70,9 @@ app.MapAuthEndpoints();
 app.MapMasterDataEndpoints();
 app.MapCertificateEndpoints();
 app.MapLedgerEndpoints();
+app.MapAuditLogEndpoints();
+app.MapDashboardEndpoints();
+app.MapUserEndpoints();
 app.MapPublicVerifyEndpoints();
 
 if (app.Environment.IsDevelopment())

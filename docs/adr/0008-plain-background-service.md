@@ -1,7 +1,7 @@
 # ADR-0008: A plain background service for the nightly check
 
 **Date:** 2026-12-18 (written down on 2026-12-21)
-**Status:** accepted
+**Status:** accepted. Since 2026-12-22 the service runs inside the API (`src/CertVerify.Api/Ledger/DailyLedgerCheck.cs`); `CertVerify.Worker` is deleted, because the free host runs only one program
 **Deciders:** project team, in [pull request #43](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/43)
 
 ## Context

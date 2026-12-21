@@ -19,7 +19,7 @@
 
 **Next.js, SQL Server and MonsterASP.NET were given as the target.** The research asked if they fit, and what they cost. They fit. But two other options are as good or better on paper: PostgreSQL needs no work at all, and Azure's free services have more memory, backups and HTTPS from the start.
 
-[Document 15](15_Three_Tier_Architecture_Plan.md) turns these answers into a plan.
+[Document 15](15_Three_Tier_Architecture_Plan.md) describes the system that follows from these answers, and [plan.md](../plan.md) the steps.
 
 ---
 
@@ -84,7 +84,7 @@ Static files have [limits](https://nextjs.org/docs/app/guides/static-exports): n
 
 One limit needs an answer: a static page [cannot carry a nonce](https://nextjs.org/docs/app/guides/content-security-policy), the usual way to allow only known scripts. In the trial, the API allowed the scripts by their hash instead. Chrome then ran the pages and blocked an injected script.
 
-**The open question is not technical.** The [requirements](01_SRS_and_User_Stories.md) (section 2.4) name .NET 10 and C# as a course requirement. The teacher decides if TypeScript is allowed.
+**TypeScript is allowed.** The [requirements](01_SRS_and_User_Stories.md) (section 2.4) name .NET 10 and C#, but the [assignment](17_Assignment_Requirements.md) lets the team choose any frontend framework.
 
 ---
 
@@ -100,7 +100,7 @@ One limit needs an answer: a static page [cannot carry a nonce](https://nextjs.o
 | Upper and lower case | Different | Equal, unless a column says otherwise. The plan changes the token column |
 | Support ends | [Version 16: 9 November 2028. Version 18: 14 November 2030](https://www.postgresql.org/support/versioning/) | [6 January 2031, security updates until 6 January 2036](https://learn.microsoft.com/en-us/lifecycle/products/sql-server-2025) |
 
-Both are good enough. With the copy outside (3.4), the difference in safety is small. If SQL Server is not a must, PostgreSQL saves the first phase of the plan.
+Both are good enough. With the copy outside (3.4), the difference in safety is small. PostgreSQL would save step 2 of the [plan](../plan.md). The project chose SQL Server on 22 December 2026.
 
 ---
 
@@ -187,8 +187,8 @@ Everything ran on a copy of the code, on one Windows computer. Nothing of it is 
 
 | # | Question | Who answers |
 |---|---|---|
-| 1 | Are pages in TypeScript allowed in this course? | Course teacher, before phase 3 |
-| 2 | SQL Server, or stay with PostgreSQL and save phase 1? | Team, before phase 1 |
-| 3 | Should the ledger hash also cover event type, number and time? | Team, in phase 1 |
+| 1 | Are pages in TypeScript allowed in this course? | **Answered:** yes, the [assignment](17_Assignment_Requirements.md) allows any frontend framework |
+| 2 | SQL Server, or stay with PostgreSQL? | **Answered:** SQL Server, [ADR-0009](adr/0009-use-sql-server.md) |
+| 3 | Should the ledger hash also cover event type, number and time? | **Answered:** yes, step 3 of the [plan](../plan.md) |
 | 4 | Is a signature without a licensed authority enough? | A lawyer, before real use |
 | 5 | Who keeps the real signing key, and where? | The Board, before real use |

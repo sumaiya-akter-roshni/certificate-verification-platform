@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { saveFile } from "@/lib/save-file";
 import { getPdf, getQrImage, type Result } from "@/lib/staff-api";
 import { useLoad } from "@/lib/use-load";
 import { Message } from "./message";
@@ -54,14 +55,4 @@ async function loadPreview(id: string): Promise<Result<string>> {
     reader.onerror = () => fail(reader.error);
     reader.readAsDataURL(image.value);
   });
-}
-
-function saveFile(file: Blob, name: string) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Not at once: the browser may still be reading it.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

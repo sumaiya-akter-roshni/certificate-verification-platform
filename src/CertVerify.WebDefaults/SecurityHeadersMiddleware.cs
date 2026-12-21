@@ -23,6 +23,11 @@ internal sealed class SecurityHeadersMiddleware(
             headers["Referrer-Policy"] = "no-referrer";
             headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=()";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            // Staff answers hold personal data. An answer that may be kept says so itself.
+            if (http.Request.Path.StartsWithSegments("/api") && headers.CacheControl.Count == 0)
+            {
+                headers.CacheControl = "no-store";
+            }
             if (UsesHsts(http.Request))
             {
                 headers.StrictTransportSecurity = OneYear;

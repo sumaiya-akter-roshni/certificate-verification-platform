@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 16 — Every module of the original proposal: what became of it, and where it is in the code
-**Based on:** original project proposal (version 1.0, 02/06/2026), sections 7.1 to 7.17; [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md); the code on `main` on 21 December 2026 (commit `e35dbdd`)
+**Based on:** original project proposal (version 1.0, 02/06/2026), sections 7.1 to 7.17; [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md); the code of pull request [#65] on 22 December 2026
 
 ---
 
@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's Next.js pages in `web/`. Phase 5 of the [plan](15_Three_Tier_Architecture_Plan.md) builds what is **Open**.
+- "Done" describes today's Next.js pages in `web/` and the API. Steps 6, 8 and 12 of the [plan](../plan.md) build what is **Open**.
 - The proposal itself is kept outside the repository.
 
 ---
@@ -27,21 +27,21 @@
 
 | Module | Status | Biggest gap |
 |---|---|---|
-| 7.1 Landing page | **Partly** | Introduction, "How it works", link to the staff login |
-| 7.2 Admin portal | **Partly** | Search, revoke, history |
+| 7.1 Landing page | **Partly** | Scanner or upload of a QR picture |
+| 7.2 Admin portal | **Done** | Only a filter by issue date is missing; no story asks for it |
 | 7.3 Certificate creation | **Done** | |
 | 7.4 Bulk upload | **Open** | All of it |
-| 7.5 Hash and proof | **Partly** | Trusted keys are only in the database, and the public check does not compare with the ledger |
+| 7.5 Hash and proof | **Done** | |
 | 7.6 QR code | **Done** | |
-| 7.7 Blockchain | **Replaced** | A copy of the end of the ledger outside the database |
-| 7.8 Public verification | **Partly** | The Revoked result cannot happen before revoking is built |
+| 7.7 Blockchain | **Replaced** | The outside copy starts when the site is online |
+| 7.8 Public verification | **Done** | – |
 | 7.9 Mobile app | **Open** | All of it |
-| 7.10 Revocation | **Open** | All of it |
-| 7.11 Audit log | **Partly** | No page to read it |
+| 7.10 Revocation | **Done** | The app is missing, see 7.9 |
+| 7.11 Audit log | **Done** | Bulk upload and app come with their own parts |
 | 7.12 Security | **Done** | |
-| 7.13 Dashboard | **Partly** | Counts, recent certificates and checks |
+| 7.13 Dashboard | **Done** | |
 | 7.14 Deployment | **Partly** | Public hosting and address |
-| 7.15 Testing | **Partly** | Automatic build, browser tests |
+| 7.15 Testing | **Partly** | By hand on real phones; load test |
 | 7.16 Documents and handover | **Partly** | Guides for staff and verifiers |
 | 7.17 Support | **No story** | The team decides |
 
@@ -55,8 +55,9 @@
 |---|---|---|---|
 | Check by certificate number or by exam details | **Done** | `web/components/verify-forms.tsx` | FR-VER-02, [#16] |
 | Call to scan the QR code | **Partly** | One sentence points to the phone camera. The page has no upload and no scanner | FR-VER-05, no story |
-| Introduction, "How it works", trust, mobile app | **No story** | Open pull request [#54] adds a landing page and `/how-it-works` | FR-LAND-01, FR-LAND-02 |
-| Link to the staff login | **No story** | Open pull request [#53] adds it | FR-LAND-03 |
+| Introduction, "How it works", trust | **Done** | `web/app/(public)/page.tsx` | FR-LAND-01, FR-LAND-02 |
+| Link to the mobile app | **Open** | There is no app yet | FR-LAND-02 |
+| Link to the staff login | **Done** | `web/components/public-frame.tsx` | FR-LAND-03 |
 
 ### 7.2 Admin / Issuer portal
 
@@ -64,14 +65,15 @@
 |---|---|---|---|
 | Login | **Done** | `web/components/staff/login-form.tsx`, `Infrastructure/Identity/AuthService.cs` | FR-AUTH-01 to 05, [#2] |
 | Roles | **Done** | Four roles. The API checks the role on every call | FR-AUTH-04, [#2] |
-| Staff accounts | **Open** | Today the set-up makes the first accounts | FR-AUTH-06, [#1] |
+| Staff accounts | **Done** | `web/components/staff/staff-accounts.tsx`. The Super Admin invites with a link; no email is sent | FR-AUTH-06, [#1] |
 | List of certificates | **Done** | `web/components/staff/certificate-list.tsx` | FR-CERT-08, [#8] |
-| Search | **Open** | By number, name, roll or registration number | FR-CERT-08, [#8] |
-| Filter | **Partly** | By status. Open: exam, year, institute. By issue date: no story | FR-CERT-08, [#8] |
-| Details page | **Partly** | Shows data, status, QR code and key name. The history is missing | FR-CERT-09, [#9] |
+| Search | **Done** | By number, name, roll or registration number | FR-CERT-08, [#8] |
+| Filter | **Done** | By status, exam, year and institute. By issue date: no story | FR-CERT-08, [#8] |
+| Details page | **Done** | Data, status, QR code, key name and history | FR-CERT-09, [#9] |
 | Create, edit, issue, view, download QR | **Done** | See 7.3 and 7.6 | [#3], [#4], [#6], [#10] |
-| Revoke | **Open** | See 7.10 | [#22] |
-| See what staff did | **Open** | It is written to the audit log, but no page shows it | FR-LED-06, [#24] |
+| Revoke | **Done** | `web/components/staff/revoke-panel.tsx`, see 7.10 | [#22] |
+| See what staff did | **Done** | `web/components/staff/audit-log.tsx`, with filters and export | FR-LED-06, [#24] |
+| Exams and institutes | **Done** | `web/components/staff/master-data.tsx`. Added by the project | no story |
 
 ### 7.3 Certificate creation and management
 
@@ -89,7 +91,7 @@
 
 ### 7.4 Bulk upload
 
-The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. The menu already links to the page, which does not exist yet.
+The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. There is no endpoint and no page yet.
 
 | The proposal asks for | Status | Requirement, issue |
 |---|---|---|
@@ -104,9 +106,9 @@ The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. The menu
 | Data in one fixed format | **Done** | `Verification/CanonicalJson.cs` | FR-SIGN-02, [#6] |
 | SHA-256 hash, stored | **Done** | Column `CanonicalHash` of `Certificates` | FR-SIGN-02, [#6] |
 | A proof for each certificate | **Done** | Signature: `Verification/CertificateJws.cs`. Ledger row: `Infrastructure/Ledger/LedgerWriter.cs` | FR-SIGN-03, FR-LED-01, [#6] |
-| Compare during a check | **Partly** | Signature and hash are compared every time, the ledger row only at night. The requirements (section 5.2) ask for it in every check. A key that somebody adds to the database is trusted ([document 15](15_Three_Tier_Architecture_Plan.md), section 12) | FR-VER-03, [#17] |
+| Compare during a check | **Done** | Signature, hash and ledger row, in every check. Only keys that are named outside the database are trusted | FR-VER-03, [#17] |
 | Find changed data | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs`, `Domain/Ledger/LedgerChainVerifier.cs` | [#17], [#23] |
-| History of proofs | **Partly** | One ledger row for each event, but no page shows them | [#9] |
+| History of proofs | **Done** | One ledger row for each event. `web/components/staff/certificate-history.tsx` shows who did what | [#9] |
 | Protected after issue | **Done** | Rules R5 and R6 in the database | FR-LED-02, [#23] |
 
 ### 7.6 QR code
@@ -130,11 +132,11 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Chaincode | **Replaced** | The handlers in `Application/`, and the rules in the database |
 | Send a certificate to the chain | **Replaced** | The ledger row is saved together with the certificate |
 | Check a certificate | **Replaced** | The signature on every check, the whole chain every night |
-| Record a revocation | **Open** | The event type is ready. [#22] |
+| Record a revocation | **Replaced** | An own ledger row, saved together with the revocation. [#22] |
 | Proof reference | **Replaced** | Certificate number, key name and ledger number |
 | Repeat failed transactions | **Not needed** | Everything is saved together, or nothing |
-| Check of the network | **Replaced** | `Worker/`, every night, and **Check now** on the dashboard. [#23] |
-| Independent copies of the record | **Open** | [ADR-0012](adr/0012-publish-ledger-head.md) and [#26] |
+| Check of the network | **Replaced** | `Api/Ledger/DailyLedgerCheck.cs`, every night, and **Check now** on the dashboard. [#23] |
+| Independent copies of the record | **Partly** | A nightly GitHub Action saves the end of the ledger, once the site is online ([ADR-0012](adr/0012-publish-ledger-head.md)). The public page with one value for each day is open: [#26] |
 
 ### 7.8 Public verification
 
@@ -146,7 +148,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Check of token, record and proof | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs` | FR-VER-03, [#15], [#17] |
 | Summary of the certificate | **Done** | Public fields only | FR-VER-04, [#15] |
 | Picture of the certificate | **No story** | | |
-| Four results | **Partly** | All four pages work. Revoked cannot happen before 7.10 is built | FR-VER-03, [#18] |
+| Four results | **Done** | All four pages work | FR-VER-03, [#18] |
 | Time of the check | **Done** | | FR-VER-04, [#15] |
 
 ### 7.9 Mobile app
@@ -163,9 +165,9 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | What is ready | Requirement, issue |
 |---|---|---|---|
-| Action, reason, confirmation, record of who, when and why | **Open** | The table `Revocations` | FR-REV-01 to 03, [#22] |
-| Revoked on the website, in the app and in the admin portal | **Open** | The public page can show it | FR-REV-04, [#18], [#22] |
-| Audit log and proof | **Open** | The ledger event type. The nightly check already expects it | FR-REV-03, [#22] |
+| Action, reason, confirmation, record of who, when and why | **Done** | `Application/Certificates/RevokeCertificateHandler.cs` | FR-REV-01 to 03, [#22] |
+| Revoked on the website, in the app and in the admin portal | **Partly** | Website and admin portal done; no app yet | FR-REV-04, [#18], [#22] |
+| Audit log and proof | **Done** | Ledger entry and audit entry in the same transaction | FR-REV-03, [#22] |
 
 ### 7.11 Audit log
 
@@ -174,10 +176,11 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Login, create, update, issue | **Done** | `Infrastructure/Auditing/AuditLogWriter.cs`. Also submit, reject and delete | FR-LED-05, [#2] to [#7] |
 | Proof and QR code made | **Done** | Part of the approval entry, with ledger number and key name | [#6] |
 | Download of a QR code or PDF | **No story** | Not logged | |
-| Bulk upload, revoke | **Open** | Built with their own stories | [#13], [#22] |
+| Revoke | **Done** | | [#22] |
+| Bulk upload | **Open** | Comes with its own story | [#13] |
 | Checks on the website | **Done** | Table `VerificationLogs`: time, way, result, hashed address | FR-VER-06, [#15] |
 | Checks in the app | **Open** | Only online checks can be logged | [#19] |
-| Filter by user, date, action, certificate | **Open** | | FR-LED-06, [#24] |
+| Filter by user, date, action, certificate | **Done** | `web/components/staff/audit-log.tsx` | FR-LED-06, [#24] |
 
 ### 7.12 Security
 
@@ -194,8 +197,8 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | What is there | Requirement, issue |
 |---|---|---|---|
-| Counts, status breakdown | **Open** | | FR-DASH-01, [#27] |
-| Recent certificates and checks | **Open** | | FR-DASH-02, [#27] |
+| Counts, status breakdown | **Done** | `Application/Dashboard/GetDashboardHandler.cs` | FR-DASH-01, [#27] |
+| Recent certificates and checks | **Done** | `web/components/staff/dashboard.tsx` | FR-DASH-02, [#27] |
 | Quick actions | **Partly** | One button: new draft | FR-DASH-04, [#27] |
 
 ### 7.14 Deployment
@@ -205,17 +208,17 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Build and start of websites, API and database | **Done** | Docker Compose, [document 12](12_Deployment.md) |
 | Settings for each environment | **Done** | [Contributing, section 4](CONTRIBUTING.md#4-settings) |
 | Blockchain network | **Replaced** | See 7.7 |
-| Public hosting, domain, SSL certificate | **Open** | Planned in [document 15](15_Three_Tier_Architecture_Plan.md), phase 4. Open pull request [#52] prepares an own server |
+| Public hosting, domain, SSL certificate | **Open** | Prepared for MonsterASP.NET and Vercel, step 8 of the [plan](../plan.md). Pull request [#52] prepares an own server |
 | Build of the mobile app | **Open** | With [#19] |
-| Readiness check | **Partly** | `/health` answers, but does not test the database |
+| Readiness check | **Done** | `/health` also asks the database |
 
 ### 7.15 Testing
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 283 test cases in six projects, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
-| Run on every change | **Open** | By hand today. [#30] |
-| Browsers, phones, screen sizes | **Open** | By hand today. No story |
+| Rules, API, database, security, the four results | **Done** | 425 .NET tests in five projects and 67 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Run on every change | **Done** | `.github/workflows/checks.yml`, on every pull request. [#30] |
+| Browsers, phones, screen sizes | **Partly** | The browser tests run in Chromium, Firefox and WebKit (the engine of Safari), some at the width of a phone. Not tried on real phones |
 
 ### 7.16 Documents and handover
 
@@ -223,7 +226,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 |---|---|---|
 | Deployment summary | **Done** | [Document 12](12_Deployment.md), [Runbook](RUNBOOK.md) |
 | Blockchain reference | **Replaced** | [Document 03](03_System_Architecture.md), [decision records](adr/README.md) |
-| Guides for staff, bulk upload, verifiers and the app | **No story** | Write them after phase 3, because the pages change |
+| Guides for staff, bulk upload, verifiers and the app | **No story** | Step 13 of the [plan](../plan.md), because the pages change before |
 | Handover of access, walkthrough | **No story** | Names are still open: [Runbook, section 9](RUNBOOK.md#9-who-decides-what) |
 
 ### 7.17 Support
@@ -248,8 +251,6 @@ These are not in the proposal:
 
 | Gap | Module | In the requirements? |
 |---|---|---|
-| Landing page: introduction and staff login link | 7.1 | FR-LAND-01 and FR-LAND-03, both **Must** |
-| Landing page: "How it works" and link to the app | 7.1 | FR-LAND-02, Should |
 | Check a QR picture on the website. The API can already do it (`POST /api/v1/public/verify/qr`) | 7.1 | FR-VER-05, Should |
 | The app gets new public keys by itself | 7.9 | FR-MOB-07, Should |
 | Guides for staff, verifiers and app users | 7.16 | no |
@@ -257,10 +258,10 @@ These are not in the proposal:
 | Preview of the finished PDF before issue | 7.3 | no |
 | Filter by issue date | 7.2 | no |
 | Log of QR and PDF downloads | 7.11 | no |
-| Tests in browsers and on phones | 7.15 | no |
+| Tests on real phones | 7.15 | no |
 | Handover, walkthrough and support | 7.16, 7.17 | no |
 
-**Suggestion:** make one issue for the landing page now, because two of its parts are "Must", and link the pull requests [#53] and [#54] to it. Make one for the guides after phase 3. Decide for each other row: build it, or write "not in this version".
+**Suggestion:** make one issue for the guides (step 13 of the [plan](../plan.md)). Decide for each other row: build it, or write "not in this version".
 
 [#1]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/1
 [#2]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/2
@@ -289,5 +290,4 @@ These are not in the proposal:
 [#27]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/27
 [#30]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30
 [#52]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/52
-[#53]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/53
-[#54]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/54
+[#65]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/65

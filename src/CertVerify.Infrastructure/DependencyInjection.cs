@@ -1,13 +1,16 @@
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Certificates;
+using CertVerify.Application.Dashboard;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Common;
 using CertVerify.Application.PublicVerify;
 using CertVerify.Application.Ledger;
 using CertVerify.Application.Signing;
+using CertVerify.Application.Users;
 using CertVerify.Infrastructure.Certificates;
+using CertVerify.Infrastructure.Dashboard;
 using CertVerify.Infrastructure.Documents;
 using CertVerify.Infrastructure.Email;
 using CertVerify.Infrastructure.Ledger;
@@ -38,12 +41,30 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddLedgerChecks(configuration);
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
+        }
+
+        services.AddDbContext<CertVerifyDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddHealthChecks().AddDbContextCheck<CertVerifyDbContext>("database"); // without it the API can do nothing (NFR-REL-03)
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IAuditLog, AuditLogWriter>();
+        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<ILedgerChecks, LedgerChecks>();
+        services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
+        services.AddScoped<CheckLedgerHandler>();
         services.AddScoped<IMasterDataReader, MasterDataReader>();
+        services.AddScoped<IMasterDataRepository, MasterDataRepository>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<ICertificateReader, CertificateReader>();
         services.AddScoped<ICertificateNumbers, CertificateNumbers>();
         services.AddScoped<ILedgerWriter, LedgerWriter>();
+        services.AddScoped<IAuditLogReader, AuditLogReader>();
+        services.AddScoped<IDashboardReader, DashboardReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddOptions<SigningOptions>()
             .Bind(configuration.GetSection(SigningOptions.SectionName))
@@ -64,30 +85,6 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// The database, the audit log, email and the ledger check: all the Worker needs. It has no staff login,
-    /// so it runs without the API's secrets. The host must also register <see cref="ICurrentUser"/>.
-    /// </summary>
-    public static IServiceCollection AddLedgerChecks(this IServiceCollection services, IConfiguration configuration)
-    {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
-        }
-
-        services.AddDbContext<CertVerifyDbContext>(options => options.UseNpgsql(connectionString));
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IAuditLog, AuditLogWriter>();
-        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
-        services.AddScoped<ILedgerChecks, LedgerChecks>();
-        services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
-        services.AddScoped<CheckLedgerHandler>();
-        return services;
-    }
-
     private static void AddStaffLogin(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<JwtOptions>()
@@ -104,10 +101,10 @@ public static class DependencyInjection
                 identity.Lockout.DefaultLockoutTimeSpan = LockoutTime;
             })
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<CertVerifyDbContext>()
-            .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(TokenOptions.DefaultAuthenticatorProvider);
+            .AddEntityFrameworkStores<CertVerifyDbContext>();
 
         services.AddScoped<TokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IStaffAccounts, StaffAccounts>();
     }
 }

@@ -1,17 +1,27 @@
+using System.Text.RegularExpressions;
 using CertVerify.Application.Common;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace CertVerify.Infrastructure.Persistence;
 
-internal static class SaveChangesExtensions
+internal static partial class SaveChangesExtensions
 {
-    private const string UniqueViolation = "23505";
+    private const int DuplicateIndexKey = 2601;
+    private const int DuplicateConstraintKey = 2627;
+
+    // SQL Server names the index only inside the message. The text around it depends on the server's language, the name does not.
+    [GeneratedRegex(@"'((?:IX|PK|AK)_\w+|\w+Index)'")]
+    private static partial Regex IndexName();
 
     /// <summary>
     /// Saves, and turns database refusals into exceptions the Application layer understands:
     /// a broken unique index into <see cref="UniqueConstraintException"/>, a row changed by someone else into <see cref="ConcurrencyConflictException"/>.
     /// </summary>
+    /// <summary>A unique rule of the database refused the save.</summary>
+    public static bool IsDuplicate(this DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: DuplicateIndexKey or DuplicateConstraintKey };
+
     public static async Task SaveChangesOrThrowUniqueAsync(this DbContext db, CancellationToken cancellationToken)
     {
         try
@@ -22,9 +32,9 @@ internal static class SaveChangesExtensions
         {
             throw new ConcurrencyConflictException(e);
         }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: UniqueViolation } postgres)
+        catch (DbUpdateException e) when (e.IsDuplicate())
         {
-            throw new UniqueConstraintException(postgres.ConstraintName ?? "", e);
+            throw new UniqueConstraintException(IndexName().Match(e.InnerException!.Message).Groups[1].Value, e);
         }
     }
 }

@@ -62,7 +62,7 @@ An Issuer can never approve their own draft.
 - **Admin portal:** Next.js web pages for staff roles.
 - **Public verification portal:** Next.js web pages, no login.
 - **Mobile verification app:** .NET MAUI app for Android (iOS optional).
-- **Database:** PostgreSQL through EF Core.
+- **Database:** SQL Server through EF Core.
 - **Key store:** Azure Key Vault in production; a protected key file in development.
 
 ### 2.3 Operating environment

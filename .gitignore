@@ -4,7 +4,8 @@
 ## Get latest from `dotnet new gitignore`
 
 # dotenv files
-.env
+.env*
+!.env.example
 
 # User-specific files
 *.rsuser
@@ -486,9 +487,15 @@ $RECYCLE.BIN/
 
 # Local secrets and signing keys (never commit)
 *.pem
+*.key
+*.p12
 *.pfx
 keys/
-.env
+.env*
+!.env.example
+client_secret*.json
+service-account*.json
+credentials.json
 
 # Original proposal is kept locally only
 Secure_Digital_Certificate_Verification_Platform_Proposal.pdf
@@ -497,3 +504,11 @@ Secure_Digital_Certificate_Verification_Platform_Proposal.pdf
 /deploy/.env*
 /deploy/certs/
 /deploy/backups/
+
+# Test coverage and hosting
+/coverage/
+/vulnerable.txt
+.vercel/
+*.PublishSettings
+*.bacpac
+*.dacpac

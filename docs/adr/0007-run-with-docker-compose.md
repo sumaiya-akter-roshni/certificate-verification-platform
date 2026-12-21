@@ -29,4 +29,4 @@ Every part is a Docker image. One Compose file starts them all, and only Nginx c
 - It needs a machine where Docker can run. Simple shared hosting cannot run it.
 
 **Risks**
-- The free hosting proposed in [ADR-0011](0011-host-demo-on-monsterasp.md) has no Docker. Compose stays the way to run a real installation, and needs an update if [ADR-0009](0009-use-sql-server.md) is accepted.
+- The free hosting chosen in [ADR-0011](0011-host-demo-on-monsterasp.md) has no Docker. Compose stays the way to run a real installation, and step 2 of the [plan](../../plan.md) changes its database container to SQL Server ([ADR-0009](0009-use-sql-server.md)).

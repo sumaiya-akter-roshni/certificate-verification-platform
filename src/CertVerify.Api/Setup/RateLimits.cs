@@ -7,21 +7,25 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace CertVerify.Api.Setup;
 
 /// <summary>
-/// Per IP (docs/05_API_Design.md section 1): login 10 requests a minute, public verify 30, everything together 600.
+/// Per IP (docs/05_API_Design.md section 1): login 10 requests a minute, public verify 30, refresh and logout 60,
+/// everything together 600.
 /// Over the limit: 429 with Retry-After.
 /// </summary>
 internal static class RateLimits
 {
     public const string LoginPolicy = "login";
     public const string PublicPolicy = "public";
+    public const string SessionPolicy = "session";
     private const int DefaultLoginPerMinute = 10;
     private const int DefaultPublicPerMinute = 30;
+    private const int DefaultSessionPerMinute = 60; // every page load of a staff member asks once, and an office shares one address
     private const int DefaultTotalPerMinute = 600;
 
     public static IServiceCollection AddApiRateLimits(this IServiceCollection services, IConfiguration configuration)
     {
         var loginPerMinute = configuration.GetValue("RateLimits:LoginPerMinute", DefaultLoginPerMinute);
         var publicPerMinute = configuration.GetValue("RateLimits:PublicPerMinute", DefaultPublicPerMinute);
+        var sessionPerMinute = configuration.GetValue("RateLimits:SessionPerMinute", DefaultSessionPerMinute);
         var totalPerMinute = configuration.GetValue("RateLimits:TotalPerMinute", DefaultTotalPerMinute);
 
         return services.AddRateLimiter(limiter =>
@@ -40,6 +44,7 @@ internal static class RateLimits
             limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => PerIpPerMinute(http, totalPerMinute));
             limiter.AddPolicy(LoginPolicy, http => PerIpPerMinute(http, loginPerMinute));
             limiter.AddPolicy(PublicPolicy, http => PerIpPerMinute(http, publicPerMinute));
+            limiter.AddPolicy(SessionPolicy, http => PerIpPerMinute(http, sessionPerMinute));
         });
     }
 

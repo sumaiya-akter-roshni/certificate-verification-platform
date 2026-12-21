@@ -16,7 +16,6 @@ export default function QrResultPage() {
       const answer = await verifyByLink(window.location);
       if (isCurrent) {
         setOutcome(answer);
-        document.title = `${headingFor(answer)} · Dhaka Education Board`;
       }
     };
     void check();
@@ -30,6 +29,8 @@ export default function QrResultPage() {
 
   return (
     <>
+      {/* React puts it into the head. Setting document.title by hand loses against Next.js, which sets its own title later. */}
+      {outcome && <title>{`${headingFor(outcome)} · Dhaka Education Board`}</title>}
       <h1 className="sr-only">Verification result</h1>
       <div aria-live="polite">
         {outcome ? (

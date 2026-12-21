@@ -79,7 +79,7 @@ public class DownloadTests(ApiFactory api) : IClassFixture<ApiFactory>
         var token = await api.QueryAsync(db => db.Certificates.Where(c => c.Id == id).Select(c => c.VerificationToken).SingleAsync());
 
         await using var scope = api.Services.CreateAsyncScope();
-        var result = await scope.ServiceProvider.GetRequiredService<GetCertificateDocumentHandler>().HandleAsync(id);
+        var result = await scope.ServiceProvider.GetRequiredService<GetCertificateDocumentHandler>().HandleAsync(id, DocumentFile.Qr);
 
         Assert.Equal(DocumentStatus.Done, result.Status);
         var parts = result.Document!.QrContent.Split('#');

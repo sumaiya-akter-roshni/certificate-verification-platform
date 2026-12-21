@@ -1,10 +1,12 @@
 # API Design
 
 **Project:** Secure Digital Certificate Verification Platform
-**Document:** 05 — API design (written before the code, "API-first")
+**Document:** 05 — API design. It was written before the code; it now describes the API that is built.
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md), [03_System_Architecture.md](03_System_Architecture.md)
 
-The REST API is the only way the admin portal, the public portal and the mobile app reach the data. This document fixes every endpoint, who may call it, and the shape of the most important requests and responses. In development the running API also publishes the same contract as OpenAPI, shown by Swagger at `/swagger` (off in production); if the two ever differ, this document is updated in the same pull request.
+The REST API is the only way the staff pages, the public pages and the mobile app (planned) reach the data. This document lists every endpoint the API has today, who may call it, what it takes and what it answers. Parts that are **not built** are marked *(planned)* and are kept at the end (section 7), so nobody mistakes them for working features.
+
+In development the API also publishes its contract as OpenAPI, shown by Swagger at `/swagger`. Swagger is off in production. If this document and the code ever differ, fix this document in the same pull request.
 
 ---
 
@@ -12,252 +14,337 @@ The REST API is the only way the admin portal, the public portal and the mobile 
 
 | Topic | Rule |
 |---|---|
-| Base URL | `https://api.verify.example/api/v1` (behind Nginx: `/api/v1`) |
-| Versioning | Version in the path (`/v1`). A breaking change means `/v2`; `/v1` keeps working until every client has moved. |
-| Format | JSON, UTF-8, `camelCase` property names. Dates in ISO 8601 UTC (`2026-12-17T04:42:00Z`); the UI shows Dhaka time. |
-| Auth (staff) | `Authorization: Bearer <access token>`. Access token: JWT, 15 minutes. Refresh token: 7 days, single use, sent in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. |
-| Auth (public) | None. Public endpoints live under `/public` and `/.well-known`. |
-| Roles | `SuperAdmin`, `Issuer`, `Approver`, `Auditor`. Checked by policy on every staff endpoint. |
-| Paging | `?page=1&pageSize=20` (max 100). Response: `{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 48273 }` |
-| Errors | RFC 9457 Problem Details (section 6). Never a stack trace. |
-| Concurrency | `GET` of a draft returns an `ETag`. `PUT` must send `If-Match` (missing → `428 Precondition Required`); if someone saved in between → `412 Precondition Failed`. |
-| Rate limits | Public: 30 requests/min per IP. Login: 10/min per IP. All requests together: 600/min per IP. Over the limit → `429` with `Retry-After`. |
-| IDs | Internal IDs are UUIDs. The public never sees them; it uses the certificate number or the verification token. |
+| Base path | `/api/v1`. Staff endpoints are on the **admin address** only. Public endpoints (`/api/v1/public/...`, `/.well-known/...`) are also on the **public address**. On the public address every other `/api` path gives 404. |
+| Versioning | The version is in the path (`/v1`). A breaking change means a new version. |
+| Format | JSON, UTF-8, property names in `camelCase`. Enum values are text, for example `Issued`, `SSC` or `Science`. Dates are `yyyy-MM-dd` (a `DateOnly`) or ISO 8601 UTC (`2026-12-17T04:42:00Z`). |
+| Body size | A JSON body may be up to 1 MB. A larger one gets `413`. |
+| Staff login | `Authorization: Bearer <access token>`. The access token is a JWT that lasts **15 minutes** (`expiresIn` = 900). |
+| Session | The refresh token lasts **7 days**. It is kept only in the cookie `__Host-refreshToken` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`). Each refresh gives a new refresh token, and the old one stops working. If an old one is used again, **every session of that person ends**. |
+| Login steps | The step after the password (the 2FA code, or the first set-up) must be finished within **5 minutes**. The invitation link lasts **3 days**. |
+| Lockout | 5 wrong passwords or codes in a row lock the account for **15 minutes** (`423`). |
+| Roles | `SuperAdmin`, `Issuer`, `Approver`, `Auditor`. The Super Admin also passes every other role check. **All** means any signed-in staff member. Public endpoints need no login. |
+| Roles are checked live | Each request reads the roles from the database. A switched-off account or a removed role stops working at once. |
+| Paging | `?page=1&pageSize=20`. Default page 1 and size 20; the largest size is 100. Answer: `{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 48 }`. |
+| Errors | Problem Details (section 6). Errors never show a stack trace or internal text. |
+| Concurrency | A `GET` of one certificate returns an `ETag`. A `PUT` of a draft must send the same value in `If-Match`. See section 2.4. |
+| Caching | Staff answers under `/api` get `Cache-Control: no-store`. Public verification answers and the public ledger answers are `no-store` too. The public key list is `public, max-age=3600`. |
+| Rate limits | Per visitor IP address, per minute, in a fixed window. See the table below. Over the limit: `429` with `Retry-After`. |
+| IDs | Internal IDs are UUIDs. The public never sees them. Public answers use the certificate number or the verification token. |
+| Same site | `/auth/refresh` and `/auth/logout` answer `403` (`cross-site`) when the browser says the request came from another site. |
+
+**Rate limits** (numbers from `src/CertVerify.Api/Setup/RateLimits.cs`; each one can be changed in the settings under `RateLimits:`):
+
+| Limit | Per minute, per IP | Used by |
+|---|---|---|
+| Login | 10 | `POST /auth/invite/accept`, `/auth/login`, `/auth/2fa`, `/auth/2fa/setup`, `/auth/2fa/enable` |
+| Public | 30 | Every `/api/v1/public/...` endpoint and `/.well-known/certificate-keys` |
+| Session | 60 | `POST /auth/refresh`, `POST /auth/logout` |
+| Total | 600 | Every request together |
+
+A visitor's IPv6 address counts as its `/64` block, so one home is one visitor.
 
 ---
 
 ## 2. Staff endpoints
 
-Legend for the role column: **SA** Super Admin · **I** Issuer · **Ap** Approver · **Au** Auditor · **All** any logged-in staff.
+Role column: **SA** Super Admin · **I** Issuer · **Ap** Approver · **Au** Auditor · **All** any signed-in staff · **public** no login.
 
-### 2.1 Authentication (US-01, US-02 · FR-AUTH-01–05)
+### 2.1 Login and session (`/api/v1/auth`, `/api/v1/me`)
 
 | Method | Path | Role | What it does |
 |---|---|---|---|
-| POST | `/auth/login` | public | Email + password. On success returns a short-lived `challengeToken` for step 2 (no tokens yet). |
-| POST | `/auth/2fa` | public | `challengeToken` + 6-digit code → access token, refresh cookie. |
-| POST | `/auth/refresh` | cookie | New access token and a new refresh token; the old one stops working. Reusing an old one revokes the whole chain. |
-| POST | `/auth/logout` | All | Revokes the refresh token. This one and `/auth/refresh` answer `403` (`cross-site`) when a page of another site calls them. |
-| POST | `/auth/invite/accept` | public | First login: invite token + new password. |
-| POST | `/auth/2fa/setup` | public (setup token) | `setupToken` in the body (never in the URL) → the authenticator key and its otpauth URI for the QR, for first setup. |
-| POST | `/auth/2fa/enable` | public (setup token) | Confirms the first code and turns 2FA on. |
-| POST | `/auth/password/forgot` · `/auth/password/reset` | public | Always answers `202`, whether the email exists or not. |
-| GET | `/me` | All | Current user: name, email, roles. The portal builds its menu from this. |
+| POST | `/auth/login` | public | Step 1: email and password. Returns a `challengeToken` for the code, or a `setupToken` for the first login. No tokens yet. |
+| POST | `/auth/2fa` | public | Step 2: `challengeToken` and the 6-digit code. Returns the access token, and sets the refresh cookie. |
+| POST | `/auth/2fa/setup` | public | First login: `setupToken`. Returns the key for the authenticator app (`sharedKey`) and the `authenticatorUri`. |
+| POST | `/auth/2fa/enable` | public | First login: `setupToken` and the first code. Turns 2FA on, returns the access token and sets the cookie. |
+| POST | `/auth/invite/accept` | public | Invited person: `token` (from the invitation link) and a new `password`. Returns `204`. Then log in as usual. |
+| POST | `/auth/refresh` | cookie | New access token and new refresh cookie. Uses the cookie only. |
+| POST | `/auth/logout` | cookie | Ends this session. Returns `204` and clears the cookie. |
+| GET | `/me` | All | The signed-in person: `id`, `fullName`, `email`, `roles`. |
+
+Examples:
 
 ```jsonc
 // POST /auth/login
-{ "email": "rahim@deb.gov.bd", "password": "••••••••" }
-// 200
-{ "requiresTwoFactor": true, "challengeToken": "c2f…", "expiresIn": 300 }
-// 401 (same answer for wrong email or wrong password)
+{ "email": "name@example.com", "password": "••••••••" }
+// 200, 2FA is on
+{ "requiresTwoFactor": true, "challengeToken": "eyJ…", "requiresTwoFactorSetup": false, "setupToken": null, "expiresIn": 300 }
+// 200, first login: 2FA must be set up
+{ "requiresTwoFactor": false, "challengeToken": null, "requiresTwoFactorSetup": true, "setupToken": "eyJ…", "expiresIn": 300 }
+// 401 for a wrong email or a wrong password (the same answer for both)
 { "type": ".../errors/invalid-credentials", "title": "Email or password is wrong.", "status": 401 }
-// 423 after 5 failures (wrong passwords and wrong 2FA codes both count)
-{ "type": ".../errors/account-locked", "title": "Account locked. Try again in 15 minutes.", "status": 423 }
-// 200 on first login, when 2FA is not set up yet
-{ "requiresTwoFactorSetup": true, "setupToken": "9ab…", "expiresIn": 300 }
 
 // POST /auth/2fa
-{ "challengeToken": "c2f…", "code": "492817" }
-// 200 (+ Set-Cookie: __Host-refreshToken=…; Path=/; HttpOnly; Secure; SameSite=Strict)
+{ "challengeToken": "eyJ…", "code": "492817" }
+// 200, and Set-Cookie: __Host-refreshToken=…; Path=/; HttpOnly; Secure; SameSite=Strict
 { "accessToken": "eyJ…", "expiresIn": 900 }
 ```
 
-### 2.2 Users (US-01 · FR-AUTH-06)
+Errors for the login steps: `423 account-locked` (after 5 failures), `401 invalid-code` (wrong code), `401 used-code` (this code was already used; wait for the next one), `401 session-expired` (the step token is wrong, too old, or the password changed after it was made). For `POST /auth/invite/accept` also: `401 invite-invalid` (invitation used or too old), and `422 validation` for a password that is too short or too simple (`errors.password`). The password must have at least 10 characters and follow the ASP.NET Identity default rules.
+
+Rules that the code enforces:
+
+- **One code, one use.** A 2FA code works once. The last used time step is stored, and a second try with the same code gets `used-code`.
+- **A step token ends with the password.** A login or invitation token stops working as soon as the password is set, changed or removed.
+- **Every failure counts.** Wrong passwords and wrong codes that arrive at the same moment are all counted.
+- **An unknown email and a wrong password get the same answer.** One exception: after 5 failures the answer `423` shows that the account exists. This is accepted for the demo (risk R-22 in [arc42 §11](02-arc42/11-risks-and-technical-debt.md)).
+
+### 2.2 Staff accounts (`/api/v1/users`) — SA only
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/users?page=&pageSize=` | List all staff, sorted by name. |
+| POST | `/users` | New account. Body: `fullName`, `email`, `roles` (a list). Returns `201` with `Location`, and the **invite token** (section 2.2.1). |
+| PATCH | `/users/{id}` | Change `roles` and/or `isActive`. Body: `{ "roles": [...], "isActive": false }`. Both are optional. |
+| POST | `/users/{id}/invite` | New invitation for someone who lost the password or the phone. It **ends every session** of that person and clears 2FA, so they set it up again. |
+
+Each staff member is returned as `{ id, fullName, email, roles, state, createdAt, lastLoginAt }`. `state` is `Invited` (no password yet), `Active` or `Off` (switched off).
+
+| Error | When |
+|---|---|
+| `422 validation` | Name or email missing or wrong, no role, or a role that does not exist (`errors` has one entry per field). |
+| `404 not-found` | No such account. |
+| `409 email-taken` | The email already has an account. |
+| `409 own-account` | You try to change your own account. Another Super Admin must do it. |
+| `409 invalid-status` | Invitation again for an account that is switched off. |
+| `403 not-allowed` | You are no Super Admin any more. |
+
+#### 2.2.1 How an invitation works
+
+No email is sent to staff. The Super Admin copies the invitation link from the account page and gives it to the person by hand. The link is `/staff/invite/#<token>`: the token is after the `#`, so it is not sent with the page request. The token is shown **once**. It lasts **3 days** and is used up when the password is set. `POST /users` and `POST /users/{id}/invite` answer with `Cache-Control: no-store`.
+
+### 2.3 Exams and institutes (`/api/v1/exams`, `/api/v1/institutions`)
 
 | Method | Path | Role | What it does |
 |---|---|---|---|
-| GET | `/users` | SA | List staff, paged. |
-| POST | `/users` | SA | `fullName`, `email`, `roles[]`. Sends the invite email. |
-| PATCH | `/users/{id}` | SA | Change `roles` or `isActive`. A Super Admin cannot remove their own Super Admin role. |
+| GET | `/exams` | All | All exam years, newest first. Answer: a list of `{ id, type, year, displayName }`. `type` is `SSC` or `HSC`. |
+| POST | `/exams` | SA | Add an exam year. Body: `type` (`SSC` or `HSC`) and `year` (1990 to next year). Returns `201`. |
+| GET | `/institutions?search=&includeInactive=&page=&pageSize=` | All | Institutes by name or EIIN. Only active ones unless `includeInactive=true`. Answer: a paged list. |
+| POST | `/institutions` | SA | Add an institute. Body: `eiin` (6 digits), `name` (up to 200 characters), `district` (up to 50). Returns `201`. |
+| PATCH | `/institutions/{id}` | SA | Only `{ "isActive": true or false }`. Closes an institute or opens it again. |
 
-### 2.3 Master data
+Name and EIIN of an institute **never change**, because they are part of the signed data of every certificate from it. A change would make those certificates show as Tampered. An institute is closed, not deleted.
+
+| Error | When |
+|---|---|
+| `409 already-exists` | The exam year or the EIIN is already there. |
+| `422 validation` | A field is wrong, or `isActive` is missing. |
+| `404 not-found` | No such institute. |
+
+### 2.4 Certificates (`/api/v1/certificates`)
 
 | Method | Path | Role | What it does |
 |---|---|---|---|
-| GET | `/exams` | All | SSC/HSC + year list for dropdowns. |
-| GET | `/institutions?search=` | All | Search by name or EIIN, paged. |
+| GET | `/certificates?status=&search=&examId=&year=&institutionId=&page=&pageSize=` | All | Search and filter, newest first. `status` is `Draft`, `PendingApproval`, `Issued` or `Revoked`. `search` is part of the number or name, or the start of a roll or registration number (up to 150 characters). |
+| POST | `/certificates` | I | Create a draft. `201`, `Location`, `ETag`. |
+| GET | `/certificates/{id}` | All | One full record, with the private fields. Sends an `ETag`. |
+| PUT | `/certificates/{id}` | I (creator) | Change a draft. Send the `ETag` in `If-Match`. |
+| DELETE | `/certificates/{id}` | I (creator) | Delete a draft. `204`. |
+| POST | `/certificates/{id}/submit` | I (creator) | Draft → `PendingApproval`. |
+| POST | `/certificates/{id}/approve` | Ap (not the creator) | Give the number, sign, issue, add the ledger entry and the audit entry. All in one transaction. |
+| POST | `/certificates/{id}/reject` | Ap (not the creator) | `{ "reason": "…" }` (5 to 500 characters). Back to `Draft`. |
+| POST | `/certificates/{id}/revoke` | Ap | `{ "reason": "…", "confirmCertificateNo": "DEB-…" }`. Revokes an issued certificate for good. |
+| GET | `/certificates/{id}/history` | All | Who did what to this certificate, oldest first: `occurredAt`, `userName`, `action`, `details`. |
+| GET | `/certificates/{id}/qr.png?size=600` | I, Ap, SA | QR image of an issued certificate. `size` is 300 to 2000 pixels. |
+| GET | `/certificates/{id}/certificate.pdf` | I, Ap, SA | PDF of an issued certificate, with the QR code. |
 
-### 2.4 Certificates (US-03 – US-10, US-22 · FR-CERT, FR-SIGN, FR-REV)
+The answers of the status changes are small: `{ "id", "status" }` for submit, reject and draft changes. Approve answers `{ id, status: "Issued", certificateNo, issuedAt, keyId, ledgerSequence }`. Revoke answers `{ id, status: "Revoked", certificateNo, revokedAt, ledgerSequence }`.
 
-| Method | Path | Role | What it does |
-|---|---|---|---|
-| GET | `/certificates?search=&status=&examId=&year=&institutionId=&page=` | All | Search and filter (US-08). |
-| POST | `/certificates` | I | Create a draft (US-03). |
-| GET | `/certificates/{id}` | All | Full record, including private fields (staff only). Returns `ETag`. |
-| PUT | `/certificates/{id}` | I (creator) | Edit a draft. Needs `If-Match`. Only while `Draft`. |
-| DELETE | `/certificates/{id}` | I (creator) | Delete a draft. Only while `Draft`. |
-| POST | `/certificates/{id}/submit` | I (creator) | Draft → PendingApproval (US-05). |
-| POST | `/certificates/{id}/approve` | Ap (not creator) | Assign number, sign, issue, ledger entry, all in one transaction (US-06). |
-| POST | `/certificates/{id}/reject` | Ap (not creator) | `{ "reason": "…" }` → back to Draft (US-07). |
-| POST | `/certificates/{id}/revoke` | Ap | `{ "reason": "…", "confirmCertificateNo": "DEB-2025-0001234" }` (US-22). |
-| GET | `/certificates/{id}/history` | All | Timeline from the audit log and ledger (US-09). |
-| GET | `/certificates/{id}/qr.png?size=600` | I, Ap | QR image, min 300 px (US-10). Issued only. |
-| GET | `/certificates/{id}/certificate.pdf` | I, Ap | Digital certificate PDF with QR (US-10). Issued only. |
+**Draft fields** (for `POST` and `PUT`): `examId`, `institutionId`, `rollNo` (digits, up to 20), `registrationNo` (digits, up to 20), `studentGroup` (`Science`, `Humanities` or `BusinessStudies`), `gpa` (0.00 to 5.00, at most 2 decimals), `studentName`, `fatherName`, `motherName` (1 to 150 characters each), `dateOfBirth` (at least 10 years ago).
 
 ```jsonc
 // POST /certificates
 {
-  "examId": "6a1f…", "rollNo": "104520", "registrationNo": "2122334455",
-  "institutionId": "0b7c…", "studentGroup": "Science", "gpa": 5.00,
-  "studentName": "Student A", "fatherName": "…", "motherName": "…", "dateOfBirth": "2009-01-01"
+  "examId": "6a1f…", "institutionId": "0b7c…", "rollNo": "104520", "registrationNo": "2122334455",
+  "studentGroup": "Science", "gpa": 5.00, "studentName": "Student A",
+  "fatherName": "…", "motherName": "…", "dateOfBirth": "2009-01-01"
 }
-// 201  Location: /api/v1/certificates/3f9a…
+// 201  Location: /api/v1/certificates/3f9a…   ETag: "1"
 { "id": "3f9a…", "status": "Draft" }
-// 409 when exam + roll already exists
+
+// 409 duplicate-roll: the same exam and roll number already exist
 { "type": ".../errors/duplicate-roll", "title": "SSC 2025 roll 104520 already exists.", "status": 409 }
-// 422 when a field is wrong (one entry per field, shown next to the field)
+// 422 validation: one entry per field
 { "type": ".../errors/validation", "title": "Some fields are not valid.", "status": 422,
   "errors": { "gpa": ["GPA must be between 0.00 and 5.00."] } }
-
-// POST /certificates/{id}/approve
-// 200
-{ "id": "3f9a…", "status": "Issued", "certificateNo": "DEB-2025-0001234",
-  "issuedAt": "2025-07-12T05:10:00Z", "keyId": "deb-2025-01", "ledgerSequence": 48210 }
-// 403 when the approver created the draft
-{ "type": ".../errors/maker-checker", "title": "You cannot approve a certificate you created.", "status": 403 }
-// 409 when it is not PendingApproval any more (someone else acted first)
-{ "type": ".../errors/invalid-status", "title": "Certificate is Issued, not PendingApproval.", "status": 409 }
-// 503 when Key Vault does not answer — nothing was saved, the record stays Pending
-
-// GET /certificates/{id}/qr.png?size=600   (size 300–2000, default 600; 422 outside)
-// 200 image/png, Cache-Control: no-store. The QR text is {Verification:PublicBaseUrl}/v/{token}#{JWS}.
-// GET /certificates/{id}/certificate.pdf
-// 200 application/pdf, Cache-Control: no-store (it shows private fields)
-// 409 invalid-status when it is not Issued
-// 409 when the stored record no longer hashes to what was signed (changed in the database):
-{ "type": ".../errors/record-mismatch", "title": "The stored record no longer matches what was signed, so no QR is made. Report this to the Super Admin.", "status": 409 }
 ```
 
-### 2.5 Bulk upload (US-11 – US-14 · FR-BULK)
+**Editing a draft (`PUT`).** Send the `ETag` from the last `GET` or `POST` in `If-Match`:
+
+| Answer | Meaning |
+|---|---|
+| `428 if-match-required` | No `If-Match` header. |
+| `412 version-mismatch` | Someone saved the draft after you opened it. Reload it. (A bad `ETag` gives the same answer.) |
+| `403 not-creator` | Only the person who made the draft may change, submit or delete it. |
+| `409 invalid-status` | Only drafts can be changed, submitted or deleted. |
+
+**Approving.** Only a certificate in `PendingApproval` can be approved, and never by the person who made the draft:
+
+| Answer | Meaning |
+|---|---|
+| `403 maker-checker` | You created this draft. |
+| `409 invalid-status` | It is not `PendingApproval` any more, or someone else acted first. |
+| `503 signing-unavailable` | The server could not sign now. Nothing was saved; the record stays `PendingApproval`. |
+| `503 ledger-busy` | Too many writes to the ledger at once (the ledger waits up to 10 seconds). Nothing was saved. |
+
+**Revoking.** An Approver can revoke an issued certificate, including one they made. It cannot be undone. `reason` is 5 to 500 characters and is kept inside the Board. `confirmCertificateNo` must be the number of the certificate, typed again: otherwise `422` with `errors.confirmCertificateNo`.
+
+**QR image and PDF.** Both are only for issued certificates. Both send `Cache-Control: no-store`, because the PDF holds private data.
+
+| Answer | Meaning |
+|---|---|
+| `409 invalid-status` | The certificate is not `Issued`. |
+| `409 record-mismatch` | The stored data no longer matches what was signed, so nothing is made. Tell the Super Admin. |
+| `422 validation` | `size` is outside 300 to 2000 (QR image). |
+
+The QR text is `{PublicBaseUrl}/v/{token}#{JWS}`. Section 4 explains the parts.
+
+**Who can read a full record.** `GET /certificates/{id}` and the history answer to any signed-in staff member, including an Auditor. They show the private fields (father's name, mother's name, date of birth). See the note in section 8.
+
+### 2.5 Ledger (`/api/v1/ledger`)
 
 | Method | Path | Role | What it does |
 |---|---|---|---|
-| GET | `/bulk-uploads/template` | I | Download the `.xlsx` template (US-11). |
-| POST | `/bulk-uploads` | I | `multipart/form-data`, field `file`, max 10 MB, `.xlsx` or `.csv`. → `202` + upload id; validation runs in the background (US-12). |
-| GET | `/bulk-uploads/{id}` | I, Ap | Status and counts: `Validating` · `Previewed` · `Importing` · `Completed` · `Failed`. The portal polls this every 2 s. |
-| GET | `/bulk-uploads/{id}/errors?page=` | I | Invalid rows with reasons, paged. |
-| GET | `/bulk-uploads/{id}/errors.csv` | I | Error report download. |
-| POST | `/bulk-uploads/{id}/import` | I (uploader) | Import valid rows as drafts (US-13). → `202`. |
-| POST | `/bulk-uploads/{id}/approve` | Ap | Approve every pending draft of the batch; rows the caller created are skipped and counted (US-14). |
+| GET | `/ledger/health` | Au, SA | The last check: `{ status, checkedAt, entriesChecked, brokenSequence, problem }`. `status` is `NotChecked`, `Healthy` or `Broken`. `problem` is one of `MissingEntry`, `BrokenLink`, `ChangedEntry`, `CertificateMismatch`, `HistoryRewritten`, or `null`. |
+| POST | `/ledger/check` | SA | Check the whole ledger now. Answers with the same body as `/ledger/health`. A problem also sends an email to every active Super Admin, if mail is set up. |
 
-### 2.6 Audit, ledger, keys, dashboard
+The check also runs by itself every night at **02:00 Bangladesh time** ([03](03_System_Architecture.md), section 6.5). The check is written to the ledger check table, and the answer is kept.
 
-| Method | Path | Role | What it does |
-|---|---|---|---|
-| GET | `/audit-logs?userId=&action=&from=&to=&certificateNo=&page=` | Au, SA | Filter the audit log (US-24). |
-| GET | `/audit-logs.csv?…` | Au, SA | Same filters, CSV export. |
-| GET | `/ledger/health` | Au, SA | The last check: `{ status, checkedAt, entriesChecked, brokenSequence, problem }`. `status` is `NotChecked`, `Healthy` or `Broken` (US-23). |
-| POST | `/ledger/check` | SA | Run the integrity check now (normally nightly). → `200` with the same body as `/ledger/health`. |
-| GET | `/signing-keys` | SA | Key IDs, status, dates, certificates signed. Never the private key. |
-| POST | `/signing-keys/rotate` | SA | New key in Key Vault becomes Active; the old one becomes Retired (US-25). |
-| GET | `/dashboard/summary` | All | Counts per status, verifications in the last 7 days by result, ledger health (US-27). |
+### 2.6 Audit log (`/api/v1/audit-logs`) — Au and SA
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/audit-logs?user=&action=&from=&to=&certificateNo=&page=&pageSize=` | Who did what, newest first. `user` is part of a name or an email. `action` is one of the names listed below. `from` and `to` are days in Bangladesh time. `certificateNo` is at most 30 characters. |
+| GET | `/audit-logs.csv?…` | The same filters, as a CSV file for Excel. |
+
+Each entry is `{ id, occurredAt, userId, userName, userEmail, action, entityType, entityId, certificateNo, details, ipAddress }`. Export first writes its own audit entry (`Export`).
+
+The CSV file starts with a UTF-8 mark, so Bangla names show correctly in Excel. Its name is `audit-log-<date>.csv`. Its columns are: Time (Bangladesh), Name, Email, Action, About, Record, Certificate, Details, IP address.
+
+Action names that the filter accepts: `Login`, `LoginFailed`, `Logout`, `Create`, `Update`, `Delete`, `Submit`, `Approve`, `Reject`, `Revoke`, `BulkUpload`, `KeyRotation`, `LedgerCheck`, `TwoFactorEnabled`, `RefreshTokenReused`, `Download`, `Export`. `BulkUpload` and `KeyRotation` are names in the list, but no code writes them yet.
+
+Errors: `422 validation` for a wrong filter, for example a first day before 2000, or a last day before the first day.
+
+### 2.7 Dashboard (`/api/v1/dashboard/summary`) — All
+
+One answer with the state of the system:
+
+```jsonc
+{
+  "certificates":  { "draft": 4, "pendingApproval": 2, "issued": 150, "revoked": 1 },
+  "verifications": { "authentic": 60, "revoked": 2, "tampered": 0, "invalid": 9 },   // last 7 days
+  "recentVerifications": [                                                             // the newest 5
+    { "verifiedAt": "2026-12-22T04:10:00Z", "result": "Authentic", "method": "Qr", "certificateNo": "DEB-2026-0000012" }
+  ],
+  "ledger": { "status": "Healthy", "checkedAt": "2026-12-22T02:00:03Z" }
+}
+```
 
 ---
 
 ## 3. Public endpoints (no login)
 
-| Method | Path | What it does | Story |
-|---|---|---|---|
-| GET | `/public/verify/{token}` | Verify by the token in the QR link. | US-15 |
-| GET | `/public/verify?certificateNo=DEB-2025-0001234` | Verify by certificate number. | US-16 |
-| POST | `/public/verify/search` | `{ examType, year, rollNo, registrationNo }`. POST so the registration number is not written into URLs and server logs. | US-16 |
-| POST | `/public/verify/qr` | `{ "payload": "<the QR text: the JWS, or the whole link with the JWS after #>", "channel": "web" \| "mobile" }`. Any change inside the QR, or to the stored record, gives Tampered. Used by the website's QR image upload and by the mobile app when online. | US-17, US-19 |
-| GET | `/public/certificates/{certificateNo}/status` | Tiny answer for the mobile app: `Issued` or `Revoked` (+ date). | US-19 |
-| GET | `/public/verify/{token}/receipt.pdf` | Verification receipt. | US-21 |
-| GET | `/public/ledger/roots?page=` | Published daily Merkle roots. | US-26 |
-| GET | `/.well-known/certificate-keys` | All Active and Retired public keys as a JWK Set, by `kid`. Cached 1 hour. | FR-SIGN-07 |
+These are on the public address and under `/api/v1/public`. They use the public rate limit (30 a minute per IP).
 
-Every verify endpoint returns the same shape, with exactly one `result`:
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/public/verify/{token}` | Check by the token in the QR link. The token is 12 letters or digits (base64url). Any other text gives `Invalid`. |
+| POST | `/api/v1/public/verify/number` | `{ "certificateNo": "DEB-YYYY-NNNNNNN", "registrationNo": "…" }`. Both must match. |
+| POST | `/api/v1/public/verify/search` | `{ "examType": "SSC" or "HSC", "year": 2025, "rollNo": "…", "registrationNo": "…" }`. Every part is required. A wrong part gives the same `Invalid`, so the answer never says which part was wrong. |
+| POST | `/api/v1/public/verify/qr` | `{ "payload": "…", "channel": "web" or "mobile" }`. `payload` is the QR text: the whole link, or only the JWS after `#`. Up to 2048 characters. |
+| GET | `/api/v1/public/ledger/head` | The last entry of the last healthy check: `{ checkedAt, sequence, entryHash }`. Keep a copy: if it ever changes, the ledger was rewritten. `404` before the first check. |
+| GET | `/api/v1/public/ledger/entries/{sequence}` | The hash of one ledger entry: `{ sequence, entryHash }`. `404` if there is no such entry. |
+| GET | `/.well-known/certificate-keys` | The public keys of the Board as a JWK Set (`{ keys: [ { kid, kty, crv, use, alg, x, y } ] }`), so a QR can be checked without this API. Cached for one hour. |
+
+**The verify answer.** Every verify endpoint answers with the same shape and exactly one `result`. It is always `200` for a checked request, even for `Invalid`: "not found" is a normal answer here. Errors (`400` for a bad body, `429` for too many requests) are only for requests that could not be read.
 
 ```jsonc
-// 200 — Authentic
+// 200, Authentic
 {
   "result": "Authentic",
-  "checkedAt": "2026-12-17T04:42:00Z",
+  "checkedAt": "2026-12-22T04:42:00Z",
   "certificate": {
-    "certificateNo": "DEB-2025-0001234", "studentName": "Student A",
-    "exam": "SSC", "year": 2025, "group": "Science",
-    "institute": "Example High School", "gpa": 5.00, "issuedAt": "2025-07-12"
+    "certificateNo": "DEB-2026-0000012", "studentName": "Student A",
+    "exam": "SSC", "year": 2026, "group": "Science",
+    "institute": "Example High School", "eiin": "123456", "gpa": 5.00, "issuedAt": "2026-07-12"
   },
-  "keyId": "deb-2025-01"
+  "keyId": "deb-2026-07"
 }
-// 200 — Revoked (date only, never the internal reason)
-{ "result": "Revoked", "checkedAt": "…", "revokedAt": "2026-02-03", "certificate": { /* same public fields */ } }
-// 200 — Tampered or Invalid (no student data)
+// 200, Revoked: the date only, never the reason
+{ "result": "Revoked", "checkedAt": "…", "revokedAt": "2026-08-03", "certificate": { "…": "same fields" }, "keyId": "…" }
+// 200, Tampered or Invalid: no certificate data
 { "result": "Tampered", "checkedAt": "…" }
-{ "result": "Invalid",  "checkedAt": "…" }
+{ "result": "Invalid", "checkedAt": "…" }
 ```
 
-A verification answer is always `200`, even for Invalid: "not found" is a normal answer here, not an error. Errors (`400`, `429`, `500`) are kept for requests that could not be checked at all.
+The check order is fixed (section 4.4). Each attempt is written to the verification log. The log keeps a keyed hash of the visitor's IP address (not the address) when `Verification:IpHashKey` is set; without the key the row is still written, with no IP hash.
 
-Private fields (father's name, mother's name, date of birth) are never in any `/public` response. `gpa` is removed too if the Board decides GPA is not public (SRS open question 1).
+Father's name, mother's name, date of birth and registration number never appear in a public answer.
 
 ---
 
-## 4. The signed certificate format (QR payload)
+## 4. The signed certificate (QR payload)
 
-This is the contract that the API, the mobile app and any future third-party verifier must follow exactly. It lives in the shared `CertVerify.Verification` library.
+This is the contract that the API and any verifier must follow exactly. It lives in the shared `CertVerify.Verification` library, so the API and the mobile app build the same bytes.
 
 ### 4.1 Canonical payload
 
-When a certificate is approved, the API builds this JSON:
+At approval the API builds this JSON. Its keys are short:
 
 ```json
 {
   "v": 1,
-  "no": "DEB-2025-0001234",
+  "no": "DEB-2026-0000012",
   "name": "Student A",
   "exam": "SSC",
-  "year": 2025,
+  "year": 2026,
   "grp": "Science",
-  "inst": "108xxx",
+  "inst": "123456",
   "gpa": "5.00",
-  "iss": "2025-07-12",
+  "iss": "2026-07-12",
   "pd": "q3Vb…"
 }
 ```
 
-| Field | Meaning |
+| Key | Meaning |
 |---|---|
-| `v` | Format version. |
-| `no` … `iss` | The public fields. `inst` is the EIIN; `gpa` is a string with 2 decimals so no rounding can ever change it. |
-| `pd` | **Private digest**: base64url of SHA-256 over the canonical JSON of the private fields (`fatherName`, `motherName`, `dateOfBirth`, `registrationNo`) plus a 16-byte random salt stored with the certificate. Exactly: `{"dob":"yyyy-MM-dd","father":…,"mother":…,"reg":…,"salt":"<base64url of the salt>"}` in canonical form. |
+| `v` | Format version (1). |
+| `no` … `iss` | The public fields. `inst` is the EIIN. `gpa` is text with 2 decimals, so rounding can never change it. |
+| `pd` | **Private digest.** Base64url of the SHA-256 of this canonical JSON: `{"dob":…,"father":…,"mother":…,"reg":…,"salt":"<base64url of the salt>"}`. The salt is 16 random bytes, stored with the certificate. |
 
-The `pd` field is how one signature protects both kinds of data. The phone can check the signature without seeing any private data. But if someone changes a private field in the database, the API recomputes `pd`, it no longer matches, and the result is Tampered.
+`pd` is how one signature protects both kinds of data. A verifier checks the signature without seeing private data. If someone changes a private field in the database, the API recomputes `pd`; it no longer matches, and the result is Tampered.
 
-**Canonical** means the JSON is written exactly one way: RFC 8785 (JSON Canonicalization Scheme) — keys sorted, no spaces, UTF-8. The same data always gives the same bytes, so the same hash.
+**Canonical** means one fixed way to write the JSON (RFC 8785): keys sorted, no spaces, UTF-8. The same data always gives the same bytes and the same hash.
 
 ### 4.2 Signature
 
-- The payload is signed as a compact **JWS** with `ES256` (ECDSA P-256 + SHA-256).
-- Header: `{ "alg": "ES256", "kid": "deb-2025-01", "typ": "deb-cert+jws" }`.
-- Key Vault receives only the SHA-256 digest of the JWS signing input and returns the 64-byte signature. The private key never leaves Key Vault.
-- Stored in the database (ERD `CERTIFICATE`): `CanonicalHash` = SHA-256 of the canonical payload (also used in the ledger), `Signature` = the 64 bytes, `SigningKeyId` = the key.
+- The payload is signed as a compact **JWS** with `ES256` (ECDSA P-256 with SHA-256). The signature is 64 bytes.
+- Header: `{ "alg": "ES256", "kid": "deb-2026-07", "typ": "deb-cert+jws" }`.
+- The key is the Board's **local** key today: the API reads it from the setting `Signing:PrivateKeyPem`. Moving the key into Azure Key Vault is *(planned)*.
+- Stored in `Certificates`: `CanonicalHash` (SHA-256 of the canonical payload, also the ledger payload), `Signature` (the 64 bytes) and `SigningKeyId`. The `kid` is the setting `Signing:Kid`. If that is empty, the API makes `deb-local-` and 8 hex characters from the public key.
 
 ### 4.3 What the QR contains
 
-One QR serves both phone cameras and the app:
+One QR serves phone cameras and the app:
 
 ```text
-https://verify.example/v/7Kx9qP2mZ4#eyJhbGciOiJFUzI1NiIs…<the JWS>
+https://<public address>/v/<12-character token>#<the JWS>
 ```
 
-- A normal phone camera opens the link. The part before `#` (the token) goes to the server: **online check**.
-- The mobile app reads the part after `#` (the JWS) and checks it with the cached public key: **offline check**. Browsers never send the part after `#` to the server.
-- Expected length about 450 characters → QR version 15–17 with error correction level M, easy to scan at 3 cm.
+- A normal phone camera opens the link. The part before `#` goes to the server: **online check**.
+- The part after `#` is never sent to the server by a browser. It is the JWS, which the mobile app (planned) can check offline with the cached public key.
 
 ### 4.4 Verification order
 
 ```text
-1. Token / number / JWS not found or not parseable   → Invalid
-2. Unknown kid, bad signature, or recomputed hash
-   (from the database row, pd included) ≠ signed one,
-   or number, hash or status not as in the ledger    → Tampered
-3. Certificate status is Revoked                     → Revoked
-4. Otherwise                                         → Authentic
+1. Token, number or JWS not found, or not readable           → Invalid
+2. Unknown key, bad signature, or the rebuilt payload or hash
+   does not equal the stored one, or the ledger disagrees   → Tampered
+3. Certificate status is Revoked                             → Revoked
+4. Otherwise                                                 → Authentic
 ```
 
-The mobile app offline can run steps 1–2 only, and says "revocation not checked".
+For a QR payload, a bad signature is Tampered and an unreadable payload is Invalid.
 
 ---
 
@@ -265,31 +352,75 @@ The mobile app offline can run steps 1–2 only, and says "revocation not checke
 
 | Code | When |
 |---|---|
-| 200 / 201 / 204 | Success (201 with `Location` after a create). |
-| 202 | Accepted for background work (bulk upload, import). |
-| 400 | Request cannot be read (bad JSON, unknown enum value). |
-| 401 | Not logged in, or token expired. |
-| 403 | Logged in but not allowed (wrong role, maker–checker rule). |
-| 404 | Staff resource not found. (Public verify never uses 404.) |
-| 409 | Conflict with the current state: duplicate roll, wrong status for the action. |
-| 412 | `If-Match` does not match: someone else saved first. |
-| 413 | Upload larger than 10 MB. |
-| 415 | Upload is not `.xlsx` / `.csv` (checked by file signature, not only the name). |
-| 422 | Validation failed, with per-field `errors`. |
+| 200 / 201 / 204 | Success. `201` comes with a `Location` header after a create. `204` has no body. |
+| 400 | The body cannot be read (bad JSON, for example). |
+| 401 | Not signed in, token expired, or a wrong code or step token. |
+| 403 | Signed in, but not allowed: wrong role, the maker–checker rule, another site. |
+| 404 | The item does not exist. Public verify never uses 404. |
+| 409 | Conflict: duplicate roll, wrong status for the action, email or EIIN already used. |
+| 412 | `If-Match` does not match, or a draft was changed by someone else. |
+| 413 | JSON body over 1 MB. |
+| 422 | Validation failed. Each field is in `errors`. |
 | 423 | Account locked. |
-| 429 | Too many requests, with `Retry-After`. |
-| 500 | Unexpected error. Logged with a `traceId`; the response shows only the `traceId`. |
-| 503 | A dependency (Key Vault, database) is down; safe to retry. |
+| 428 | `PUT` without `If-Match`. |
+| 429 | Too many requests. The answer has `Retry-After`. |
+| 500 | Unexpected error. The answer shows no details; the cause is in the server log. |
+| 503 | A dependency is not ready: the signing key or the ledger lock. Safe to retry later. |
 
 ## 6. Error format
 
 ```json
 {
-  "type": "https://verify.example/errors/duplicate-roll",
+  "type": ".../errors/duplicate-roll",
   "title": "SSC 2025 roll 104520 already exists.",
-  "status": 409,
-  "traceId": "00-4bf92f…-01"
+  "status": 409
 }
 ```
 
-`type` is a stable code the portal can switch on; `title` is a message that can be shown to the user as is.
+`type` is a stable code. The `.../errors/` part is the base address set in the code (an example address for now). `title` is a message that can be shown to the user as it is. For `422`, `errors` has one list per field.
+
+**All problem codes** (from `ApiProblems.cs` and the endpoint files):
+
+| Code | Status | Meaning |
+|---|---|---|
+| `invalid-credentials` | 401 | Wrong email or password. |
+| `account-locked` | 423 | 5 failures; 15 minutes. |
+| `invalid-code` | 401 | The 2FA code is wrong. |
+| `used-code` | 401 | The 2FA code was used already. |
+| `session-expired` | 401 | The step or refresh token is not valid any more; sign in again. |
+| `invite-invalid` | 401 | The invitation was used or is too old. |
+| `cross-site` | 403 | The request came from another site. |
+| `validation` | 422 | Some fields are not valid (`errors`). |
+| `not-found` | 404 | The item does not exist. |
+| `not-creator` | 403 | Only the creator may change this draft. |
+| `maker-checker` | 403 | You may not approve or reject your own draft. |
+| `invalid-status` | 409 | The item is in the wrong state for this action. |
+| `duplicate-roll` | 409 | Same exam and roll number already exist. |
+| `record-mismatch` | 409 | The stored data does not match what was signed. |
+| `version-mismatch` | 412 | The draft was changed since it was opened. |
+| `if-match-required` | 428 | `PUT` without `If-Match`. |
+| `signing-unavailable` | 503 | The server cannot sign now. Nothing was saved. |
+| `ledger-busy` | 503 | The ledger is busy. Nothing was saved. |
+| `email-taken` | 409 | The email already has an account. |
+| `own-account` | 409 | You may not change your own account. |
+| `not-allowed` | 403 | You are no Super Admin any more. |
+| `already-exists` | 409 | The exam year or the EIIN already exists. |
+
+---
+
+## 7. Not built yet (planned)
+
+These were in the first design. They are **not in the code**: no route exists, so calling them gives `404`. They are listed so that nobody builds the pages against them by mistake.
+
+| Planned | Was in the first design as | Status |
+|---|---|---|
+| Bulk upload of Excel or CSV files: template, upload, status, errors, import, approve | `/bulk-uploads…` (section 2.5 of the first design) | *(planned)*. Not built. |
+| Signing keys list and key rotation | `GET /signing-keys`, `POST /signing-keys/rotate` | *(planned)*. Not built. The key is changed by hand (runbook, section 6). |
+| Forgot password and reset | `POST /auth/password/forgot`, `/auth/password/reset` | *(planned)*. Not built. A lost phone needs a new invitation. |
+| Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |
+| Short status for the mobile app | `GET /public/certificates/{no}/status` | *(planned)*. Not built. |
+| Verification receipt | `GET /public/verify/{token}/receipt.pdf` | *(planned)*. Not built. |
+| Published daily Merkle roots | `GET /public/ledger/roots` | *(planned)*. Not built. The ledger head and entry endpoints are built. |
+| Audit log filter by user id | `?userId=` | Not built. The filter is `user`, a name or email. |
+
+The admin address of Nginx already allows request bodies of up to 11 MB (`client_max_body_size 11m`), for the planned bulk upload. The API itself allows only 1 MB of JSON.

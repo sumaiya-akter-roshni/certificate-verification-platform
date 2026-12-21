@@ -25,5 +25,11 @@ public sealed record VerificationAnswer(
     DateOnly? RevokedAt = null,
     string? KeyId = null);
 
+/// <summary>
+/// A certificate number and the registration number that is printed on the same certificate. Numbers are given in
+/// order, so a number alone would let anyone read all certificates one after the other.
+/// </summary>
+public sealed record NumberSearch(string? CertificateNo, string? RegistrationNo);
+
 /// <summary>What a verifier types to find a certificate without its number. Every part is required.</summary>
 public sealed record ExamSearch(string? ExamType, int? Year, string? RollNo, string? RegistrationNo);

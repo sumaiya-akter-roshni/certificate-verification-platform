@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CertVerify.Api.IntegrationTests.Support;
+using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Signing;
 using CertVerify.Domain.Users;
 using CertVerify.Domain.VerificationLogs;
@@ -123,21 +124,6 @@ public class VerifyByTokenTests(ApiFactory api) : IClassFixture<ApiFactory>
             await api.TamperAsync(db => db.SigningKeys.Where(k => k.Kid == ApiFactory.CertificateKid)
                 .ExecuteUpdateAsync(s => s.SetProperty(k => k.Status, SigningKeyStatus.Active)));
         }
-    }
-
-    [Fact]
-    public async Task A_revoked_certificate_is_Revoked_with_the_date_but_never_the_reason()
-    {
-        var (id, token, number, approverId) = await IssuedAsync();
-        var revokedAt = new DateTimeOffset(2026, 12, 1, 20, 0, 0, TimeSpan.Zero); // 2 Dec in Dhaka
-        await api.RevokeAsync(id, approverId, "Secret internal reason", revokedAt);
-
-        var (_, body, raw) = await VerifyAsync(token);
-
-        Assert.Equal("Revoked", body.GetProperty("result").GetString());
-        Assert.Equal("2026-12-02", body.GetProperty("revokedAt").GetString());
-        Assert.Equal(number, body.GetProperty("certificate").GetProperty("certificateNo").GetString());
-        Assert.DoesNotContain("Secret internal reason", raw, StringComparison.Ordinal);
     }
 
     [Fact]

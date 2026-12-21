@@ -1,0 +1,40 @@
+name: Copy of the ledger
+
+# Every night: wakes the demo site, compares the ledger with the last copy, and saves its new end
+# in the branch "ledger-copy". See docs/adr/0012-publish-ledger-head.md.
+# Needs the repository variable API_URL (the public address of the API). Without it nothing runs.
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:30 in Bangladesh, after the check of the night
+  workflow_dispatch:
+
+permissions:
+  contents: write # only to add a line in the branch "ledger-copy"
+
+concurrency: ledger-copy
+
+jobs:
+  copy:
+    if: vars.API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open the branch with the copies
+        run: |
+          if git fetch --depth=1 origin ledger-copy; then
+            git worktree add -b ledger-copy copy FETCH_HEAD
+          else
+            git worktree add --orphan -b ledger-copy copy
+          fi
+      - name: Compare and save
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: .github/scripts/save-ledger-head.sh "$API_URL" copy/ledger-head.txt
+      - name: Keep it
+        working-directory: copy
+        run: |
+          git add --all
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "chore: end of the ledger"
+          git push origin ledger-copy

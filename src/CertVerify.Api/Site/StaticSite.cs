@@ -13,7 +13,7 @@ internal static class StaticSite
 {
     private const string NotFoundFile = "404.html";
     private const string QrPage = "/v";
-    private static readonly string[] NotPages = ["/api", "/health", "/swagger", "/openapi"];
+    private static readonly string[] NotPages = ["/api", "/health", "/.well-known", "/swagger", "/openapi"];
     private static readonly object PolicyKey = new();
 
     private sealed record Page(byte[] Html, string ContentSecurityPolicy);

@@ -9,6 +9,7 @@ using CertVerify.Application.Signing;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
 using CertVerify.Domain.Users;
+using CertVerify.Tests.Shared;
 using CertVerify.Verification;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +58,7 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(body.GetProperty("ledgerSequence").GetInt64(), ledger.Sequence);
         Assert.Equal(LedgerEventType.Issued, ledger.EventType);
         Assert.Equal(saved.CanonicalHash, ledger.PayloadHash);
-        Assert.Equal(LedgerChain.EntryHash(ledger.PayloadHash, ledger.PreviousHash), ledger.EntryHash);
+        Assert.Equal(LedgerChain.EntryHash(ledger), ledger.EntryHash);
 
         var audit = await api.QueryAsync(db => db.AuditLogs.SingleAsync(a => a.EntityId == id.ToString() && a.Action == AuditActions.Approve));
         Assert.Equal(approverUser.Id, audit.UserId);
@@ -164,6 +165,25 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Forty_approvals_at_once_give_forty_numbers_in_a_row_and_an_unbroken_ledger()
+    {
+        const int count = 40;
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var (approver, _) = await api.SignedInAsync(StaffRoles.Approver);
+        var ids = await Task.WhenAll(Enumerable.Range(0, count).Select(_ => issuer.CreatePendingAsync()));
+
+        var answers = await Task.WhenAll(ids.Select(id => ApproveAsync(approver, id)));
+
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
+        var numbers = await api.QueryAsync(db => db.Certificates.Where(c => ids.Contains(c.Id)).Select(c => c.CertificateNo!).ToListAsync());
+        var serials = numbers.Select(n => int.Parse(n[^7..], System.Globalization.CultureInfo.InvariantCulture)).Order().ToList();
+        Assert.Equal(Enumerable.Range(serials[0], count), serials);
+        var (superAdmin, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+        var check = await (await superAdmin.PostAsync("/api/v1/ledger/check", null)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Healthy", check.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task If_signing_fails_nothing_is_saved_and_no_number_is_used_up()
     {
         var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
@@ -200,5 +220,24 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         public Task<byte[]> SignDigestAsync(ActiveSigningKey key, byte[] digest, CancellationToken cancellationToken = default) =>
             throw new SigningUnavailableException("Key Vault did not answer.");
+    }
+
+    [Fact]
+    public async Task A_ledger_that_stays_busy_is_a_plain_try_again_and_saves_nothing()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var (approver, _) = await api.SignedInAsync(StaffRoles.Approver);
+        var id = await issuer.CreatePendingAsync();
+        await using var other = TestSqlServer.CreateContext(api.Database.Owner);
+        await using var transaction = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlRawAsync("EXEC sp_getapplock @Resource = N'CertVerify.Ledger', @LockMode = 'Exclusive', @LockOwner = 'Transaction'");
+
+        var busy = await approver.PostAsync($"/api/v1/certificates/{id}/approve", null);
+        await transaction.RollbackAsync();
+        var free = await approver.PostAsync($"/api/v1/certificates/{id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, busy.StatusCode);
+        Assert.Equal("https://verify.example/errors/ledger-busy", (await busy.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("type").GetString());
+        Assert.Equal(HttpStatusCode.OK, free.StatusCode);
     }
 }

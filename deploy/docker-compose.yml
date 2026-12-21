@@ -11,25 +11,33 @@ x-app: &app
     options: { max-size: 10m, max-file: "3" }
 
 x-database-user: &database-user
-  ConnectionStrings__CertVerify: Host=db;Database=certverify;Username=certverify_api;Password=${DB_APP_PASSWORD:?run deploy/setup.yml first};GSS Encryption Mode=Disable
+  ConnectionStrings__CertVerify: Server=db;Database=certverify;User Id=certverify_api;Password=${DB_APP_PASSWORD:?run deploy/setup.yml first};TrustServerCertificate=True
+
+# For the scripts in deploy/database: sqlcmd reads these by itself.
+x-database-owner: &database-owner
+  SQLCMDSERVER: db
+  SQLCMDUSER: sa
+  SQLCMDPASSWORD: ${DB_OWNER_PASSWORD:?run deploy/setup.yml first}
 
 services:
   db:
-    image: postgres:16-alpine
+    image: &sql-server mcr.microsoft.com/mssql/server:2025-latest
+    platform: linux/amd64 # Also on a Mac with an Apple chip: there is no other version.
     restart: unless-stopped
     logging: *logging
     environment:
-      POSTGRES_DB: certverify
-      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?run deploy/setup.yml first}
-      APP_PASSWORD: ${DB_APP_PASSWORD}
-    volumes:
-      - db:/var/lib/postgresql/data
-      - ./database/create-app-user.sh:/docker-entrypoint-initdb.d/create-app-user.sh:ro
+      <<: *database-owner
+      SQLCMDSERVER: localhost
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express # Free, also for real use. The Developer edition is not allowed for that.
+      MSSQL_SA_PASSWORD: ${DB_OWNER_PASSWORD}
+    volumes: ["sqlserver:/var/opt/mssql"]
     networks: [data]
     healthcheck:
-      test: pg_isready --host 127.0.0.1 --username postgres --dbname certverify
+      test: /opt/mssql-tools18/bin/sqlcmd -C -b -Q "SELECT 1"
       interval: 5s
-      retries: 20
+      retries: 30
+      start_period: 20s
 
   # Creates or updates the tables and the first staff accounts, then stops.
   database-setup:
@@ -37,17 +45,30 @@ services:
     build: &build
       context: ..
       dockerfile: deploy/Dockerfile
-      args: { APP: Api }
     entrypoint: ["dotnet", "CertVerify.Api.dll", "setup-database"]
     logging: *logging
     environment:
-      ConnectionStrings__CertVerify: Host=db;Database=certverify;Username=postgres;Password=${DB_OWNER_PASSWORD};GSS Encryption Mode=Disable
+      ConnectionStrings__CertVerify: Server=db;Database=certverify;User Id=sa;Password=${DB_OWNER_PASSWORD};TrustServerCertificate=True
       Seed__AdminEmail: ${ADMIN_EMAIL}
       Seed__AdminPassword: ${ADMIN_PASSWORD}
-      Seed__DemoPassword: ${DEMO_PASSWORD}
+      Seed__DemoPassword: ${DEMO_PASSWORD:-}
     networks: [data]
     depends_on:
       db: { condition: service_healthy }
+
+  # Makes the limited user that the apps log in with, then stops.
+  database-user:
+    image: *sql-server
+    platform: linux/amd64
+    entrypoint: ["sh", "/scripts/app-user.sh"]
+    logging: *logging
+    environment:
+      <<: *database-owner
+      APP_PASSWORD: ${DB_APP_PASSWORD}
+    volumes: ["./database:/scripts:ro"]
+    networks: [data]
+    depends_on:
+      database-setup: { condition: service_completed_successfully }
 
   api:
     <<: *app
@@ -64,28 +85,21 @@ services:
       Signing__TrustedFingerprints: ${SIGNING_TRUSTED_FINGERPRINTS:-}
       Verification__PublicBaseUrl: https://${PUBLIC_HOST}
       Verification__IpHashKey: ${IP_HASH_KEY}
+      # Without EMAIL_HOST a broken ledger shows only on the dashboard and in the log; nobody gets an email.
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__From: ${EMAIL_FROM:-no-reply@verify.example}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
       AUTOMAPPER_LICENSE_KEY: ${AUTOMAPPER_LICENSE_KEY:-}
     networks: [web, data]
     depends_on:
-      database-setup: { condition: service_completed_successfully }
+      database-user: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q Healthy <&3"]
       interval: 10s
       retries: 10
       start_period: 20s
-
-  worker:
-    <<: *app
-    image: certverify-worker
-    build:
-      <<: *build
-      args: { APP: Worker }
-    entrypoint: ["dotnet", "CertVerify.Worker.dll"]
-    environment:
-      <<: *database-user
-    networks: [data]
-    depends_on:
-      database-setup: { condition: service_completed_successfully }
 
   # The only part that can be reached from outside.
   nginx:
@@ -105,16 +119,16 @@ services:
 
   # Only on request: docker compose -f deploy/docker-compose.yml run --rm backup
   backup:
-    image: postgres:16-alpine
+    image: *sql-server
+    platform: linux/amd64
+    user: root # SQL Server writes its file into the volume "sqlserver"; the script copies it into your folder.
     profiles: [backup]
     entrypoint: ["sh", "/scripts/backup.sh"]
-    environment:
-      PGHOST: db
-      PGUSER: postgres
-      PGPASSWORD: ${DB_OWNER_PASSWORD}
+    environment: *database-owner
     volumes:
       - ./database:/scripts:ro
       - ./backups:/backups
+      - sqlserver:/var/opt/mssql
     networks: [data]
     depends_on:
       db: { condition: service_healthy }
@@ -126,4 +140,4 @@ networks:
       config: [{ subnet: *web-subnet }]
 
 volumes:
-  db:
+  sqlserver: # Not "db": that volume may still hold the data of the PostgreSQL version.

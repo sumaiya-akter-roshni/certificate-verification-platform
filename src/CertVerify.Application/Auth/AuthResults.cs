@@ -23,6 +23,7 @@ public enum AuthStatus
     Success,
     InvalidToken,
     InvalidCode,
+    UsedCode,
     LockedOut,
 }
 
@@ -30,6 +31,9 @@ public sealed record AuthResult(AuthStatus Status, IssuedTokens? Tokens = null)
 {
     public static AuthResult Fail(AuthStatus status) => new(status);
 }
+
+/// <param name="PasswordErrors">Null when the invitation itself does not work: used, too old or not ours.</param>
+public sealed record InviteAnswer(bool IsAccepted, IReadOnlyList<string>? PasswordErrors = null);
 
 public sealed record IssuedTokens(
     string AccessToken,

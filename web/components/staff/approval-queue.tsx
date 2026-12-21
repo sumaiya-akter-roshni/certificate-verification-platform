@@ -3,12 +3,13 @@
 import { useSearchParams } from "next/navigation";
 import { listCertificates } from "@/lib/staff-api";
 import { useLoad } from "@/lib/use-load";
-import { CertificateTable, readPage } from "./certificate-table";
+import { CertificateTable } from "./certificate-table";
 import { LoadProblem, Loading } from "./load-state";
+import { readPage } from "./pager";
 
 export function ApprovalQueue() {
   const page = readPage(useSearchParams().get("page"));
-  const { data, problem, reload } = useLoad(String(page), () => listCertificates("PendingApproval", page));
+  const { data, problem, reload } = useLoad(String(page), () => listCertificates(new URLSearchParams({ status: "PendingApproval" }), page));
 
   return (
     <>

@@ -1,25 +1,26 @@
 # ADR-0009: SQL Server with append-only ledger tables
 
-**Date:** 2026-12-21
-**Status:** proposed. It would replace [ADR-0004](0004-use-postgresql.md).
-**Deciders:** open, the team decides
+**Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
+**Status:** accepted and built
+**Replaces:** [ADR-0004](0004-use-postgresql.md)
+**Deciders:** project team
 
 ## Context
 
 SQL Server is the wish for the next version of the project. The planned hosting does not force it: the free plan also offers PostgreSQL 18.
 
-The main technical gain is a better protected ledger. Today triggers guard it, and the owner of the tables can switch them off.
+The main technical gain is a better protected ledger. Before, triggers guarded it, and the owner of the tables could switch them off.
 
 ## Decision
 
-The database moves to SQL Server 2025. `LedgerEntries` and `LedgerChecks` become [append-only ledger tables](https://learn.microsoft.com/en-us/sql/relational-databases/security/ledger/ledger-append-only-ledger-tables), a built-in feature. The column with the QR token becomes case-sensitive.
+The database moves to SQL Server 2025. `LedgerEntries`, `LedgerChecks` and `AuditLogs` become [append-only ledger tables](https://learn.microsoft.com/en-us/sql/relational-databases/security/ledger/ledger-append-only-ledger-tables), a built-in feature. The column with the QR token becomes case-sensitive.
 
 ## Alternatives considered
 
 ### Stay on PostgreSQL
 - **Pros:** no work; the tests and backup scripts stay as they are.
 - **Cons:** the owner of the tables can switch off the ledger triggers.
-- **Why not:** SQL Server is what the project wants. If that wish changes, staying saves the whole first phase of the [plan](../15_Three_Tier_Architecture_Plan.md).
+- **Why not:** SQL Server is what the project wants. Staying would have saved step 2 of the [plan](../../plan.md).
 
 ## Consequences
 

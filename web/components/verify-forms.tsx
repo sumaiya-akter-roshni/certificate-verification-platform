@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { verifyByNumber, verifyBySearch, type VerifyOutcome } from "@/lib/api";
+import { useIsReady } from "@/lib/use-is-ready";
 import { VerifyResultView } from "./verify-result";
 
 const WAYS = {
-  number: { label: "Certificate number", invalidHint: "Check the certificate number." },
+  number: { label: "Certificate number", invalidHint: "Check the certificate number and the registration number." },
   roll: { label: "Exam + roll", invalidHint: "Check the exam, year, roll and registration number." },
 };
 type Way = keyof typeof WAYS;
@@ -15,6 +16,7 @@ export function VerifyForms() {
   const [way, setWay] = useState<Way>("number");
   const [outcome, setOutcome] = useState<VerifyOutcome>();
   const [isChecking, setIsChecking] = useState(false);
+  const isReady = useIsReady();
 
   const choose = (next: Way) => {
     setWay(next);
@@ -28,7 +30,7 @@ export function VerifyForms() {
     setOutcome(undefined);
     setIsChecking(true);
     const answer = await (way === "number"
-      ? verifyByNumber(text("certificateNo"))
+      ? verifyByNumber({ certificateNo: text("certificateNo"), registrationNo: text("registrationNo") })
       : verifyBySearch({
           examType: text("examType"),
           year: Number(text("year")),
@@ -56,9 +58,9 @@ export function VerifyForms() {
         ))}
       </div>
 
-      <form key={way} onSubmit={submit} className="rounded-b-lg border border-t-0 border-slate-300 p-5">
+      <form key={way} method="post" onSubmit={submit} className="rounded-b-lg border border-t-0 border-slate-300 p-5">
         {way === "number" ? <NumberFields /> : <RollFields />}
-        <button type="submit" disabled={isChecking} className="button mt-4">{isChecking ? "Checking…" : "Verify"}</button>
+        <button type="submit" disabled={!isReady || isChecking} className="button mt-4">{isChecking ? "Checking…" : "Verify"}</button>
       </form>
 
       <div aria-live="polite" className="mt-6">
@@ -68,19 +70,25 @@ export function VerifyForms() {
   );
 }
 
+const digits = { required: true, inputMode: "numeric", pattern: "\\d{1,20}", maxLength: 20, autoComplete: "off", className: "field" } as const;
+
 function NumberFields() {
   return (
     <>
-      <Field label="Certificate number">
-        <input name="certificateNo" required maxLength={32} placeholder="DEB-2026-0000001" autoComplete="off" className="field" />
-      </Field>
-      <p className="mt-1 text-sm text-muted">Printed on the certificate under the title.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Certificate number">
+          <input name="certificateNo" required maxLength={32} placeholder="DEB-2026-0000001" autoComplete="off" className="field" />
+        </Field>
+        <Field label="Registration number">
+          <input name="registrationNo" {...digits} />
+        </Field>
+      </div>
+      <p className="mt-2 text-sm text-muted">Both are printed on the certificate. For privacy, the result never says which one was wrong.</p>
     </>
   );
 }
 
 function RollFields() {
-  const digits = { required: true, inputMode: "numeric", pattern: "\\d{1,20}", maxLength: 20, autoComplete: "off", className: "field" } as const;
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">

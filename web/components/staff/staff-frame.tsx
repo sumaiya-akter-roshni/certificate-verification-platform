@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { onSignOutElsewhere, signOut } from "@/lib/session";
 import { getProfile, type Role, type StaffProfile } from "@/lib/staff-api";
@@ -18,6 +18,20 @@ export function useStaff(): StaffProfile {
     throw new Error("useStaff needs StaffFrame around it.");
   }
   return staff;
+}
+
+/** For the keyboard and screen readers: go on at the start of the page. */
+export const focusPage = () => document.querySelector("main")?.focus({ preventScroll: true });
+
+/** A list loads again at another address and its links go away, also the one with the focus. */
+function KeepFocus() {
+  const address = `${usePathname()}?${useSearchParams()}`;
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      focusPage();
+    }
+  }, [address]);
+  return null;
 }
 
 const toLogin = () => window.location.replace("/staff/login/");
@@ -65,7 +79,8 @@ export function StaffFrame({ children }: { children: ReactNode }) {
             </span>
             <button type="button" onClick={() => void signOut().then(toLogin)} className="button-outline px-3 py-1">Sign out</button>
           </header>
-          <main className="p-4 md:p-6">{children}</main>
+          <main tabIndex={-1} className="p-4 outline-none md:p-6">{children}</main>
+          <KeepFocus />
         </div>
       </div>
     </StaffContext>

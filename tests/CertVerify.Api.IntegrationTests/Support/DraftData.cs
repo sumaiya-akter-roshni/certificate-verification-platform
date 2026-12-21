@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CertVerify.Application.Certificates.Documents;
 using CertVerify.Domain.Exams;
 using CertVerify.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CertVerify.Api.IntegrationTests.Support;
 
@@ -54,5 +56,23 @@ public static class DraftData
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (body.GetProperty("id").GetGuid(), response.Headers.ETag!.Tag);
+    }
+
+    /// <summary>Approves a pending certificate; returns its number.</summary>
+    public static async Task<string> ApproveAsync(this HttpClient approver, Guid id)
+    {
+        var response = await approver.PostAsync($"/api/v1/certificates/{id}/approve", null);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("certificateNo").GetString()!;
+    }
+
+    public static Task<HttpResponseMessage> RevokeAsync(this HttpClient client, Guid id, string? confirmCertificateNo, string? reason = "Issued by mistake") =>
+        client.PostAsJsonAsync($"/api/v1/certificates/{id}/revoke", new { reason, confirmCertificateNo });
+
+    /// <summary>What the QR of an issued certificate holds: the whole link with the signed data.</summary>
+    public static async Task<string> QrTextAsync(this ApiFactory api, Guid id)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<GetCertificateDocumentHandler>().HandleAsync(id, DocumentFile.Qr)).Document!.QrContent;
     }
 }

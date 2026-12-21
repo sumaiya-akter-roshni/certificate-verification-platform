@@ -22,6 +22,11 @@ export interface VerifyAnswer {
   keyId?: string;
 }
 
+export interface NumberSearch {
+  certificateNo: string;
+  registrationNo: string;
+}
+
 export interface ExamSearch {
   examType: string;
   year: number;
@@ -34,9 +39,8 @@ export type VerifyOutcome = VerifyAnswer | "too-many" | "failed";
 
 const TIMEOUT_MS = 15_000;
 
-export const verifyByNumber = (certificateNo: string) => verify(`verify?certificateNo=${encodeURIComponent(certificateNo)}`);
-
-/** A POST, so the registration number stays out of addresses and server logs. */
+/** Both searches are a POST, so the registration number stays out of addresses and server logs. */
+export const verifyByNumber = (search: NumberSearch) => verify("verify/number", search);
 export const verifyBySearch = (search: ExamSearch) => verify("verify/search", search);
 
 /**

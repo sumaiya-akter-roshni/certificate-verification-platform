@@ -1,15 +1,23 @@
+using System.Text.Json;
 using AutoMapper;
 using CertVerify.Api.Auth;
+using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
 using CertVerify.Application.Certificates;
+using CertVerify.Application.Dashboard;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
+using CertVerify.Application.Users;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
+using CertVerify.Domain.VerificationLogs;
+using static CertVerify.Api.Auditing.AuditLogEndpoints;
 using static CertVerify.Api.Certificates.CertificateEndpoints;
+using static CertVerify.Api.Dashboard.DashboardEndpoints;
 using static CertVerify.Api.Ledger.LedgerEndpoints;
 using static CertVerify.Api.MasterData.MasterDataEndpoints;
 using static CertVerify.Api.PublicVerify.PublicVerifyEndpoints;
+using static CertVerify.Api.Users.UserEndpoints;
 
 namespace CertVerify.Api.Mapping;
 
@@ -19,6 +27,9 @@ internal sealed class ApiProfile : Profile
     public ApiProfile()
     {
         CreateMap<UserProfile, MeResponse>();
+        CreateMap<StaffMember, StaffResponse>();
+        CreateMap<StaffInvite, InviteResponse>()
+            .ForCtorParam(nameof(InviteResponse.InviteToken), o => o.MapFrom(i => i.Token));
         CreateMap<TwoFactorSetup, TwoFactorSetupResponse>();
         CreateMap<VerificationAnswer, VerifyResponse>();
 
@@ -29,7 +40,35 @@ internal sealed class ApiProfile : Profile
             .ForCtorParam(nameof(ApprovedResponse.Status), o => o.MapFrom(_ => CertificateStatus.Issued))
             .ForCtorParam(nameof(ApprovedResponse.KeyId), o => o.MapFrom(c => c.Kid));
 
+        CreateMap<RevokedCertificate, RevokedResponse>()
+            .ForCtorParam(nameof(RevokedResponse.Status), o => o.MapFrom(_ => CertificateStatus.Revoked));
+
+        CreateMap<AuditLogItem, AuditLogResponse>()
+            .ForCtorParam(nameof(AuditLogResponse.Details), o => o.MapFrom(i => Json(i.Details)))
+            .ForCtorParam(nameof(AuditLogResponse.IpAddress), o => o.MapFrom(i => i.IpAddress == null ? null : i.IpAddress.ToString()));
+        CreateMap<AuditLogItem, HistoryResponse>()
+            .ForCtorParam(nameof(HistoryResponse.Details), o => o.MapFrom(i => Json(i.Details)));
+
         CreateMap<LedgerCheck, LedgerHealthResponse>()
-            .ForCtorParam(nameof(LedgerHealthResponse.Status), o => o.MapFrom(c => c.IsHealthy ? LedgerStatus.Healthy : LedgerStatus.Broken));
+            .ForCtorParam(nameof(LedgerHealthResponse.Status), o => o.MapFrom(c => StatusOf(c)));
+        CreateMap<LedgerCheck, LedgerHeadResponse>()
+            .ForCtorParam(nameof(LedgerHeadResponse.Sequence), o => o.MapFrom(c => c.EntriesChecked))
+            .ForCtorParam(nameof(LedgerHeadResponse.EntryHash), o => o.MapFrom(c => Convert.ToHexStringLower(c.LastEntryHash!)));
+
+        CreateMap<RecentVerification, RecentVerificationResponse>();
+        CreateMap<IReadOnlyDictionary<CertificateStatus, int>, CertificateCounts>()
+            .ForCtorParam(nameof(CertificateCounts.Draft), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Draft)))
+            .ForCtorParam(nameof(CertificateCounts.PendingApproval), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.PendingApproval)))
+            .ForCtorParam(nameof(CertificateCounts.Issued), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Issued)))
+            .ForCtorParam(nameof(CertificateCounts.Revoked), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Revoked)));
+        CreateMap<IReadOnlyDictionary<VerificationResult, int>, VerificationCounts>()
+            .ForCtorParam(nameof(VerificationCounts.Authentic), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Authentic)))
+            .ForCtorParam(nameof(VerificationCounts.Revoked), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Revoked)))
+            .ForCtorParam(nameof(VerificationCounts.Tampered), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Tampered)))
+            .ForCtorParam(nameof(VerificationCounts.Invalid), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Invalid)));
+        CreateMap<DashboardSummary, DashboardResponse>()
+            .ForCtorParam(nameof(DashboardResponse.Ledger), o => o.MapFrom(s => new LedgerSummary(StatusOf(s.LastCheck), s.LastCheck == null ? null : s.LastCheck.CheckedAt)));
     }
+
+    private static JsonElement? Json(string? document) => document is null ? null : JsonSerializer.Deserialize<JsonElement>(document);
 }

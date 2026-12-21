@@ -30,6 +30,12 @@ public class CertVerifyDbContext(DbContextOptions<CertVerifyDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<VerificationLog> VerificationLogs => Set<VerificationLog>();
 
+    /// <summary>
+    /// One command per row. For four rows or more in one save EF would use MERGE, and SQL Server refuses that
+    /// for the append-only tables (audit log, ledger checks) even when it only adds rows.
+    /// </summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) => optionsBuilder.UseSqlServer(sql => sql.MaxBatchSize(1));
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

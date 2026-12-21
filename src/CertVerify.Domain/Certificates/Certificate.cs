@@ -46,6 +46,6 @@ public class Certificate
     public byte[]? Signature { get; set; }
     public Guid? SigningKeyId { get; set; }
 
-    /// <summary>Concurrency token (PostgreSQL xmin).</summary>
-    public uint RowVersion { get; set; }
+    /// <summary>Changes with every save (SQL Server rowversion), so nobody overwrites a newer version.</summary>
+    public ulong RowVersion { get; set; }
 }

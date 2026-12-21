@@ -9,7 +9,7 @@ using static CertVerify.Api.IntegrationTests.Support.DraftData;
 
 namespace CertVerify.Api.IntegrationTests.PublicVerify;
 
-/// <summary>US-16: verify without the QR, by certificate number or by exam + year + roll + registration.</summary>
+/// <summary>US-16: verify without the QR, by certificate number + registration or by exam + year + roll + registration.</summary>
 public class VerifyManualTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     private sealed record Issued(Guid Id, string Number, string ExamType, int Year, string Roll, string Registration);
@@ -29,10 +29,10 @@ public class VerifyManualTests(ApiFactory api) : IClassFixture<ApiFactory>
          where c.Id == id
          select new Issued(c.Id, number, e.Type.ToString().ToUpperInvariant(), e.Year, c.RollNo, c.RegistrationNo)).SingleAsync());
 
-    private async Task<JsonElement> ByNumberAsync(string number)
+    private async Task<JsonElement> ByNumberAsync(string? number, string? registrationNo)
     {
         using var anonymous = api.CreateHttpsClient();
-        var response = await anonymous.GetAsync($"/api/v1/public/verify?certificateNo={Uri.EscapeDataString(number)}");
+        var response = await anonymous.PostAsJsonAsync("/api/v1/public/verify/number", new { certificateNo = number, registrationNo });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
@@ -54,7 +54,7 @@ public class VerifyManualTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var issued = await IssuedAsync();
 
-        var answer = await ByNumberAsync($"  {issued.Number.ToLowerInvariant()} ");
+        var answer = await ByNumberAsync($"  {issued.Number.ToLowerInvariant()} ", $" {issued.Registration} ");
 
         Assert.Equal("Authentic", answer.GetProperty("result").GetString());
         Assert.Equal(issued.Number, answer.GetProperty("certificate").GetProperty("certificateNo").GetString());
@@ -69,7 +69,7 @@ public class VerifyManualTests(ApiFactory api) : IClassFixture<ApiFactory>
     [InlineData("'; DROP TABLE \"Certificates\"; --")]
     public async Task An_unknown_or_malformed_number_is_Invalid(string number)
     {
-        var answer = await ByNumberAsync(number);
+        var answer = await ByNumberAsync(number, "2122334455");
 
         Assert.Equal("Invalid", answer.GetProperty("result").GetString());
         Assert.False(answer.TryGetProperty("certificate", out _));
@@ -142,6 +142,30 @@ public class VerifyManualTests(ApiFactory api) : IClassFixture<ApiFactory>
         var issued = await IssuedAsync();
         await api.TamperAsync(db => db.Certificates.Where(c => c.Id == issued.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.StudentName, "Someone Else")));
 
-        Assert.Equal("Tampered", (await ByNumberAsync(issued.Number)).GetProperty("result").GetString());
+        Assert.Equal("Tampered", (await ByNumberAsync(issued.Number, issued.Registration)).GetProperty("result").GetString());
+    }
+
+    /// <summary>Numbers are given in order, so a number alone would let anyone read every certificate one after the other.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("9999999999")]
+    public async Task A_right_number_without_the_right_registration_number_is_the_same_Invalid(string? registrationNo)
+    {
+        var issued = await IssuedAsync();
+
+        var answer = await ByNumberAsync(issued.Number, registrationNo);
+
+        Assert.Equal(WithoutTime(await ByNumberAsync("DEB-2026-9999999", issued.Registration)), WithoutTime(answer));
+        Assert.False(await api.QueryAsync(db => db.VerificationLogs.AnyAsync(l => l.CertificateId == issued.Id)));
+    }
+
+    [Fact]
+    public async Task A_number_in_the_address_is_not_a_way_around_the_registration_number()
+    {
+        var issued = await IssuedAsync();
+        using var anonymous = api.CreateHttpsClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/api/v1/public/verify?certificateNo={issued.Number}")).StatusCode);
     }
 }

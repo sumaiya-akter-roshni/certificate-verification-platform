@@ -6,6 +6,9 @@ namespace CertVerify.Application.Auth;
 /// </summary>
 public interface IAuthService
 {
+    /// <summary>An invited person sets the first password. The invitation works once.</summary>
+    Task<InviteAnswer> AcceptInviteAsync(string inviteToken, string password, CancellationToken cancellationToken = default);
+
     /// <summary>Step 1. Checks the password and counts failures toward the lockout.</summary>
     Task<LoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken = default);
 
@@ -23,6 +26,12 @@ public interface IAuthService
 
     /// <summary>Ends the session that owns this refresh token.</summary>
     Task LogoutAsync(string refreshToken, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The roles this person has now. Null when an access token with this security stamp must not work any more:
+    /// the account was switched off or deleted, or its password or 2FA key changed.
+    /// </summary>
+    Task<IReadOnlyList<string>?> GetCurrentRolesAsync(Guid userId, string securityStamp, CancellationToken cancellationToken = default);
 
     Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default);
 }

@@ -30,6 +30,20 @@ public class MasterDataTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(1, byName.GetProperty("totalCount").GetInt32());
     }
 
+    [Theory]
+    [InlineData("%25")]
+    [InlineData("_")]
+    [InlineData("[S]")]
+    [InlineData("%5C")]
+    public async Task Signs_with_a_meaning_in_sql_are_searched_as_they_are(string search)
+    {
+        var (client, _) = await api.SignedInAsync(StaffRoles.Issuer);
+
+        var page = await client.GetFromJsonAsync<JsonElement>($"/api/v1/institutions?search={search}");
+
+        Assert.Equal(0, page.GetProperty("totalCount").GetInt32());
+    }
+
     [Fact]
     public async Task Page_size_is_capped_at_100()
     {

@@ -55,14 +55,19 @@ for (const [result, extra, words] of [
   });
 }
 
-test("a certificate number is checked", async ({ page }) => {
+test("a certificate number is checked together with the registration number", async ({ page }) => {
   const calls = await answerWith(page, authentic);
   await page.goto("/");
   await page.getByLabel("Certificate number").fill("DEB-2026-0000001 ");
   await page.getByRole("button", { name: "Verify", exact: true }).click();
+  expect(calls).toEqual([]); // the registration number is missing
 
+  await page.getByLabel("Registration number").fill("9988776655");
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
-  expect(calls[0]?.path).toBe("/api/v1/public/verify?certificateNo=DEB-2026-0000001");
+  expect(calls).toEqual([
+    { method: "POST", path: "/api/v1/public/verify/number", body: { certificateNo: "DEB-2026-0000001", registrationNo: "9988776655" } },
+  ]);
 });
 
 test("the exam form keeps the registration number out of addresses", async ({ page }) => {
@@ -80,6 +85,21 @@ test("the exam form keeps the registration number out of addresses", async ({ pa
     { method: "POST", path: "/api/v1/public/verify/search", body: { examType: "HSC", year: 2026, rollNo: "104520", registrationNo: "9988776655" } },
   ]);
   expect(page.url()).not.toContain("9988776655");
+});
+
+test("the home page explains the platform and leads to the staff sign-in", async ({ page }) => {
+  await answerWith(page, authentic);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Check if a certificate is genuine" })).toBeVisible();
+  const how = page.getByRole("region", { name: "How it works" });
+  await expect(how.getByRole("listitem")).toHaveCount(3);
+  const results = page.getByRole("region", { name: "What the result means" });
+  for (const result of ["Authentic", "Revoked", "Tampered", "Invalid"]) {
+    await expect(results.getByText(result, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/#how-it-works");
+  await expect(page.getByRole("link", { name: "Staff sign in" })).toHaveAttribute("href", "/staff/login/");
+  await expect(page.getByText("student project")).toHaveCount(0); // only the demo has the banner
 });
 
 test("too many checks", async ({ page }) => {

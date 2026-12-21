@@ -11,14 +11,22 @@
         "type": "text/javascript",
         "exec": [
           "// The 6-digit code that an authenticator app would show for this key (RFC 6238).",
-          "function totp(key) {",
+          "function totp(key, step) {",
           "    const bits = key.replace(/[\\s=]/g, '').toUpperCase().split('')",
           "        .map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');",
           "    const secret = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
-          "    const step = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
-          "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step), CryptoJS.enc.Hex.parse(secret)).toString();",
+          "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0')), CryptoJS.enc.Hex.parse(secret)).toString();",
           "    const start = parseInt(hash.slice(-1), 16) * 2;",
           "    return String((parseInt(hash.substr(start, 8), 16) & 0x7fffffff) % 1000000).padStart(6, '0');",
+          "}",
+          "",
+          "// Every code works only once. For a second login in the same 30 seconds this takes the next code, which the API",
+          "// accepts half a minute early. For a third one it waits.",
+          "function withNextCode(role, use) {",
+          "    const step = Math.max(Math.floor(Date.now() / 30000), Number(pm.environment.get(role + 'TotpStep') || 0) + 1);",
+          "    pm.environment.set(role + 'TotpStep', step);",
+          "    const tooEarly = (step - 1) * 30000 + 500 - Date.now();",
+          "    setTimeout(() => use(totp(pm.environment.get(role + 'TotpKey'), step)), Math.max(0, tooEarly));",
           "}",
           "",
           "// Logs in by itself: a request that uses {{issuerToken}} gets a fresh token for the Issuer, and so on.",
@@ -55,17 +63,21 @@
           "            // First login of this account: turn on 2FA and keep the key.",
           "            post('2fa/setup', { setupToken: login.setupToken }, setup => {",
           "                pm.environment.set(role + 'TotpKey', setup.sharedKey);",
-          "                post('2fa/enable', { setupToken: login.setupToken, code: totp(setup.sharedKey) }, save);",
+          "                withNextCode(role, code => post('2fa/enable', { setupToken: login.setupToken, code }, save));",
           "            });",
           "            return;",
           "        }",
-          "        const key = pm.environment.get(role + 'TotpKey');",
-          "        const code = key ? totp(key) : pm.environment.get(role + 'Code');",
+          "        const signIn = code => post('2fa', { challengeToken: login.challengeToken, code }, save);",
+          "        if (pm.environment.get(role + 'TotpKey')) {",
+          "            withNextCode(role, signIn);",
+          "            return;",
+          "        }",
+          "        const code = pm.environment.get(role + 'Code');",
           "        if (!code) {",
           "            fail('2FA of ' + email + ' was set up outside Postman. Put its key in ' + role + 'TotpKey, or the code your phone shows now in ' + role + 'Code.');",
           "            return;",
           "        }",
-          "        post('2fa', { challengeToken: login.challengeToken, code }, save);",
+          "        signIn(code);",
           "    });",
           "}"
         ]
@@ -314,21 +326,29 @@
                 "type": "text/javascript",
                 "exec": [
                   "// The 6-digit code that an authenticator app would show for this key (RFC 6238).",
-                  "function totp(key) {",
+                  "function totp(key, step) {",
                   "    const bits = key.replace(/[\\s=]/g, '').toUpperCase().split('')",
                   "        .map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');",
                   "    const secret = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
-                  "    const step = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
-                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step), CryptoJS.enc.Hex.parse(secret)).toString();",
+                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0')), CryptoJS.enc.Hex.parse(secret)).toString();",
                   "    const start = parseInt(hash.slice(-1), 16) * 2;",
                   "    return String((parseInt(hash.substr(start, 8), 16) & 0x7fffffff) % 1000000).padStart(6, '0');",
+                  "}",
+                  "",
+                  "// Every code works only once. For a second login in the same 30 seconds this takes the next code, which the API",
+                  "// accepts half a minute early. For a third one it waits.",
+                  "function withNextCode(role, use) {",
+                  "    const step = Math.max(Math.floor(Date.now() / 30000), Number(pm.environment.get(role + 'TotpStep') || 0) + 1);",
+                  "    pm.environment.set(role + 'TotpStep', step);",
+                  "    const tooEarly = (step - 1) * 30000 + 500 - Date.now();",
+                  "    setTimeout(() => use(totp(pm.environment.get(role + 'TotpKey'), step)), Math.max(0, tooEarly));",
                   "}",
                   "",
                   "// Only at the first login of the account. Skipped when 2FA is already on.",
                   "if (!pm.environment.get('setupToken')) {",
                   "    pm.execution.skipRequest();",
                   "} else {",
-                  "    pm.environment.set('code', totp(pm.environment.get('auditorTotpKey')));",
+                  "    withNextCode('auditor', code => pm.environment.set('code', code));",
                   "}"
                 ]
               }
@@ -450,19 +470,31 @@
                 "type": "text/javascript",
                 "exec": [
                   "// The 6-digit code that an authenticator app would show for this key (RFC 6238).",
-                  "function totp(key) {",
+                  "function totp(key, step) {",
                   "    const bits = key.replace(/[\\s=]/g, '').toUpperCase().split('')",
                   "        .map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');",
                   "    const secret = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
-                  "    const step = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
-                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step), CryptoJS.enc.Hex.parse(secret)).toString();",
+                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0')), CryptoJS.enc.Hex.parse(secret)).toString();",
                   "    const start = parseInt(hash.slice(-1), 16) * 2;",
                   "    return String((parseInt(hash.substr(start, 8), 16) & 0x7fffffff) % 1000000).padStart(6, '0');",
                   "}",
                   "",
+                  "// Every code works only once. For a second login in the same 30 seconds this takes the next code, which the API",
+                  "// accepts half a minute early. For a third one it waits.",
+                  "function withNextCode(role, use) {",
+                  "    const step = Math.max(Math.floor(Date.now() / 30000), Number(pm.environment.get(role + 'TotpStep') || 0) + 1);",
+                  "    pm.environment.set(role + 'TotpStep', step);",
+                  "    const tooEarly = (step - 1) * 30000 + 500 - Date.now();",
+                  "    setTimeout(() => use(totp(pm.environment.get(role + 'TotpKey'), step)), Math.max(0, tooEarly));",
+                  "}",
+                  "",
                   "// The code is made from the saved key. Without a key, type the code from your phone in the variable auditorCode.",
                   "const key = pm.environment.get('auditorTotpKey');",
-                  "pm.environment.set('code', key ? totp(key) : pm.environment.get('auditorCode'));",
+                  "if (key) {",
+                  "    withNextCode('auditor', code => pm.environment.set('code', code));",
+                  "} else {",
+                  "    pm.environment.set('code', pm.environment.get('auditorCode'));",
+                  "}",
                   "",
                   "// Right after the first login there is no challengeToken yet: do step 1 again.",
                   "if (!pm.environment.get('challengeToken')) {",
@@ -767,7 +799,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 204', () => pm.response.to.have.status(204));",
-                  "pm.environment.set('auditorToken', '');",
+                  "// The session is over: refresh does not work any more. The access token runs out by itself, 15 minutes at most.",
                   "pm.environment.set('refreshToken', '');"
                 ]
               }
@@ -1039,7 +1071,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a03\",\n      \"eiin\": \"100003\",\n      \"name\": \"Sample Girls' School and College\",\n      \"district\": \"Narayanganj\"\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a01\",\n      \"eiin\": \"100001\",\n      \"name\": \"Sample Govt. High School\",\n      \"district\": \"Dhaka\"\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a04\",\n      \"eiin\": \"100004\",\n      \"name\": \"Sample Ideal School\",\n      \"district\": \"Gazipur\"\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a02\",\n      \"eiin\": \"100002\",\n      \"name\": \"Sample Model College\",\n      \"district\": \"Dhaka\"\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 4\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a03\",\n      \"eiin\": \"100003\",\n      \"name\": \"Sample Girls' School and College\",\n      \"district\": \"Narayanganj\",\n      \"isActive\": true\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a01\",\n      \"eiin\": \"100001\",\n      \"name\": \"Sample Govt. High School\",\n      \"district\": \"Dhaka\",\n      \"isActive\": true\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a04\",\n      \"eiin\": \"100004\",\n      \"name\": \"Sample Ideal School\",\n      \"district\": \"Gazipur\",\n      \"isActive\": true\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a02\",\n      \"eiin\": \"100002\",\n      \"name\": \"Sample Model College\",\n      \"district\": \"Dhaka\",\n      \"isActive\": true\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 4\n}"
             }
           ]
         }
@@ -1665,6 +1697,125 @@
           ]
         },
         {
+          "name": "Search and filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Finds exactly this certificate', () => pm.expect(pm.response.json().items.map(c => c.id)).to.eql([pm.environment.get('certificateId')]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates?search={{certificateNo}}&status=Issued&page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "{{certificateNo}}"
+                },
+                {
+                  "key": "status",
+                  "value": "Issued"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "`search`: part of the number or name, or the start of the roll or registration number. More filters: `examId`, `year`, `institutionId`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates?search={{certificateNo}}&status=Issued&page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "{{certificateNo}}"
+                    },
+                    {
+                      "key": "status",
+                      "value": "Issued"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "`search`: part of the number or name, or the start of the roll or registration number. More filters: `examId`, `year`, `institutionId`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{issuerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n      \"certificateNo\": \"DEB-2026-0000001\",\n      \"status\": \"Issued\",\n      \"examName\": \"SSC 2026\",\n      \"rollNo\": \"869590855\",\n      \"studentName\": \"Example Student\",\n      \"institutionName\": \"Sample Girls' School and College\",\n      \"gpa\": 4.89,\n      \"createdById\": \"01a29960-c23e-7ccc-9bb5-ef1dd163cf61\",\n      \"createdByName\": \"Demo Issuer\",\n      \"createdAt\": \"2026-12-21T16:13:10.959028+00:00\",\n      \"submittedAt\": \"2026-12-21T16:13:11.261413+00:00\"\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 1\n}"
+            }
+          ]
+        },
+        {
           "name": "Download the QR image",
           "event": [
             {
@@ -2173,7 +2324,7 @@
       "description": "What anybody can check. Shows public fields only, never the date of birth or the parents' names. 30 requests a minute.",
       "item": [
         {
-          "name": "Verify by certificate number",
+          "name": "Verify by certificate and registration number",
           "event": [
             {
               "listen": "test",
@@ -2188,10 +2339,15 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo={{certificateNo}}",
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2199,28 +2355,37 @@
                 "api",
                 "v1",
                 "public",
-                "verify"
-              ],
-              "query": [
-                {
-                  "key": "certificateNo",
-                  "value": "{{certificateNo}}"
-                }
+                "verify",
+                "number"
               ]
             },
-            "description": "",
+            "description": "Both numbers are printed on the certificate. Certificate numbers are given in order, so a number alone would let anyone read all certificates one after the other.",
             "auth": {
               "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": [
             {
               "name": "200 OK",
               "originalRequest": {
-                "method": "GET",
-                "header": [],
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo={{certificateNo}}",
+                  "raw": "{{baseUrl}}/api/v1/public/verify/number",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -2228,18 +2393,22 @@
                     "api",
                     "v1",
                     "public",
-                    "verify"
-                  ],
-                  "query": [
-                    {
-                      "key": "certificateNo",
-                      "value": "{{certificateNo}}"
-                    }
+                    "verify",
+                    "number"
                   ]
                 },
-                "description": "",
+                "description": "Both numbers are printed on the certificate. Certificate numbers are given in order, so a number alone would let anyone read all certificates one after the other.",
                 "auth": {
                   "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
                 }
               },
               "status": "OK",
@@ -2566,10 +2735,15 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo=DEB-2026-9999999",
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2577,28 +2751,37 @@
                 "api",
                 "v1",
                 "public",
-                "verify"
-              ],
-              "query": [
-                {
-                  "key": "certificateNo",
-                  "value": "DEB-2026-9999999"
-                }
+                "verify",
+                "number"
               ]
             },
             "description": "",
             "auth": {
               "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"DEB-2026-9999999\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": [
             {
               "name": "200 OK",
               "originalRequest": {
-                "method": "GET",
-                "header": [],
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo=DEB-2026-9999999",
+                  "raw": "{{baseUrl}}/api/v1/public/verify/number",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -2606,18 +2789,22 @@
                     "api",
                     "v1",
                     "public",
-                    "verify"
-                  ],
-                  "query": [
-                    {
-                      "key": "certificateNo",
-                      "value": "DEB-2026-9999999"
-                    }
+                    "verify",
+                    "number"
                   ]
                 },
                 "description": "",
                 "auth": {
                   "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateNo\": \"DEB-2026-9999999\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
                 }
               },
               "status": "OK",
@@ -2633,11 +2820,669 @@
               "body": "{\n  \"result\": \"Invalid\",\n  \"checkedAt\": \"2026-12-21T16:13:12.7165867+00:00\"\n}"
             }
           ]
+        },
+        {
+          "name": "A right number with a wrong registration number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is invalid', () => pm.expect(pm.response.json().result).to.eql('Invalid'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verify",
+                "number"
+              ]
+            },
+            "description": "The same answer as for a number that does not exist, so nobody learns which certificates there are.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"9999999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/verify/number",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "verify",
+                    "number"
+                  ]
+                },
+                "description": "The same answer as for a number that does not exist, so nobody learns which certificates there are.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"9999999999\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"result\": \"Invalid\",\n  \"checkedAt\": \"2026-12-21T16:13:12.7165867+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "The Board's public keys",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has a key and no private part', () => { const keys = pm.response.json().keys; pm.expect(keys).to.not.be.empty; keys.forEach(k => pm.expect(k).to.not.have.property('d')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/.well-known/certificate-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ".well-known",
+                "certificate-keys"
+              ]
+            },
+            "description": "The public keys of the Board as a JWK Set. With them anyone can check the signature in a QR code without asking this API.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/.well-known/certificate-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    ".well-known",
+                    "certificate-keys"
+                  ]
+                },
+                "description": "The public keys of the Board as a JWK Set. With them anyone can check the signature in a QR code without asking this API.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"keys\": [\n    {\n      \"kid\": \"deb-2026-12\",\n      \"kty\": \"EC\",\n      \"crv\": \"P-256\",\n      \"use\": \"sig\",\n      \"alg\": \"ES256\",\n      \"x\": \"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU\",\n      \"y\": \"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0\"\n    }\n  ]\n}"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "6. Ledger",
+      "name": "6. Revoke (cannot be undone)",
+      "item": [
+        {
+          "name": "Wrong certificate number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Says which field is wrong', () => pm.expect(pm.response.json().errors).to.have.property('confirmCertificateNo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "The number typed as confirmation must be the number of this certificate. Nothing is changed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"DEB-2026-9999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "revoke"
+                  ]
+                },
+                "description": "The number typed as confirmation must be the number of this certificate. Nothing is changed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"DEB-2026-9999999\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{approverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/validation\",\n  \"title\": \"Some fields are not valid.\",\n  \"status\": 422,\n  \"errors\": {\n    \"confirmCertificateNo\": [\n      \"Type the number of this certificate to confirm.\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Revoke",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is revoked', () => pm.expect(pm.response.json().status).to.eql('Revoked'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "Approver. Needs a reason and the certificate number as confirmation. Saves the revocation, a ledger entry and an audit entry together. It can never be undone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "revoke"
+                  ]
+                },
+                "description": "Approver. Needs a reason and the certificate number as confirmation. Saves the revocation, a ledger entry and an audit entry together. It can never be undone.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{approverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n  \"status\": \"Revoked\",\n  \"certificateNo\": \"DEB-2026-0000001\",\n  \"revokedAt\": \"2026-12-22T04:12:09.4410752+00:00\",\n  \"ledgerSequence\": 2\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify a revoked certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Result is Revoked', () => pm.expect(pm.response.json().result).to.eql('Revoked'));",
+                  "pm.test('Has the date', () => pm.expect(pm.response.json().revokedAt).to.match(/^\\d{4}-\\d{2}-\\d{2}$/));",
+                  "pm.test('Never shows the reason', () => pm.expect(pm.response.text()).to.not.include('wrong student'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verify",
+                "number"
+              ]
+            },
+            "description": "Anyone. Says Revoked with the date. The reason is never shown to the public.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "The certificate is already revoked.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "revoke"
+                  ]
+                },
+                "description": "The certificate is already revoked.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{approverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/invalid-status\",\n  \"title\": \"Certificate is Revoked, not Issued.\",\n  \"status\": 409\n}"
+            }
+          ]
+        },
+        {
+          "name": "History of the certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const actions = pm.response.json().map(e => e.action);",
+                  "pm.test('Starts with Create and ends with Revoke', () => { pm.expect(actions[0]).to.eql('Create'); pm.expect(actions[actions.length - 1]).to.eql('Revoke'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "history"
+              ]
+            },
+            "description": "Any staff member. Who did what to this certificate and when, oldest first. Private fields are named when they change, but their values are never shown.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/history",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates",
+                    "{{certificateId}}",
+                    "history"
+                  ]
+                },
+                "description": "Any staff member. Who did what to this certificate and when, oldest first. Private fields are named when they change, but their values are never shown.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{issuerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "[\n  {\n    \"occurredAt\": \"2026-12-22T04:02:51.1093714+00:00\",\n    \"userName\": \"Demo Issuer\",\n    \"action\": \"Create\",\n    \"details\": {\n      \"exam\": \"SSC 2025\",\n      \"rollNo\": \"104520\"\n    }\n  },\n  {\n    \"occurredAt\": \"2026-12-22T04:12:09.4410752+00:00\",\n    \"userName\": \"Demo Approver\",\n    \"action\": \"Revoke\",\n    \"details\": {\n      \"certificateNo\": \"DEB-2026-0000001\",\n      \"reason\": \"Issued to the wrong student\",\n      \"ledgerSequence\": 2\n    }\n  }\n]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Ledger",
       "description": "Checks that nobody changed the history of issued certificates.",
       "item": [
         {
@@ -2809,11 +3654,1630 @@
               "body": "{\n  \"status\": \"Healthy\",\n  \"checkedAt\": \"2026-12-21T16:13:12.912414+00:00\",\n  \"entriesChecked\": 1,\n  \"brokenSequence\": null,\n  \"problem\": null\n}"
             }
           ]
+        },
+        {
+          "name": "The end of the ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('ledgerSequence', pm.response.json().sequence);",
+                  "pm.environment.set('ledgerHash', pm.response.json().entryHash);",
+                  "pm.test('Has a hash', () => pm.expect(pm.response.json().entryHash).to.match(/^[0-9a-f]{64}$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/ledger/head",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "ledger",
+                "head"
+              ]
+            },
+            "description": "Anyone. The last entry of the last healthy check. Keep a copy outside the database: if this entry ever has another hash, someone rewrote the ledger.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/ledger/head",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "ledger",
+                    "head"
+                  ]
+                },
+                "description": "Anyone. The last entry of the last healthy check. Keep a copy outside the database: if this entry ever has another hash, someone rewrote the ledger.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"checkedAt\": \"2026-12-21T20:00:04.1093714+00:00\",\n  \"sequence\": 2,\n  \"entryHash\": \"936972f0a1b24e8f6d7c5b3a291807f6e5d4c3b2a19080f7e6d5c4b3a2918070\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "One ledger entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Same hash as in the copy', () => pm.expect(pm.response.json().entryHash).to.eql(pm.environment.get('ledgerHash')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/ledger/entries/{{ledgerSequence}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "ledger",
+                "entries",
+                "{{ledgerSequence}}"
+              ]
+            },
+            "description": "Anyone. The hash of one entry, to compare with the saved copy.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/ledger/entries/{{ledgerSequence}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "ledger",
+                    "entries",
+                    "{{ledgerSequence}}"
+                  ]
+                },
+                "description": "Anyone. The hash of one entry, to compare with the saved copy.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"sequence\": 2,\n  \"entryHash\": \"936972f0a1b24e8f6d7c5b3a291807f6e5d4c3b2a19080f7e6d5c4b3a2918070\"\n}"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "7. Refused requests",
+      "name": "8. Audit log",
+      "item": [
+        {
+          "name": "Newest entries",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has entries', () => pm.expect(pm.response.json().items).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Auditor or Super Admin. Who did what, newest first. The log can only be read: there is no request that changes it.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/audit-logs?page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "audit-logs"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Auditor or Super Admin. Who did what, newest first. The log can only be read: there is no request that changes it.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{auditorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": 42,\n      \"occurredAt\": \"2026-12-22T04:12:09.4410752+00:00\",\n      \"userId\": \"0e7c4f7b-7d5a-4f42-9a11-5c2f1f3f8a10\",\n      \"userName\": \"Demo Approver\",\n      \"userEmail\": \"approver@certverify.test\",\n      \"action\": \"Revoke\",\n      \"entityType\": \"Certificate\",\n      \"entityId\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n      \"certificateNo\": \"DEB-2026-0000001\",\n      \"details\": {\n        \"certificateNo\": \"DEB-2026-0000001\",\n        \"reason\": \"Issued to the wrong student\",\n        \"ledgerSequence\": 2\n      },\n      \"ipAddress\": \"203.0.113.7\"\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Filter by certificate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only this certificate', () => pm.response.json().items.forEach(i => pm.expect(i.certificateNo).to.eql(pm.environment.get('certificateNo'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?certificateNo={{certificateNo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "certificateNo",
+                  "value": "{{certificateNo}}"
+                }
+              ]
+            },
+            "description": "Everything done to one certificate.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by person, action and days",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only revocations', () => { pm.expect(pm.response.json().items).to.not.be.empty; pm.response.json().items.forEach(i => pm.expect(i.action).to.eql('Revoke')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?user={{approverEmail}}&action=Revoke&from=2026-01-01&to=2099-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "user",
+                  "value": "{{approverEmail}}"
+                },
+                {
+                  "key": "action",
+                  "value": "Revoke"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2099-12-31"
+                }
+              ]
+            },
+            "description": "`user` is part of a name or email. `from` and `to` are days in Bangladesh time. All filters can be used together.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Export as CSV",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is a CSV file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs.csv?certificateNo={{certificateNo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs.csv"
+              ],
+              "query": [
+                {
+                  "key": "certificateNo",
+                  "value": "{{certificateNo}}"
+                }
+              ]
+            },
+            "description": "The same filters, as a file for a spreadsheet. The export itself is written to the log.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "An action that does not exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs?action=Nonsense",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "Nonsense"
+                }
+              ]
+            },
+            "description": "A wrong filter is refused, so that a spelling mistake does not look like an empty log.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "9. Administration (Super Admin)",
+      "description": "Staff accounts, exams and institutes. The account postman@certverify.test is used again in every run and is switched off at the end.",
+      "item": [
+        {
+          "name": "Dashboard numbers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Counts issued and revoked certificates', () => pm.expect(pm.response.json().certificates).to.have.all.keys('draft', 'pendingApproval', 'issued', 'revoked'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": "Certificates by status, the public checks of the last 7 days, and ledger health. Any staff role.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dashboard/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dashboard",
+                    "summary"
+                  ]
+                },
+                "description": "Certificates by status, the public checks of the last 7 days, and ledger health. Any staff role.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{auditorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"certificates\": {\n    \"draft\": 1,\n    \"pendingApproval\": 0,\n    \"issued\": 3,\n    \"revoked\": 1\n  },\n  \"verifications\": {\n    \"authentic\": 4,\n    \"revoked\": 1,\n    \"tampered\": 0,\n    \"invalid\": 2\n  },\n  \"recentVerifications\": [\n    {\n      \"verifiedAt\": \"2026-12-22T04:12:00+00:00\",\n      \"result\": \"Revoked\",\n      \"method\": \"CertificateNo\",\n      \"certificateNo\": \"DEB-2026-0000001\"\n    }\n  ],\n  \"ledger\": {\n    \"status\": \"Healthy\",\n    \"checkedAt\": \"2026-12-22T04:11:00+00:00\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add an exam year",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201, or 409 when an earlier run made it', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/exams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "exams"
+              ]
+            },
+            "description": "`type`: SSC or HSC.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"HSC\",\n  \"year\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/exams",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "exams"
+                  ]
+                },
+                "description": "`type`: SSC or HSC.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"HSC\",\n  \"year\": 2000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"7d4c9b1e-51f5-4c3a-bb7e-2f5a7c1d9e01\",\n  \"type\": \"HSC\",\n  \"year\": 2000,\n  \"displayName\": \"HSC 2000\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add an institute",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201, or 409 when an earlier run made it', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/institutions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "institutions"
+              ]
+            },
+            "description": "The name and EIIN never change afterwards, because they are part of what is signed.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eiin\": \"999001\",\n  \"name\": \"Postman College\",\n  \"district\": \"Dhaka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/institutions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "institutions"
+                  ]
+                },
+                "description": "The name and EIIN never change afterwards, because they are part of what is signed.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eiin\": \"999001\",\n  \"name\": \"Postman College\",\n  \"district\": \"Dhaka\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"0c6d1f4a-7c2b-4ad5-9d6e-8b3f5a7c9e02\",\n  \"eiin\": \"999001\",\n  \"name\": \"Postman College\",\n  \"district\": \"Dhaka\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Close an institute or open it again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('It is open', () => pm.expect(pm.response.json().isActive).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/institutions/{{institutionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "institutions",
+                "{{institutionId}}"
+              ]
+            },
+            "description": "A closed institute is not offered for new drafts. Its certificates stay valid.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/institutions/{{institutionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "institutions",
+                    "{{institutionId}}"
+                  ]
+                },
+                "description": "A closed institute is not offered for new drafts. Its certificates stay valid.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a01\",\n  \"eiin\": \"100001\",\n  \"name\": \"Sample Govt. High School\",\n  \"district\": \"Dhaka\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invite a person",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201, or 409 when an earlier run made it', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "The answer holds a token that sets the password, once. The staff page makes a link of it: `/staff/invite/#token`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users"
+                  ]
+                },
+                "description": "The answer holds a token that sets the password, once. The staff page makes a link of it: `/staff/invite/#token`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"inviteToken\": \"eyJhbGciOi\\u2026\",\n  \"expiresAt\": \"2026-12-25T04:10:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const person = pm.response.json().items.find(p => p.email === 'postman@certverify.test');",
+                  "pm.test('The invited person is in the list', () => pm.expect(person).to.be.an('object'));",
+                  "pm.environment.set('staffId', person.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?page=1&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "By name. `state`: Invited, Active or Off.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users?page=1&pageSize=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "100"
+                    }
+                  ]
+                },
+                "description": "By name. `state`: Invited, Active or Off.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n      \"fullName\": \"Postman Person\",\n      \"email\": \"postman@certverify.test\",\n      \"roles\": [\n        \"Auditor\"\n      ],\n      \"state\": \"Invited\",\n      \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n      \"lastLoginAt\": null\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 100,\n  \"totalCount\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change the roles and switch the account on",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The account is on', () => pm.expect(pm.response.json().state).to.not.equal('Off'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{staffId}}"
+              ]
+            },
+            "description": "Send `roles`, `isActive` or both. It counts at the next request of that person.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{staffId}}"
+                  ]
+                },
+                "description": "Send `roles`, `isActive` or both. It counts at the next request of that person.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"state\": \"Invited\",\n  \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n  \"lastLoginAt\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invite again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('inviteToken', pm.response.json().inviteToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{staffId}}/invite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{staffId}}",
+                "invite"
+              ]
+            },
+            "description": "For a lost password or phone. The old password, the 2FA key and every session end.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{staffId}}/invite",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{staffId}}",
+                    "invite"
+                  ]
+                },
+                "description": "For a lost password or phone. The old password, the 2FA key and every session end.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"inviteToken\": \"eyJhbGciOi\\u2026\",\n  \"expiresAt\": \"2026-12-25T04:10:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Accept the invitation",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('newPassword', pm.variables.replaceIn('Aa1-{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "invite",
+                "accept"
+              ]
+            },
+            "description": "No login. The invited person sets the password, then logs in and sets up 2FA. The password of this request is random and not kept.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "invite",
+                    "accept"
+                  ]
+                },
+                "description": "No login. The invited person sets the password, then logs in and sets up 2FA. The password of this request is random and not kept.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Accept it twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error type is invite-invalid', () => pm.expect(pm.response.json().type).to.match(/invite-invalid$/));",
+                  "pm.environment.set('inviteToken', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "invite",
+                "accept"
+              ]
+            },
+            "description": "An invitation works once.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"Aa1-{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "invite",
+                    "accept"
+                  ]
+                },
+                "description": "An invitation works once.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"Aa1-{{$guid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/invite-invalid\",\n  \"title\": \"This invitation was used already or is too old. Ask a Super Admin for a new one.\",\n  \"status\": 401\n}"
+            }
+          ]
+        },
+        {
+          "name": "Switch the account off",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The account is off', () => pm.expect(pm.response.json().state).to.equal('Off'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{staffId}}"
+              ]
+            },
+            "description": "That person is out at once.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{staffId}}"
+                  ]
+                },
+                "description": "That person is out at once.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"state\": \"Off\",\n  \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n  \"lastLoginAt\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Refused requests",
       "description": "Requests that must fail: the security and the validation rules. Run folders 2 and 3 first. Errors use Problem Details (RFC 9457).",
       "item": [
         {
@@ -3064,6 +5528,186 @@
               ],
               "cookie": [],
               "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"traceId\": \"00-a6045797e642efeb2b07c5efee9409f0-70bdbb794554d05d-00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Wrong role reads the audit log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ]
+            },
+            "description": "An Issuer may not read the audit log.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wrong role revokes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates/{{certificateId}}/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates",
+                "{{certificateId}}",
+                "revoke"
+              ]
+            },
+            "description": "An Issuer may not revoke.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Issued to the wrong student\",\n  \"confirmCertificateNo\": \"{{certificateNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wrong role lists staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Only a Super Admin sees the accounts.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users"
+                  ]
+                },
+                "description": "Only a Super Admin sees the accounts.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{issuerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\n  \"title\": \"Forbidden\",\n  \"status\": 403\n}"
             }
           ]
         },

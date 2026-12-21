@@ -51,11 +51,11 @@ public sealed class LedgerChainVerifier(long knownSequence = 0, byte[]? knownHas
             return LedgerProblem.MissingEntry;
         }
         var previous = LastEntryHash ?? LedgerChain.Genesis;
-        if (!Same(entry.PreviousHash, previous))
+        if (!LedgerCertificate.Same(entry.PreviousHash, previous))
         {
             return LedgerProblem.BrokenLink;
         }
-        if (entry.PayloadHash.Length != LedgerChain.HashLength || !Same(entry.EntryHash, LedgerChain.EntryHash(entry.PayloadHash, previous)))
+        if (!LedgerCertificate.IsIntact(entry))
         {
             return LedgerProblem.ChangedEntry;
         }
@@ -63,8 +63,6 @@ public sealed class LedgerChainVerifier(long knownSequence = 0, byte[]? knownHas
         {
             return LedgerProblem.CertificateMismatch;
         }
-        return entry.Sequence == knownSequence && !Same(entry.EntryHash, knownHash) ? LedgerProblem.HistoryRewritten : null;
+        return entry.Sequence == knownSequence && !LedgerCertificate.Same(entry.EntryHash, knownHash) ? LedgerProblem.HistoryRewritten : null;
     }
-
-    private static bool Same(byte[] a, byte[]? b) => b is not null && a.AsSpan().SequenceEqual(b);
 }

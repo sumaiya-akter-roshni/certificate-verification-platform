@@ -9,6 +9,9 @@ public static class AccessTokenValidation
 {
     public const string RoleClaim = "role";
 
+    /// <summary>Changes with the password or the 2FA key, so every token from before stops working.</summary>
+    public const string StampClaim = "stamp";
+
     public static TokenValidationParameters Parameters(JwtOptions options) => new()
     {
         ValidIssuer = options.Issuer,

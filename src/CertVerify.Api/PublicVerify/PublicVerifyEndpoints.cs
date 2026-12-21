@@ -1,7 +1,9 @@
+using System.Buffers.Text;
 using System.Text.Json.Serialization;
 using AutoMapper;
 using CertVerify.Api.Setup;
 using CertVerify.Application.PublicVerify;
+using CertVerify.Application.Signing;
 using CertVerify.Domain.VerificationLogs;
 
 namespace CertVerify.Api.PublicVerify;
@@ -22,19 +24,35 @@ internal static class PublicVerifyEndpoints
         var group = app.MapGroup("/api/v1/public").WithTags("Public verify").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy);
 
         group.MapGet("/verify/{token}", VerifyByTokenAsync).WithSummary("By the token in the QR link").Produces<VerifyResponse>();
-        group.MapGet("/verify", VerifyByNumberAsync).WithSummary("By certificate number").Produces<VerifyResponse>();
         // POST, so the registration number is never written into URLs or server logs.
+        group.MapPost("/verify/number", VerifyByNumberAsync).WithSummary("By certificate number and registration number").Produces<VerifyResponse>();
         group.MapPost("/verify/search", VerifyBySearchAsync).WithSummary("By exam type, year, roll and registration number").Produces<VerifyResponse>();
         group.MapPost("/verify/qr", VerifyByQrAsync).WithSummary("By the text inside the QR").Produces<VerifyResponse>();
 
+        app.MapGet("/.well-known/certificate-keys", PublishedKeysAsync).WithTags("Public verify").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy)
+            .WithSummary("The Board's public keys (JWK Set), to check a QR code without this API").Produces<KeySet>();
+
         return app;
+    }
+
+    /// <summary>A JWK Set (RFC 7517) with public ES256 keys only.</summary>
+    public sealed record KeySet(IReadOnlyList<PublicKey> Keys);
+
+    public sealed record PublicKey(string Kid, string Kty, string Crv, string Use, string Alg, string X, string Y);
+
+    private static async Task<IResult> PublishedKeysAsync(IPublicKeys publicKeys, HttpContext http, CancellationToken ct)
+    {
+        var keys = await publicKeys.ListTrustedAsync(ct);
+        http.Response.Headers.CacheControl = "public, max-age=3600";
+        return TypedResults.Ok(new KeySet(
+            [.. keys.Select(k => new PublicKey(k.Kid, "EC", "P-256", "sig", "ES256", Base64Url.EncodeToString(k.X), Base64Url.EncodeToString(k.Y)))]));
     }
 
     private static async Task<IResult> VerifyByTokenAsync(string token, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
         Answer(http, mapper, await handler.ByTokenAsync(token, ClientIp(http), ct));
 
-    private static async Task<IResult> VerifyByNumberAsync(string? certificateNo, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
-        Answer(http, mapper, await handler.ByNumberAsync(certificateNo, ClientIp(http), ct));
+    private static async Task<IResult> VerifyByNumberAsync(NumberSearch? search, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
+        Answer(http, mapper, await handler.ByNumberAsync(search ?? new NumberSearch(null, null), ClientIp(http), ct));
 
     private static async Task<IResult> VerifyBySearchAsync(ExamSearch? search, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
         Answer(http, mapper, await handler.BySearchAsync(search ?? new ExamSearch(null, null, null, null), ClientIp(http), ct));

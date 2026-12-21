@@ -2,14 +2,17 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 02 — Database design
-**Database:** PostgreSQL 16, accessed through EF Core 10. A move to SQL Server is proposed in [15](15_Three_Tier_Architecture_Plan.md), section 6.
+**Database:** SQL Server 2025, accessed through EF Core 10. The first version was built on PostgreSQL ([ADR 0009](adr/0009-use-sql-server.md)).
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md)
+**Source of truth:** the EF Core configuration in `src/CertVerify.Infrastructure/Persistence/Configurations/`, the raw SQL in `Persistence/DatabaseScripts.cs`, and the model snapshot in `Persistence/Migrations/CertVerifyDbContextModelSnapshot.cs`. If this page and the snapshot differ, the snapshot is right.
 
 ---
 
 ## 1. What this document is
 
-An ERD (Entity–Relationship Diagram) shows which tables the system stores, what columns each table has, and how the tables are linked. Every table below comes from a requirement in the SRS. The requirement IDs are listed in section 6.
+An ERD (Entity–Relationship Diagram) shows which tables the system stores, what columns each table has, and how the tables are linked. Every table below comes from a requirement in the SRS. The requirement IDs are listed in section 7.
+
+The diagram uses short names such as `USER` and `CERTIFICATE`. The real SQL Server table name is in the table of section 3, next to each short name. For example, `USER` is stored in `AspNetUsers`.
 
 How to read the diagram:
 
@@ -30,6 +33,7 @@ erDiagram
     USER ||--o{ USER_ROLE : has
     ROLE ||--o{ USER_ROLE : "given to"
     USER ||--o{ REFRESH_TOKEN : owns
+    REFRESH_TOKEN |o--o| REFRESH_TOKEN : "replaced by"
 
     INSTITUTION ||--o{ CERTIFICATE : "students of"
     EXAM ||--o{ CERTIFICATE : "result of"
@@ -50,82 +54,83 @@ erDiagram
     USER |o--o{ LEDGER_CHECK : "asks for"
 
     USER {
-        uuid Id PK
-        string Email UK
-        string PasswordHash "Identity, hashed"
+        uniqueidentifier Id PK
+        string Email UK "one account per email"
+        string PasswordHash "null until the invitation is used"
         string FullName
-        bool TwoFactorEnabled
+        bit TwoFactorEnabled
+        bigint LastTwoFactorStep "last used code step"
         int AccessFailedCount
-        timestamptz LockoutEnd
-        bool IsActive
-        timestamptz CreatedAt
-        timestamptz LastLoginAt
+        datetimeoffset LockoutEnd
+        bit IsActive
+        datetimeoffset CreatedAt
+        datetimeoffset LastLoginAt
     }
 
     ROLE {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Name UK "SuperAdmin, Issuer, Approver, Auditor"
     }
 
     USER_ROLE {
-        uuid UserId PK, FK
-        uuid RoleId PK, FK
+        uniqueidentifier UserId PK, FK
+        uniqueidentifier RoleId PK, FK
     }
 
     REFRESH_TOKEN {
-        uuid Id PK
-        uuid UserId FK
-        bytea TokenHash UK "SHA-256 of token"
-        timestamptz ExpiresAt
-        timestamptz CreatedAt
-        inet CreatedByIp
-        timestamptz RevokedAt
-        uuid ReplacedByTokenId FK
+        uniqueidentifier Id PK
+        uniqueidentifier UserId FK
+        varbinary TokenHash UK "SHA-256 of token"
+        datetimeoffset ExpiresAt
+        datetimeoffset CreatedAt
+        nvarchar CreatedByIp
+        datetimeoffset RevokedAt
+        uniqueidentifier ReplacedByTokenId FK
     }
 
     INSTITUTION {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Eiin UK "Board's institute code"
         string Name
         string District
-        bool IsActive
+        bit IsActive
     }
 
     EXAM {
-        uuid Id PK
+        uniqueidentifier Id PK
         smallint Type "SSC or HSC"
         smallint Year
-        string DisplayName "SSC 2025"
+        string DisplayName "SSC 2026"
     }
 
     CERTIFICATE {
-        uuid Id PK
+        uniqueidentifier Id PK
         string CertificateNo UK "DEB-YYYY-NNNNNNN, set on approval"
         string VerificationToken UK "random, for short link"
-        uuid ExamId FK
-        uuid InstitutionId FK
+        uniqueidentifier ExamId FK
+        uniqueidentifier InstitutionId FK
         string RollNo "UK with ExamId"
         string RegistrationNo
         string StudentName
         string FatherName "private"
         string MotherName "private"
         date DateOfBirth "private"
-        smallint StudentGroup "Science, Humanities, Business"
-        numeric Gpa "0.00 to 5.00"
-        smallint Status "Draft, Pending, Issued, Revoked"
+        smallint StudentGroup "Science, Humanities, BusinessStudies"
+        decimal Gpa "0.00 to 5.00"
+        smallint Status "Draft, PendingApproval, Issued, Revoked"
         string RejectionReason "last rejection"
-        uuid BulkUploadId FK "null if typed by hand"
-        uuid CreatedById FK
-        timestamptz CreatedAt
-        timestamptz UpdatedAt
-        timestamptz SubmittedAt
-        uuid ApprovedById FK "never equals CreatedById"
-        timestamptz IssuedAt
-        bytea PrivateSalt "16 random bytes, for private digest"
-        bytea CanonicalHash "SHA-256, 32 bytes"
-        bytea Signature "ECDSA P-256, 64 bytes"
-        uuid SigningKeyId FK
-        uint RowVersion "concurrency (xmin)"
+        uniqueidentifier BulkUploadId FK "null if typed by hand"
+        uniqueidentifier CreatedById FK
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+        datetimeoffset SubmittedAt
+        uniqueidentifier ApprovedById FK "never equals CreatedById"
+        datetimeoffset IssuedAt
+        varbinary PrivateSalt "16 random bytes, for private digest"
+        varbinary CanonicalHash "SHA-256, 32 bytes"
+        varbinary Signature "ECDSA P-256, 64 bytes"
+        uniqueidentifier SigningKeyId FK
+        rowversion RowVersion "concurrency"
     }
 
     CERTIFICATE_NUMBER_COUNTER {
@@ -134,42 +139,42 @@ erDiagram
     }
 
     SIGNING_KEY {
-        uuid Id PK
-        string Kid UK "key ID in QR, e.g. deb-2026-01"
+        uniqueidentifier Id PK
+        string Kid UK "key ID in the QR, for example deb-2026-12"
         string Algorithm "ES256"
-        text PublicKeyPem
-        string KeyVaultKeyRef "where private key lives"
+        nvarchar PublicKeyPem
+        string KeyVaultKeyRef "local today"
         smallint Status "Active, Retired, Compromised"
-        timestamptz CreatedAt
-        timestamptz RetiredAt
+        datetimeoffset CreatedAt
+        datetimeoffset RetiredAt
     }
 
     REVOCATION {
-        uuid Id PK
-        uuid CertificateId FK, UK
+        uniqueidentifier Id PK
+        uniqueidentifier CertificateId FK, UK
         string Reason
-        uuid RevokedById FK
-        timestamptz RevokedAt
+        uniqueidentifier RevokedById FK
+        datetimeoffset RevokedAt
     }
 
     BULK_UPLOAD {
-        uuid Id PK
+        uniqueidentifier Id PK
         string FileName
         string StoragePath "where the file is kept"
-        bytea FileHash
-        uuid UploadedById FK
+        varbinary FileHash
+        uniqueidentifier UploadedById FK
         smallint Status "Validating, Previewed, Importing, Completed, Failed"
         int TotalRows
         int ValidRows
         int InvalidRows
         int ImportedRows
-        timestamptz UploadedAt
-        timestamptz CompletedAt
+        datetimeoffset UploadedAt
+        datetimeoffset CompletedAt
     }
 
     BULK_UPLOAD_ROW_ERROR {
         bigint Id PK
-        uuid BulkUploadId FK
+        uniqueidentifier BulkUploadId FK
         int RowNumber
         string ColumnName
         string Message
@@ -178,117 +183,131 @@ erDiagram
     LEDGER_ENTRY {
         bigint Sequence PK "1, 2, 3 ... no gaps"
         smallint EventType "Issued, Revoked"
-        uuid CertificateId FK
+        uniqueidentifier CertificateId FK
         string CertificateNo
-        bytea PayloadHash "SHA-256 of event data"
-        bytea PreviousHash "EntryHash of Sequence-1"
-        bytea EntryHash UK "SHA-256(Payload + Previous)"
-        timestamptz CreatedAt
+        varbinary PayloadHash "certificate or revocation"
+        varbinary PreviousHash "EntryHash of Sequence-1"
+        varbinary EntryHash UK "SHA-256 of all other columns"
+        datetimeoffset CreatedAt
     }
 
     LEDGER_CHECK {
         bigint Id PK
-        timestamptz CheckedAt
+        datetimeoffset CheckedAt
         bigint EntriesChecked "good entries, from the first"
-        bytea LastEntryHash "of the last good entry"
+        varbinary LastEntryHash "of the last good entry"
         bigint BrokenSequence "null when healthy"
         smallint Problem "null when healthy"
-        uuid CheckedById FK "null for the nightly check"
+        uniqueidentifier CheckedById FK "null for the nightly check"
     }
 
     MERKLE_ROOT {
         date Day PK
-        bytea RootHash
+        varbinary RootHash
         bigint FirstSequence
         bigint LastSequence
         int EntryCount
-        timestamptz CreatedAt
+        datetimeoffset CreatedAt
     }
 
     AUDIT_LOG {
         bigint Id PK
-        uuid UserId FK "null for failed login"
+        uniqueidentifier UserId FK "null for a failed login with an unknown email"
         string Action "Login, Create, Submit, Approve ..."
         string EntityType
         string EntityId
-        jsonb Details
-        inet IpAddress
-        timestamptz OccurredAt
+        nvarchar Details "JSON"
+        nvarchar IpAddress
+        datetimeoffset OccurredAt
     }
 
     VERIFICATION_LOG {
         bigint Id PK
-        uuid CertificateId FK "null if not found"
+        uniqueidentifier CertificateId FK "null if no certificate matched"
         smallint Channel "Web, QrLink, Mobile"
         smallint Method "Qr, CertificateNo, RollSearch"
         smallint Result "Authentic, Revoked, Invalid, Tampered"
-        bytea IpHash "keyed SHA-256, not raw IP"
-        timestamptz VerifiedAt
+        varbinary IpHash "keyed HMAC, null without the key"
+        datetimeoffset VerifiedAt
     }
 ```
 
 `CERTIFICATE_NUMBER_COUNTER` and `MERKLE_ROOT` have no lines because they are not linked to other tables by a foreign key. They are helper tables.
 
-**Still empty:** `REVOCATION`, `BULK_UPLOAD`, `BULK_UPLOAD_ROW_ERROR` and `MERKLE_ROOT` exist in the database, but no code writes to them yet. They are for [issue #22](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/22), issues 11 to 14 and [issue #26](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/26).
+**Not written by the code yet:** `BULK_UPLOAD` and `BULK_UPLOAD_ROW_ERROR` exist in the database, but no code writes to them. Bulk upload is *(planned)*. `MERKLE_ROOT` also exists, but no code writes to it: the daily Merkle root is *(planned)*. All other tables are written by the code.
 
 ---
 
 ## 3. Tables, one by one
 
+The SQL Server name is in the table name column. Each column list is in the diagram in section 2; the notes here say what matters.
+
 ### 3.1 Login and users
 
-| Table | What it stores | Notes |
+| Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `USER` | Staff accounts. The public never logs in. | Created by ASP.NET Core Identity (`AspNetUsers`). We add `FullName`, `IsActive`, `CreatedAt`, `LastLoginAt`. Lockout after 5 failed logins uses `AccessFailedCount` and `LockoutEnd`. |
-| `ROLE` | The 4 roles: SuperAdmin, Issuer, Approver, Auditor. | Seeded once by a migration. |
-| `USER_ROLE` | Which user has which role. | A user can have more than one role, but the maker–checker rule still applies to each certificate. |
-| `REFRESH_TOKEN` | Refresh tokens for the JWT login. | Only the **hash** of the token is stored. If the database leaks, the tokens cannot be used. `ReplacedByTokenId` lets us detect reuse of an old token. |
+| `USER` → `AspNetUsers` | Staff accounts. The public never logs in. | Created by ASP.NET Core Identity. We add `FullName` (required, up to 150 characters), `IsActive`, `CreatedAt`, `LastLoginAt` and `LastTwoFactorStep`. `PasswordHash` stays empty until the invitation is used. A unique index on `NormalizedEmail` (`EmailIndex`) means one account per email. Lockout after 5 failed logins uses `AccessFailedCount` and `LockoutEnd` (15 minutes). |
+| `LastTwoFactorStep` (a column of `AspNetUsers`) | The time step of the last 2FA code that was used. | A code works once. The code updates this column in one `UPDATE` that only succeeds if the new step is later than the stored one. Ordinary saves never change it. A new invitation clears it. |
+| `ROLE` → `AspNetRoles` | The 4 roles: SuperAdmin, Issuer, Approver, Auditor. | Seeded by the first migration. |
+| `USER_ROLE` → `AspNetUserRoles` | Which user has which role. | Primary key `(UserId, RoleId)`. A user can have more than one role, but the maker–checker rule still applies to each certificate. |
+| `REFRESH_TOKEN` → `RefreshTokens` | Refresh tokens of the login session. | Only the **SHA-256 hash** of the token is stored; the token itself is in a cookie. `TokenHash` is unique. `ReplacedByTokenId` points to the token that took over, so reuse of an old token is noticed. Deleting a user deletes its tokens. |
+
+Identity also creates four helper tables for claims, external logins and tokens (`AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`). The application does not use them for its own data.
 
 ### 3.2 Master data
 
-| Table | What it stores | Notes |
+| Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `INSTITUTION` | Schools and colleges under the Board. | `Eiin` is the Board's own institute code. Deactivate instead of delete, so old certificates keep their institute. |
-| `EXAM` | One row per exam and year (SSC 2025, HSC 2025, ...). | Unique on (`Type`, `Year`). |
+| `INSTITUTION` → `Institutions` | Schools and colleges under the Board. | `Eiin` (up to 10 characters) is unique. `Name` (up to 200) and `District` (up to 50) are required. Institutes are closed with `IsActive`, not deleted, so old certificates keep their institute. The name and EIIN never change, because they are part of the signed data. |
+| `EXAM` → `Exams` | One row per exam and year (SSC 2026, HSC 2026, ...). | `Type` is `smallint`; the pair (`Type`, `Year`) is unique. `DisplayName` is up to 50 characters. |
 
 ### 3.3 Certificates (the main table)
 
-`CERTIFICATE` holds one result for one student in one exam.
+`CERTIFICATE` → `Certificates` holds one result for one student in one exam.
 
 - **Student data is stored inside the certificate.** There is no separate Student table. A certificate is a snapshot of what the Board issued on that day. If it pointed to a Student row, editing that row later would change an issued certificate and break its signature.
 - **Lifecycle:** `Status` moves Draft → PendingApproval → Issued → Revoked. A rejection sets it back to Draft and fills `RejectionReason`.
 - **Maker–checker:** `CreatedById` is the Issuer and `ApprovedById` is the Approver. A database check makes sure they are never the same person.
-- **Signature columns** (`PrivateSalt`, `CanonicalHash`, `Signature`, `SigningKeyId`) stay empty until the certificate is approved. How they are computed is in [05_API_Design.md](05_API_Design.md) section 4. After that, the row cannot be changed (FR-CERT-10).
-- **Private fields:** `FatherName`, `MotherName` and `DateOfBirth` are never returned by the public verification API.
-- **`RowVersion`:** if two staff edit the same draft at the same time, the second save fails instead of silently overwriting the first.
+- **Signature columns** (`PrivateSalt`, `CanonicalHash`, `Signature`, `SigningKeyId`) and `CertificateNo` and `VerificationToken` stay empty until the certificate is approved. How they are computed is in [05_API_Design.md](05_API_Design.md), section 4. After approval the database itself refuses changes (rule R5).
+- **Private fields:** `FatherName`, `MotherName` and `DateOfBirth` are never returned by a public verification answer.
+- **`RowVersion`:** if two staff edit the same draft at the same time, the second save fails instead of silently overwriting the first. The API turns this into `412`.
+- **Collation:** `VerificationToken` uses the collation `Latin1_General_100_BIN2`, so the token is compared exactly, letter case included.
 
-`CERTIFICATE_NUMBER_COUNTER` gives the next number for `DEB-YYYY-NNNNNNN`. There is one row per year. The row is locked while the number is taken, so two approvals can never get the same number, and the count starts from 1 every year.
+`CERTIFICATE_NUMBER_COUNTER` → `CertificateNumberCounters` gives the next number for `DEB-YYYY-NNNNNNN`. There is one row per year (`Year` is the key, `LastValue` the last number used). The row is locked while the number is taken, so two approvals can never get the same number, and the count starts from 1 every year.
 
 ### 3.4 Signing and revocation
 
-| Table | What it stores | Notes |
+| Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `SIGNING_KEY` | The Board's public keys and their key IDs (`Kid`). | **The private key is never stored in the database.** `KeyVaultKeyRef` only says where it is: `local` today, because the API reads the key from a secret setting. A key vault is planned. Only one key can be `Active` at a time. Retired keys stay, so old certificates still verify (FR-SIGN-08). |
-| `REVOCATION` | Who revoked a certificate, when and why. | One certificate can be revoked only once (`CertificateId` is unique). Revocation cannot be undone. |
+| `SIGNING_KEY` → `SigningKeys` | The Board's public keys and their key IDs (`Kid`). | **The private key is never stored in the database.** `KeyVaultKeyRef` says where it is: the text `local` today, because the API reads the key from the setting `Signing:PrivateKeyPem`. A key vault is *(planned)*. `Kid` is unique. A filtered unique index allows only one row with `Status` = Active (`IX_SigningKeys_OneActive`). Retired keys stay, so old certificates still verify. |
+| `REVOCATION` → `Revocations` | Who revoked a certificate, when and why. | Written by the revoke endpoint in the same transaction as the ledger entry. `CertificateId` is unique, so a certificate is revoked at most once. Revocation cannot be undone. |
 
-### 3.5 Bulk upload
+### 3.5 Bulk upload (not built yet)
 
-| Table | What it stores | Notes |
+| Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `BULK_UPLOAD` | One row per uploaded Excel/CSV file, with its progress. | Planned: the file itself is kept outside the database. `FileHash` proves which file was imported. |
-| `BULK_UPLOAD_ROW_ERROR` | Why each bad row was rejected. | Used for the preview screen and the downloadable error report. |
+| `BULK_UPLOAD` → `BulkUploads` | One row per uploaded Excel or CSV file, with its progress. | *(planned)*. The table exists, but no code writes to it. The file itself will be kept outside the database. `FileHash` will prove which file was imported. |
+| `BULK_UPLOAD_ROW_ERROR` → `BulkUploadRowErrors` | Why each bad row was rejected. | *(planned)*. The table exists, but no code writes to it. Its rows are deleted with their upload. |
 
-Certificates imported from a file keep their `BulkUploadId`. This is how an Approver approves a whole batch at once (FR-BULK-07).
+`Certificates.BulkUploadId` is a column that exists today, and it is always empty until bulk upload is built.
 
 ### 3.6 Integrity and logs
 
-| Table | What it stores | Notes |
+| Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `LEDGER_ENTRY` | One row for every **Issued** and **Revoked** event. | This is the tamper-evident chain. `EntryHash = SHA-256(PayloadHash + PreviousHash)`. The first row uses 32 zero bytes as `PreviousHash`. Changing any old row breaks every hash after it. No personal data is stored here, only hashes and the certificate number. |
-| `LEDGER_CHECK` | One row per integrity check: time, good entries, hash of the last good entry, and the first broken entry with the reason. | Kept forever. The next check must still find the same hash at the same place, so a chain rewritten from the start is noticed too. `CheckedById` is empty for the nightly job. |
-| `MERKLE_ROOT` | One summary hash per day of ledger entries. | Published on a public page (FR-LED-04, a "Could" item). |
-| `AUDIT_LOG` | Every staff action: login, create, edit, submit, approve, reject, revoke, bulk upload, key rotation. | The certificate history page reads from here. |
-| `VERIFICATION_LOG` | Every public verification attempt. | Stores a **keyed hash** of the IP, not the IP itself (privacy). Without the key (`Verification:IpHashKey`) nothing is stored. Offline checks in the mobile app are not logged because the phone is not connected. |
+| `LEDGER_ENTRY` → `LedgerEntries` | One row for every **Issued** and **Revoked** event. | This is the tamper-evident chain. The table is created with `WITH (LEDGER = ON (APPEND_ONLY = ON))`, so SQL Server refuses every `UPDATE` and `DELETE`, also for the owner of the database. `PreviousHash` of the first row is 32 zero bytes. See the hash rule below the table. |
+| `LEDGER_CHECK` → `LedgerChecks` | One row per integrity check: time, good entries, hash of the last good entry, and the first broken entry with its problem. | Append-only, like the ledger. A check constraint says that `Problem` and `BrokenSequence` are both empty (healthy) or both filled. `CheckedById` is empty for the nightly job. The next check must still find the same hash at the same place, so a chain rewritten from the start is noticed too. |
+| `MERKLE_ROOT` → `MerkleRoots` | One summary hash per day of ledger entries. | *(planned)*. The table exists, but no code writes to it. Its publication is also planned (FR-LED-04, a "Could" item). |
+| `AUDIT_LOG` → `AuditLogs` | Every staff action and every failed login: login, create, update, submit, approve, reject, revoke, download, CSV export, ledger check. Key rotation will be added when it is built. | Append-only, like the ledger. `UserId` is empty when the email was unknown. `Details` holds a JSON text. The certificate history page reads from here. |
+| `VERIFICATION_LOG` → `VerificationLogs` | Every public verification attempt. | **Not** append-only: it is an ordinary table. `IpHash` is a keyed HMAC-SHA256 of the visitor's IP, not the IP itself. It is calculated with the secret `Verification:IpHashKey`. Without that key `IpHash` stays empty, but the row is still written. `CertificateId` is empty when no certificate matched. The mobile app (planned) does not write here while offline. |
+
+**The ledger hash rule.** `EntryHash` is the SHA-256 of a label (`DEB-LEDGER-1`) followed by every other column of the row, in a fixed order, with numbers in big-endian form and text with its length in front:
+
+1. `Sequence` (8 bytes), `EventType` (2 bytes), `CertificateId` (16 bytes), `CertificateNo` (length and UTF-8 text), `CreatedAt` as UTC ticks (8 bytes), `PayloadHash` (32 bytes), `PreviousHash` (32 bytes).
+
+`PayloadHash` is the `CanonicalHash` of the certificate for an **Issued** entry. For a **Revoked** entry it is the SHA-256 of the label `DEB-REVOCATION-1` with the certificate ID, the ID of who revoked it, the revocation time (UTC ticks) and the reason. No personal data is in the ledger: only hashes and the certificate number. Changing any old row breaks every hash after it. The formats must never change once real certificates exist.
+
+The API adds ledger rows one at a time, with an application lock (`CertVerify.Ledger`). A writer that waits more than 10 seconds gets `ledger-busy`.
 
 **Ledger vs audit log:** the audit log answers "who did what". The ledger answers "has any issued or revoked record been changed". They do different jobs, so they are separate tables.
 
@@ -296,7 +315,7 @@ Certificates imported from a file keep their `BulkUploadId`. This is how an Appr
 
 ## 4. Enum values
 
-Enums are stored as `smallint` and mapped to C# enums in EF Core.
+Enums are stored as `smallint` and mapped to C# enums in EF Core. The API shows them as text.
 
 | Enum | Values |
 |---|---|
@@ -304,7 +323,7 @@ Enums are stored as `smallint` and mapped to C# enums in EF Core.
 | `ExamType` | 1 SSC, 2 HSC |
 | `StudentGroup` | 1 Science, 2 Humanities, 3 BusinessStudies |
 | `SigningKeyStatus` | 0 Active, 1 Retired, 2 Compromised |
-| `BulkUploadStatus` | 0 Validating, 1 Previewed, 2 Importing, 3 Completed, 4 Failed |
+| `BulkUploadStatus` | 0 Validating, 1 Previewed, 2 Importing, 3 Completed, 4 Failed (*planned*) |
 | `LedgerEventType` | 1 Issued, 2 Revoked |
 | `LedgerProblem` | 1 MissingEntry, 2 BrokenLink, 3 ChangedEntry, 4 CertificateMismatch, 5 HistoryRewritten |
 | `VerificationChannel` | 1 Web, 2 QrLink, 3 Mobile |
@@ -317,16 +336,20 @@ Enums are stored as `smallint` and mapped to C# enums in EF Core.
 
 The C# code checks these too, but the database is the last line of defence.
 
-| # | Rule | How |
+| # | Rule | How it is enforced |
 |---|---|---|
-| R1 | Same exam + roll cannot be entered twice (FR-CERT-03) | Unique index on `CERTIFICATE (ExamId, RollNo)` |
-| R2 | The approver is not the creator (FR-CERT-07) | `CHECK (ApprovedById IS NULL OR ApprovedById <> CreatedById)` |
-| R3 | GPA is between 0.00 and 5.00 | `CHECK (Gpa BETWEEN 0 AND 5)`, type `numeric(3,2)` |
-| R4 | An issued certificate has a number and a signature | `CHECK (Status < 2 OR (CertificateNo IS NOT NULL AND Signature IS NOT NULL AND SigningKeyId IS NOT NULL))` |
-| R5 | Issued data cannot be changed (FR-CERT-10) | Trigger: blocks `UPDATE` of data columns when `Status >= 2`. Only `Status` may change from Issued to Revoked. |
-| R6 | Ledger rows cannot be changed or deleted (FR-LED-02) | The app's database user has only `INSERT` and `SELECT` on `LEDGER_ENTRY`, plus a trigger that rejects `UPDATE` and `DELETE`. `LEDGER_CHECK` has the same protection. |
-| R7 | Only one active signing key | Partial unique index: `UNIQUE (Status) WHERE Status = 0` |
-| R8 | A certificate is revoked at most once | Unique index on `REVOCATION (CertificateId)` |
+| R1 | Same exam + roll cannot be entered twice (FR-CERT-03) | Unique index `IX_Certificates_ExamId_RollNo` on `(ExamId, RollNo)` |
+| R2 | The approver is not the creator (FR-CERT-07) | Check `CK_Certificates_ApproverIsNotCreator`: `ApprovedById IS NULL OR ApprovedById <> CreatedById` |
+| R3 | GPA is between 0.00 and 5.00 | Check `CK_Certificates_GpaRange`, column type `decimal(3,2)` |
+| R4 | An issued certificate has a number and a signature | Check `CK_Certificates_IssuedHasSignature`: `Status < 2 OR (CertificateNo, Signature and SigningKeyId are all set)` |
+| R5 | Issued data cannot be changed or deleted (FR-CERT-10) | Trigger `Certificates_GuardIssued`. It refuses any `UPDATE` or `DELETE` of an issued or revoked row, except the move from Issued to Revoked and the `UpdatedAt` column. Text is compared byte by byte. |
+| R6 | Ledger and audit rows cannot be changed or deleted (FR-LED-02) | `LedgerEntries`, `LedgerChecks` and `AuditLogs` are created with `LEDGER = ON (APPEND_ONLY = ON)`. SQL Server refuses `UPDATE` and `DELETE`, also for the owner of the database. |
+| R7 | Only one active signing key | Filtered unique index `IX_SigningKeys_OneActive`: unique on `Status` where `Status = 0` |
+| R8 | A certificate is revoked at most once | Unique index on `Revocations (CertificateId)` |
+
+Also: `LedgerChecks` has the check `CK_LedgerChecks_Problem` (the problem and the broken sequence are both set or both empty).
+
+**The application's database user.** The API does not log in as the database owner. The setup scripts create the role `certverify_app`. It can read and write rows and cannot change tables, triggers or the migration history. The role is made by the migration, and `deploy/database/app-user.sh` adds the login to it. Note that R6 covers only the three append-only tables; the role can still change ordinary tables, such as `VerificationLogs` and `SigningKeys`.
 
 ---
 
@@ -336,14 +359,19 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 
 | Table | Index | Used by |
 |---|---|---|
-| `CERTIFICATE` | `CertificateNo` (unique) | Verify by number |
-| `CERTIFICATE` | `VerificationToken` (unique) | QR / short link |
-| `CERTIFICATE` | `(ExamId, RollNo)` (unique) | Verify by exam + roll, duplicate check |
-| `CERTIFICATE` | `(Status, CreatedAt)` | Admin list and filters |
-| `CERTIFICATE` | `BulkUploadId` | Batch approval |
-| `AUDIT_LOG` | `(UserId, OccurredAt)`, `(EntityType, EntityId)` | Audit filters, certificate history |
-| `VERIFICATION_LOG` | `VerifiedAt` | Dashboard charts |
-| `LEDGER_ENTRY` | `CertificateId` | Certificate history |
+| `Certificates` | `CertificateNo` (unique, where not empty) | Verify by number |
+| `Certificates` | `VerificationToken` (unique, where not empty) | QR link |
+| `Certificates` | `(ExamId, RollNo)` (unique) | Verify by exam + roll, duplicate check (R1) |
+| `Certificates` | `(Status, CreatedAt)` | Staff list and filters |
+| `Certificates` | `CreatedById`, `ApprovedById`, `InstitutionId`, `SigningKeyId`, `BulkUploadId` | Joins and foreign-key checks |
+| `AspNetUsers` | `NormalizedEmail` (unique, `EmailIndex`), `NormalizedUserName` (unique) | Login |
+| `RefreshTokens` | `TokenHash` (unique), `UserId`, `ReplacedByTokenId` | Refresh and logout |
+| `AuditLogs` | `(UserId, OccurredAt)`, `(EntityType, EntityId)` | Audit filters, certificate history |
+| `VerificationLogs` | `CertificateId`, `VerifiedAt` | Dashboard counts and recent checks |
+| `LedgerEntries` | `EntryHash` (unique), `(CertificateId, EventType)` (unique: issued once, revoked once) | Ledger checks, certificate history |
+| `LedgerChecks` | `CheckedById` | Who ran a check |
+| `Revocations` | `CertificateId` (unique), `RevokedById` | R8 and revoke history |
+| `Institutions`, `Exams` | `Eiin` (unique); `(Type, Year)` (unique) | Lists and duplicate checks |
 
 ---
 
@@ -351,15 +379,15 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 
 | Requirement | Tables |
 |---|---|
-| FR-AUTH-01 to 06 | `USER`, `ROLE`, `USER_ROLE`, `REFRESH_TOKEN` |
-| FR-CERT-01 to 10 | `CERTIFICATE`, `EXAM`, `INSTITUTION` |
-| FR-SIGN-01 to 08 | `CERTIFICATE`, `CERTIFICATE_NUMBER_COUNTER`, `SIGNING_KEY` |
-| FR-BULK-01 to 07 | `BULK_UPLOAD`, `BULK_UPLOAD_ROW_ERROR`, `CERTIFICATE.BulkUploadId` |
-| FR-VER-01 to 07 | `CERTIFICATE` (read), `REVOCATION` (read), `VERIFICATION_LOG` |
-| FR-REV-01 to 04 | `REVOCATION`, `CERTIFICATE.Status`, `LEDGER_ENTRY` |
-| FR-LED-01 to 03 | `LEDGER_ENTRY`, `LEDGER_CHECK` |
-| FR-LED-04 | `MERKLE_ROOT` |
-| FR-LED-05 to 06 | `AUDIT_LOG` |
+| FR-AUTH-01 to 06 | `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `RefreshTokens` |
+| FR-CERT-01 to 10 | `Certificates`, `Exams`, `Institutions` |
+| FR-SIGN-01 to 08 | `Certificates`, `CertificateNumberCounters`, `SigningKeys` |
+| FR-BULK-01 to 07 | *(planned)* `BulkUploads`, `BulkUploadRowErrors`, `Certificates.BulkUploadId` |
+| FR-VER-01 to 07 | `Certificates` (read), `Revocations` (read), `VerificationLogs` |
+| FR-REV-01 to 04 | `Revocations`, `Certificates.Status`, `LedgerEntries` |
+| FR-LED-01 to 03 | `LedgerEntries`, `LedgerChecks` |
+| FR-LED-04 | *(planned)* `MerkleRoots` |
+| FR-LED-05 to 06 | `AuditLogs` |
 
 ---
 

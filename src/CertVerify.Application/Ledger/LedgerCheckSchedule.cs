@@ -9,13 +9,13 @@ public static class LedgerCheckSchedule
 
     /// <summary>
     /// How long to wait before the next check. Zero when the last 02:00 was missed, for example
-    /// because the worker was off during the night.
+    /// because the API was off during the night. A check from the future does not count.
     /// </summary>
     public static TimeSpan WaitTime(DateTimeOffset now, DateTimeOffset? lastCheck)
     {
         var local = now.ToOffset(BoardCalendar.Offset);
         var today = new DateTimeOffset(local.Date.Add(RunAt.ToTimeSpan()), BoardCalendar.Offset);
         var lastDue = local >= today ? today : today.AddDays(-1);
-        return lastCheck is null || lastCheck < lastDue ? TimeSpan.Zero : lastDue.AddDays(1) - now;
+        return lastCheck is null || lastCheck < lastDue || lastCheck > now ? TimeSpan.Zero : lastDue.AddDays(1) - now;
     }
 }

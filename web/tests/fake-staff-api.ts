@@ -29,13 +29,21 @@ export const problem = (status: number, code: string, title: string, errors?: Re
  * The staff API with made-up answers. Every renewal gives a new access token, and only the newest one works.
  * `answers` sets or replaces an answer: "POST /certificates" → what to send.
  */
-export async function fakeStaffApi(page: Page, roles: string[], answers: Record<string, Answer | ((call: Call) => Answer)> = {}) {
+export async function fakeStaffApi(page: Page, roles: string[], answers: Record<string, Answer | ((call: Call) => Answer | Promise<Answer>)> = {}) {
   const api = { calls: [] as Call[], isSignedIn: true, expiresIn: 900, renewals: 0, answers: { ...answers } };
   const all: typeof answers = {
     "GET /me": { json: { id: ME, fullName: "Demo Person", email: "demo@example.com", roles } },
-    "GET /exams": { json: [{ id: "e1", displayName: "SSC 2026" }] },
+    "GET /exams": { json: [{ id: "e1", year: 2026, displayName: "SSC 2026" }] },
     "GET /institutions": { json: { items: [{ id: "i1", eiin: "100001", name: "Sample School" }], page: 1, pageSize: 100, totalCount: 1 } },
     "GET /certificates": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
+    [`GET /certificates/${ID}/history`]: { json: [] },
+    "GET /dashboard/summary": {
+      json: {
+        certificates: { draft: 0, pendingApproval: 0, issued: 0, revoked: 0 }, verifications: { authentic: 0, revoked: 0, tampered: 0, invalid: 0 },
+        recentVerifications: [], ledger: { status: "NotChecked", checkedAt: null },
+      },
+    },
+    "GET /audit-logs": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
   };
 
   await page.context().route("**/api/v1/**", async (route) => {
@@ -60,7 +68,7 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
       return send(route, { status: 401 });
     }
     const answer = api.answers[`${call.method} ${path}`] ?? all[`${call.method} ${path}`];
-    return send(route, typeof answer === "function" ? answer(call) : (answer ?? problem(404, "not-found", `No answer for ${path}`)));
+    return send(route, typeof answer === "function" ? await answer(call) : (answer ?? problem(404, "not-found", `No answer for ${path}`)));
   });
   return api;
 }

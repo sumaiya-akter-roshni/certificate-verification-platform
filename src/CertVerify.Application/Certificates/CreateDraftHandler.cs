@@ -43,7 +43,7 @@ public sealed class CreateDraftHandler(
         try
         {
             await audit.WriteAsync(
-                new AuditEntry(AuditActions.Create, "Certificate", certificate.Id.ToString(), new { exam = exam!.DisplayName, rollNo = certificate.RollNo }),
+                new AuditEntry(AuditActions.Create, AuditEntities.Certificate, certificate.Id.ToString(), new { exam = exam!.DisplayName, rollNo = certificate.RollNo }),
                 cancellationToken);
         }
         catch (UniqueConstraintException e) when (e.ConstraintName == DraftChecks.DuplicateRollConstraint)

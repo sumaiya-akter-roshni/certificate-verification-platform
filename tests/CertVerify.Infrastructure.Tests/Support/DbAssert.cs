@@ -1,28 +1,31 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace CertVerify.Infrastructure.Tests.Support;
 
 internal static class DbAssert
 {
-    public const string UniqueViolation = "23505";
-    public const string CheckViolation = "23514";
-    public const string RaisedByTrigger = "P0001";
-    public const string PermissionDenied = "42501";
+    public const int UniqueViolation = 2601;
+    public const int CheckViolation = 547;
+    public const int IssuedCannotBeDeleted = 50001;
+    public const int IssuedOnlyToRevoked = 50002;
+    public const int IssuedCannotBeChanged = 50003;
+    public const int AppendOnly = 37359;
+    public const int PermissionDenied = 229;
 
-    /// <summary>Saving must fail with this PostgreSQL error; returns it for more checks.</summary>
-    public static async Task<PostgresException> SaveFailsAsync(DbContext db, string sqlState)
+    /// <summary>Saving must fail with this SQL Server error; returns it for more checks.</summary>
+    public static async Task<SqlException> SaveFailsAsync(DbContext db, int number)
     {
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        var postgres = Assert.IsType<PostgresException>(error.InnerException);
-        Assert.Equal(sqlState, postgres.SqlState);
-        return postgres;
+        var sql = Assert.IsType<SqlException>(error.InnerException);
+        Assert.Equal(number, sql.Number);
+        return sql;
     }
 
-    public static async Task<PostgresException> SqlFailsAsync(Func<Task> action, string sqlState)
+    public static async Task<SqlException> SqlFailsAsync(Func<Task> action, int number)
     {
-        var postgres = await Assert.ThrowsAsync<PostgresException>(action);
-        Assert.Equal(sqlState, postgres.SqlState);
-        return postgres;
+        var sql = await Assert.ThrowsAsync<SqlException>(action);
+        Assert.Equal(number, sql.Number);
+        return sql;
     }
 }

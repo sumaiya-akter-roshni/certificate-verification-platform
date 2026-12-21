@@ -28,28 +28,65 @@ internal sealed class LedgerChecks(CertVerifyDbContext db, TimeProvider clock) :
     }
 
     public Task<LedgerCheck?> LatestAsync(CancellationToken cancellationToken = default) =>
-        db.LedgerChecks.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+        Checks().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<LedgerCheck?> LatestHealthyAsync(CancellationToken cancellationToken = default) =>
+        Checks().Where(c => c.Problem == null && c.EntriesChecked > 0).OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<byte[]?> FindEntryHashAsync(long sequence, CancellationToken cancellationToken = default) =>
+        db.LedgerEntries.AsNoTracking().Where(e => e.Sequence == sequence).Select(e => (byte[]?)e.EntryHash).SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// The application may add checks, so a stolen database login could add one that says "healthy" until 2036.
+    /// A check from the future is never real.
+    /// </summary>
+    private IQueryable<LedgerCheck> Checks()
+    {
+        var now = clock.GetUtcNow();
+        return db.LedgerChecks.AsNoTracking().Where(c => c.CheckedAt <= now);
+    }
+
+    /// <summary>Snapshot: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.</summary>
     private async Task<LedgerChainVerifier> VerifyAsync(CancellationToken cancellationToken)
     {
-        // Repeatable read: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.
-        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.Snapshot, cancellationToken);
+            return await ReadChainAsync(cancellationToken);
+        }
+        finally
+        {
+            // SQL Server keeps the level on the connection after the transaction, and the pool gives it to the next request.
+            // A connection that broke is not used again, and trying here would hide the error that broke it.
+            if (db.Database.GetDbConnection().State == ConnectionState.Open)
+            {
+                await db.Database.ExecuteSqlRawAsync("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", CancellationToken.None);
+            }
+            await db.Database.CloseConnectionAsync();
+        }
+    }
 
-        var known = await db.LedgerChecks.AsNoTracking()
+    private async Task<LedgerChainVerifier> ReadChainAsync(CancellationToken cancellationToken)
+    {
+        var known = await Checks()
             .Where(c => c.Problem == null && c.EntriesChecked > 0)
             .OrderByDescending(c => c.EntriesChecked)
             .FirstOrDefaultAsync(cancellationToken);
         var chain = new LedgerChainVerifier(known?.EntriesChecked ?? 0, known?.LastEntryHash);
 
+        // Read-only and one row at a time, so a long ledger does not fill the memory.
         var rows =
             from entry in db.LedgerEntries.AsNoTracking()
-            join c in db.Certificates on entry.CertificateId equals c.Id into matches
+            join c in db.Certificates.AsNoTracking() on entry.CertificateId equals c.Id into matches
             from c in matches.DefaultIfEmpty()
+            join r in db.Revocations.AsNoTracking() on entry.CertificateId equals r.CertificateId into revocations
+            from r in revocations.DefaultIfEmpty()
             orderby entry.Sequence
-            select new { Entry = entry, Certificate = c == null ? null : new LedgerCertificate(c.CertificateNo, c.CanonicalHash, c.Status) };
+            select new { Entry = entry, Certificate = c, Revocation = r };
         await foreach (var row in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
-            if (!chain.Accept(row.Entry, row.Certificate))
+            if (!chain.Accept(row.Entry, row.Certificate is null ? null : LedgerCertificate.From(row.Certificate, row.Revocation)))
             {
                 return chain;
             }

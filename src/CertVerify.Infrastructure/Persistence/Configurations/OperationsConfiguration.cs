@@ -39,8 +39,13 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
         builder.HasKey(e => e.Sequence);
         builder.Property(e => e.Sequence).ValueGeneratedNever();
         builder.Property(e => e.CertificateNo).HasMaxLength(20);
+        builder.Property(e => e.PayloadHash).HasMaxLength(LedgerChain.HashLength);
+        builder.Property(e => e.PreviousHash).HasMaxLength(LedgerChain.HashLength);
+        builder.Property(e => e.EntryHash).HasMaxLength(LedgerChain.HashLength);
         builder.HasIndex(e => e.EntryHash).IsUnique();
-        builder.HasIndex(e => e.CertificateId);
+
+        // A certificate is issued once and revoked once.
+        builder.HasIndex(e => new { e.CertificateId, e.EventType }).IsUnique();
         builder.HasOne<Certificate>().WithMany().HasForeignKey(e => e.CertificateId).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -50,8 +55,10 @@ internal sealed class LedgerCheckConfiguration : IEntityTypeConfiguration<Ledger
     public void Configure(EntityTypeBuilder<LedgerCheck> builder)
     {
         builder.ToTable("LedgerChecks", table => table.HasCheckConstraint(
-            "CK_LedgerChecks_Problem", "(\"Problem\" IS NULL) = (\"BrokenSequence\" IS NULL)"));
+            "CK_LedgerChecks_Problem",
+            "([Problem] IS NULL AND [BrokenSequence] IS NULL) OR ([Problem] IS NOT NULL AND [BrokenSequence] IS NOT NULL)"));
         builder.Ignore(c => c.IsHealthy);
+        builder.Property(c => c.LastEntryHash).HasMaxLength(LedgerChain.HashLength);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.CheckedById).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -73,7 +80,6 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(a => a.Action).HasMaxLength(50);
         builder.Property(a => a.EntityType).HasMaxLength(100);
         builder.Property(a => a.EntityId).HasMaxLength(100);
-        builder.Property(a => a.Details).HasColumnType("jsonb");
         builder.HasIndex(a => new { a.UserId, a.OccurredAt });
         builder.HasIndex(a => new { a.EntityType, a.EntityId });
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Restrict);

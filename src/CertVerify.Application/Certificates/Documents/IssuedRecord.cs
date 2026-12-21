@@ -7,15 +7,14 @@ namespace CertVerify.Application.Certificates.Documents;
 
 /// <summary>
 /// A certificate with what is needed to rebuild its signed payload. <see cref="Kid"/> is null until it is signed;
-/// <see cref="RevokedAt"/> is set once it is revoked. <see cref="LedgerEntries"/> are read in the same moment as the certificate.
+/// <see cref="Revocation"/> is set once it is revoked. All parts were read at the same moment.
 /// </summary>
 public sealed record IssuedRecord(
-    Certificate Certificate,
-    ExamItem Exam,
-    InstitutionItem Institution,
-    string? Kid,
-    DateTimeOffset? RevokedAt,
-    IReadOnlyList<LedgerEntry> LedgerEntries);
+    Certificate Certificate, ExamItem Exam, InstitutionItem Institution, string? Kid, Revocation? Revocation, IReadOnlyList<LedgerEntry> LedgerEntries)
+{
+    /// <summary>False when the certificate, its revocation or its ledger entries were changed behind the program's back.</summary>
+    public bool AgreesWithLedger() => LedgerCertificate.From(Certificate, Revocation).AgreesWith(LedgerEntries);
+}
 
 public interface IIssuedRecordReader
 {

@@ -5,10 +5,10 @@ const PAGE = `/staff/certificate/?id=${ID}`;
 const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 for (const [role, sees, not] of [
-  ["Issuer", ["Dashboard", "Certificates", "+ New certificate draft"], ["Approval queue"]],
-  ["Approver", ["Dashboard", "Certificates", "Approval queue"], ["+ New certificate draft"]],
-  ["Auditor", ["Dashboard", "Certificates"], ["Approval queue", "+ New certificate draft"]],
-  ["SuperAdmin", ["Dashboard", "Certificates", "Approval queue", "+ New certificate draft"], []],
+  ["Issuer", ["Dashboard", "Certificates", "+ New certificate draft"], ["Approval queue", "Audit log"]],
+  ["Approver", ["Dashboard", "Certificates", "Approval queue"], ["+ New certificate draft", "Audit log"]],
+  ["Auditor", ["Dashboard", "Certificates", "Audit log"], ["Approval queue", "+ New certificate draft"]],
+  ["SuperAdmin", ["Dashboard", "Certificates", "Approval queue", "Audit log", "+ New certificate draft"], []],
 ] as const) {
   test(`${role} sees only their links`, async ({ page }) => {
     await fakeStaffApi(page, [role], { "GET /ledger/health": { json: { status: "NotChecked", entriesChecked: 0 } } });
@@ -157,7 +157,7 @@ test("an approver rejects with a reason or approves", async ({ page }) => {
   await expect(page.getByLabel("Reason for rejecting")).toHaveAccessibleDescription("Write the reason.");
   await page.getByRole("button", { name: "Approve and issue" }).click();
 
-  await expect(page.getByRole("status")).toContainText("Approved and issued.");
+  await expect(page.getByRole("status").first()).toContainText("Approved and issued.");
   await expect(page.getByText("DEB-2026-0000001", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "QR code of certificate DEB-2026-0000001" })).toBeVisible();
   const download = page.waitForEvent("download");
@@ -185,7 +185,7 @@ test("a phone screen needs no sideways scrolling", async ({ page }) => {
     "GET /certificates": { json: { items: [certificate], page: 1, pageSize: 20, totalCount: 1 } },
     [`GET /certificates/${ID}`]: { json: certificate, headers: { ETag: '"1"' } },
   });
-  for (const path of ["/staff/", "/staff/certificates/", "/staff/certificates/new/", PAGE, "/staff/login/"]) {
+  for (const path of ["/staff/", "/staff/certificates/", "/staff/certificates/new/", PAGE, "/staff/audit-log/", "/staff/login/"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("Loading…")).toHaveCount(0);

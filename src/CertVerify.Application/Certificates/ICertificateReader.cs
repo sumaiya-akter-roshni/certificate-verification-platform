@@ -31,7 +31,7 @@ public sealed record CertificateDetails
     public DateTimeOffset? IssuedAt { get; init; }
     public string? ApprovedByName { get; init; }
     public string? KeyId { get; init; }
-    public required uint Version { get; init; }
+    public required ulong Version { get; init; }
 }
 
 public sealed record CertificateSummary
@@ -55,5 +55,5 @@ public interface ICertificateReader
     Task<CertificateDetails?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>Newest first; the approval queue (PendingApproval) oldest first, so nothing waits forever.</summary>
-    Task<PagedResult<CertificateSummary>> ListAsync(CertificateStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<CertificateSummary>> ListAsync(CertificateFilter filter, int page, int pageSize, CancellationToken cancellationToken = default);
 }
