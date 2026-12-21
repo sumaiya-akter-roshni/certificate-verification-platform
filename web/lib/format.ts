@@ -7,4 +7,7 @@ export const dhakaTime = (at?: string) => (at ? time.format(new Date(at)) : "");
 /** A date without a time, for example a date of birth ("2008-05-14"). */
 export const formatDate = (date: string) => day.format(new Date(date));
 
+/** Today in Dhaka, for example "2026-12-22". */
+export const dhakaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+
 export const formatNumber = (value: number) => value.toLocaleString("en-US");

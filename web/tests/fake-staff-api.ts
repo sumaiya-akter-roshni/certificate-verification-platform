@@ -36,6 +36,8 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
     "GET /exams": { json: [{ id: "e1", displayName: "SSC 2026" }] },
     "GET /institutions": { json: { items: [{ id: "i1", eiin: "100001", name: "Sample School" }], page: 1, pageSize: 100, totalCount: 1 } },
     "GET /certificates": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
+    [`GET /certificates/${ID}/history`]: { json: [] },
+    "GET /audit-logs": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
   };
 
   await page.context().route("**/api/v1/**", async (route) => {

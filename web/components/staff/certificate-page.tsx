@@ -8,11 +8,13 @@ import { deleteDraft, getCertificate, submitDraft, updateDraft, type Certificate
 import { hasRole } from "@/lib/staff-roles";
 import { useLoad } from "@/lib/use-load";
 import { CertificateDetails } from "./certificate-details";
+import { CertificateHistory } from "./certificate-history";
 import { DeleteDraft } from "./delete-draft";
 import { DraftForm } from "./draft-form";
 import { LoadProblem, Loading } from "./load-state";
 import { Message, type MessageKind } from "./message";
 import { ReviewPanel } from "./review-panel";
+import { RevokePanel } from "./revoke-panel";
 import { useStaff } from "./staff-frame";
 import { StatusBadge } from "./status-badge";
 import { StudentFiles } from "./student-files";
@@ -40,6 +42,7 @@ function OneCertificate({ id }: { id: string }) {
   const isOwn = certificate.createdById === staff.id;
   const canEdit = certificate.status === "Draft" && isOwn;
   const canReview = certificate.status === "PendingApproval" && !isOwn && hasRole(staff, "Approver");
+  const canRevoke = certificate.status === "Issued" && hasRole(staff, "Approver");
   const canDownload = certificate.status === "Issued" && (hasRole(staff, "Issuer") || hasRole(staff, "Approver"));
 
   const show = (kind: MessageKind, text: string) => {
@@ -104,6 +107,14 @@ function OneCertificate({ id }: { id: string }) {
           )}
           <CertificateDetails certificate={certificate} />
         </>
+      )}
+      <CertificateHistory id={id} version={etag} />
+      {canRevoke && (
+        <RevokePanel
+          id={id}
+          certificateNo={certificate.certificateNo ?? ""}
+          onRevoked={() => show("success", "Revoked. Everyone who checks it now sees that it is no longer valid.")}
+        />
       )}
     </>
   );

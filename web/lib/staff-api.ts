@@ -73,6 +73,22 @@ export interface LoadedCertificate {
   etag: string;
 }
 
+export interface HistoryItem {
+  occurredAt: string;
+  userName?: string | null;
+  action: string;
+  details?: Record<string, unknown> | null;
+}
+
+export interface AuditEntry extends HistoryItem {
+  id: number;
+  userEmail?: string | null;
+  entityType: string;
+  entityId?: string | null;
+  certificateNo?: string | null;
+  ipAddress?: string | null;
+}
+
 export interface ExamOption {
   id: string;
   displayName: string;
@@ -131,12 +147,22 @@ export const deleteDraft = (id: string) => call(certificatePath(id), { method: "
 export const submitDraft = (id: string) => call(certificatePath(id, "/submit"), { method: "POST" }, nothing);
 export const approve = (id: string) => call(certificatePath(id, "/approve"), { method: "POST" }, nothing);
 export const reject = (id: string, reason: string) => call(certificatePath(id, "/reject"), json("POST", { reason }), nothing);
+export const revoke = (id: string, reason: string, confirmCertificateNo: string) =>
+  call(certificatePath(id, "/revoke"), json("POST", { reason, confirmCertificateNo }), nothing);
+
+export const getHistory = (id: string) => read<HistoryItem[]>(certificatePath(id, "/history"));
 
 export const getQrImage = (id: string, size: number) => call(certificatePath(id, `/qr.png?size=${size}`), {}, (r) => r.blob());
 export const getPdf = (id: string) => call(certificatePath(id, "/certificate.pdf"), {}, (r) => r.blob());
 
 export const getLedgerHealth = () => read<LedgerHealth>("/ledger/health");
 export const checkLedger = () => call("/ledger/check", { method: "POST" }, async (r) => (await r.json()) as LedgerHealth);
+
+/** `filters`: user, action, from, to and certificateNo, as they stand in the address of the page. */
+export const listAuditEntries = (filters: URLSearchParams, page: number) =>
+  read<PagedList<AuditEntry>>(`/audit-logs?${new URLSearchParams([...filters, ["page", String(page)], ["pageSize", String(PAGE_SIZE)]])}`);
+
+export const getAuditCsv = (filters: URLSearchParams) => call(`/audit-logs.csv?${filters}`, {}, (r) => r.blob());
 
 const certificatePath = (id: string, rest = "") => `/certificates/${encodeURIComponent(id)}${rest}`;
 

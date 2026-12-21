@@ -15,4 +15,5 @@ export const MENU: MenuItem[] = [
   { href: "/staff/", title: "Dashboard" },
   { href: "/staff/certificates/", title: "Certificates" },
   { href: "/staff/approvals/", title: "Approval queue", role: "Approver" },
+  { href: "/staff/audit-log/", title: "Audit log", role: "Auditor" },
 ];

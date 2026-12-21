@@ -5,8 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { listCertificates, type CertificateStatus } from "@/lib/staff-api";
 import { hasRole } from "@/lib/staff-roles";
 import { useLoad } from "@/lib/use-load";
-import { CertificateTable, readPage } from "./certificate-table";
+import { CertificateTable } from "./certificate-table";
 import { LoadProblem, Loading } from "./load-state";
+import { readPage } from "./pager";
 import { useStaff } from "./staff-frame";
 
 const LIST = "/staff/certificates/";

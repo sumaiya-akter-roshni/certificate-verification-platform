@@ -7,7 +7,7 @@ import { useLoad } from "@/lib/use-load";
 import { LoadProblem, Loading } from "./load-state";
 import { Message, type MessageKind } from "./message";
 
-// The job runs every 24 hours; two more hours allow for a slow or restarted worker.
+// The job runs every 24 hours; two more hours allow for a slow check or a server that was asleep.
 const LATE_AFTER_MS = 26 * 60 * 60 * 1000;
 
 const PROBLEMS: Record<string, string> = {
@@ -84,6 +84,6 @@ function describe({ status, checkedAt, brokenSequence, problem }: LedgerHealth):
   }
   const isLate = !!checkedAt && Date.now() - Date.parse(checkedAt) > LATE_AFTER_MS;
   return isLate
-    ? { kind: "warning", icon: "!", heading: "Ledger healthy", advice: "The nightly check is late. Make sure the worker is running." }
+    ? { kind: "warning", icon: "!", heading: "Ledger healthy", advice: "The nightly check is late. Make sure the server runs at night." }
     : { kind: "success", icon: "✓", heading: "Ledger healthy" };
 }
