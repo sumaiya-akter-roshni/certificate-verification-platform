@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { Problem } from "@/lib/problem";
 import { confirmCode, getAuthenticatorSetup, login, safeReturnUrl, signOut, type LoginStep } from "@/lib/session";
 import { getProfile } from "@/lib/staff-api";
+import { useIsReady } from "@/lib/use-is-ready";
 import { Field, invalid } from "./field";
 import { Message } from "./message";
 
@@ -17,6 +18,7 @@ export function LoginForm() {
   const [error, setError] = useState("");
   const [codeErrors, setCodeErrors] = useState<string[]>();
   const [isBusy, setIsBusy] = useState(false);
+  const isReady = useIsReady();
 
   const startAgain = (message = "") => {
     setStep(undefined);
@@ -88,14 +90,14 @@ export function LoginForm() {
       {!step && (
         <>
           <h1 id="login-title" className="mb-4 text-xl font-semibold">DEB Staff sign in</h1>
-          <form key="password" onSubmit={run(submitPassword)} className="space-y-4">
+          <form key="password" method="post" onSubmit={run(submitPassword)} className="space-y-4">
             <Field id="email" label="Email">
               <input id="email" name="email" type="email" required autoComplete="username" placeholder="name@deb.gov.bd" className="field" />
             </Field>
             <Field id="password" label="Password">
               <input id="password" name="password" type="password" required autoComplete="current-password" className="field" />
             </Field>
-            <button type="submit" disabled={isBusy} className="button w-full">Sign in</button>
+            <button type="submit" disabled={!isReady || isBusy} className="button w-full">Sign in</button>
           </form>
           <p className="mt-4 text-sm text-muted">Wrong password 5 times: the account is locked for 15 minutes.</p>
         </>
@@ -119,7 +121,7 @@ export function LoginForm() {
               </p>
             </div>
           )}
-          <form key="code" onSubmit={run((form) => submitCode(step, form))} noValidate>
+          <form key="code" method="post" onSubmit={run((form) => submitCode(step, form))} noValidate>
             <Field id="code" label="Code" errors={codeErrors}>
               <input id="code" name="code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={7} className="field text-lg tracking-widest" {...invalid("code", codeErrors)} />
             </Field>

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { verifyByNumber, verifyBySearch, type VerifyOutcome } from "@/lib/api";
+import { useIsReady } from "@/lib/use-is-ready";
 import { VerifyResultView } from "./verify-result";
 
 const WAYS = {
@@ -15,6 +16,7 @@ export function VerifyForms() {
   const [way, setWay] = useState<Way>("number");
   const [outcome, setOutcome] = useState<VerifyOutcome>();
   const [isChecking, setIsChecking] = useState(false);
+  const isReady = useIsReady();
 
   const choose = (next: Way) => {
     setWay(next);
@@ -56,9 +58,9 @@ export function VerifyForms() {
         ))}
       </div>
 
-      <form key={way} onSubmit={submit} className="rounded-b-lg border border-t-0 border-slate-300 p-5">
+      <form key={way} method="post" onSubmit={submit} className="rounded-b-lg border border-t-0 border-slate-300 p-5">
         {way === "number" ? <NumberFields /> : <RollFields />}
-        <button type="submit" disabled={isChecking} className="button mt-4">{isChecking ? "Checking…" : "Verify"}</button>
+        <button type="submit" disabled={!isReady || isChecking} className="button mt-4">{isChecking ? "Checking…" : "Verify"}</button>
       </form>
 
       <div aria-live="polite" className="mt-6">
