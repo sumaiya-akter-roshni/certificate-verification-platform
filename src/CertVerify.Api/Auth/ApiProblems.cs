@@ -1,6 +1,6 @@
 namespace CertVerify.Api.Auth;
 
-/// <summary>Problem Details answers (docs/05_API_Design.md section 6). <c>type</c> is stable; the portal switches on it.</summary>
+/// <summary>Problem Details answers (docs/05_API_Design.md section 6). <c>type</c> is stable; the staff pages switch on it.</summary>
 internal static class ApiProblems
 {
     private const string TypeBase = "https://verify.example/errors/";

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace CertVerify.Api.IntegrationTests.Support;
 
-/// <summary>Calls the auth endpoints the way the admin portal does, handling the refresh cookie by hand.</summary>
+/// <summary>Calls the auth endpoints the way a browser does, handling the refresh cookie by hand.</summary>
 public static class AuthClient
 {
     public const string CookieName = "__Host-refreshToken";

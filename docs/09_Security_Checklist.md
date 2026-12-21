@@ -13,11 +13,11 @@ Each item was checked in the code and, where it can be seen from outside, in the
 
 | Requirement | Result | How it works | Test |
 |---|---|---|---|
-| **NFR-SEC-01** HTTPS only | Done | HTTP is redirected to HTTPS. HSTS tells browsers to use HTTPS only for one year (not sent in development or for `localhost`). | `PortalSecurityTests`, `ApiSecurityTests` |
+| **NFR-SEC-01** HTTPS only | Done | HTTP is redirected to HTTPS. HSTS tells browsers to use HTTPS only for one year (not sent in development or for `localhost`). | `ApiSecurityTests` |
 | **NFR-SEC-02** No secrets in code | Done | Secrets come from user-secrets or environment variables. The API does not start without a JWT key. The git history was searched for keys, passwords and tokens: nothing found. | — |
 | **NFR-SEC-03** Server-side validation, no SQL injection | Done | FluentValidation on every draft; the public search checks its fields. All queries go through EF Core; the two raw SQL commands take only parameters. JSON bodies are limited to 1 MB. | `CreateDraftTests`, `VerifyManualTests`, `ApiSecurityTests` |
 | **NFR-SEC-04** Rate limits | Done | Per visitor IP and minute (an IPv6 /64 block counts as one visitor): public verify 30, login and 2FA 10, everything together 600. Over the limit: `429` with `Retry-After`. | `ApiSecurityTests`, `LoginTests`, `VerifyByTokenTests` |
-| **NFR-SEC-05** Errors hide details | Done | The API answers with Problem Details and no exception text. The pages show one plain sentence; the details are only in the server log. | `A_crash_shows_no_internal_detail`, `An_error_page_shows_no_internal_detail` |
+| **NFR-SEC-05** Errors hide details | Done | The API answers with Problem Details and no exception text. The pages show one plain sentence; the details are only in the server log. | `A_crash_shows_no_internal_detail` |
 | **NFR-SEC-06** Security headers and anti-forgery | Done | Section 2. The staff API needs the access token in a header, and another site cannot send that. Only refresh and logout work with a cookie alone: it is `__Host-`, `Secure`, `HttpOnly` and `SameSite=Strict`, and requests from another site are refused. | `StaticSiteTests`, `SessionTests`, `LoginTests` |
 
 Other points that were checked:
@@ -37,11 +37,11 @@ Other points that were checked:
 
 ## 2. Security headers
 
-Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on every answer including errors.
+Set in one place, `src/CertVerify.WebDefaults`, for the API and the pages, on every answer including errors.
 
 | Header | Value | Protects against |
 |---|---|---|
-| `Content-Security-Policy` | Portals: only our own files; inline scripts need a random nonce that changes with every answer. Next.js pages: the same, but they are stored files, so `StaticSite` allows their own inline scripts by hash. API: nothing may load, except the Swagger page, which exists only in development. | Injected scripts (XSS) |
+| `Content-Security-Policy` | Pages: only our own files, and the inline scripts that Next.js made, allowed by their hash (`StaticSite`). API: nothing may load, except the Swagger page, which exists only in development. | Injected scripts (XSS) |
 | `Strict-Transport-Security` | One year | Downgrade to HTTP |
 | `X-Frame-Options` and `frame-ancestors` | Never in a frame | Clickjacking |
 | `X-Content-Type-Options` | `nosniff` | Files run as another type |
@@ -58,6 +58,8 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 ---
 
 ## 3. What I fixed during this check
+
+The check was made with the first websites, in Blazor. They are gone; the same rules hold for the Next.js pages.
 
 | Found | Fixed |
 |---|---|

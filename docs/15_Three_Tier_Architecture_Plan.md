@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Proposed. The code on `main` still uses Blazor, PostgreSQL and Docker, as document 03 describes.
+**Status:** Phase 3 (Next.js) is done: the pages are in `web/`, and the Blazor projects are deleted. The other phases are proposed. "Today" and "replaces" below mean the system before phase 3.
 
 ---
 

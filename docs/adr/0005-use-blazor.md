@@ -1,7 +1,7 @@
 # ADR-0005: Blazor for both websites
 
 **Date:** 2026-12-17 (written down on 2026-12-21)
-**Status:** accepted. [ADR-0010](0010-use-nextjs-static-files.md) proposes to replace it.
+**Status:** superseded by [ADR-0010](0010-use-nextjs-static-files.md).
 **Deciders:** project team
 
 ## Context

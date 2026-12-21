@@ -174,7 +174,7 @@ The migration also creates the `certverify_app` database role. It can read and a
 
 | Folder | Holds |
 |---|---|
-| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, and the two old Blazor portals (not used any more) |
+| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api and Worker |
 | `web/` | The public site and the admin portal in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
 | `deploy/` | Docker Compose files, Nginx, first set-up, database backup and restore |

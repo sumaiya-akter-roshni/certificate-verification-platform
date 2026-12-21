@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 03 — System architecture
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md)
-**Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline). Where it differs, this page is newer.
+**Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline).
 **Status:** this is the full design. *(planned)* marks technology that is not in the code yet. Which features are built is in [16](16_Proposal_Traceability.md). A move to Next.js and SQL Server is proposed in [15](15_Three_Tier_Architecture_Plan.md).
 
 ---
@@ -139,7 +139,7 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 | Infrastructure | The real implementations of those interfaces: EF Core `DbContext` and migrations, staff login (ASP.NET Core Identity), `LocalSigningService`, QRCoder, QuestPDF, email. | Application |
 | Api | HTTP endpoints, their request and response DTOs and AutoMapper profile, JWT setup, role policies, rate limiter, global error handler (ProblemDetails), Swagger. | Application, Infrastructure |
 | Verification | The code that builds the canonical JSON, hashes it and checks a signature. | Nothing |
-| WebDefaults | Security headers, HSTS and proxy settings shared by the API and both portals. | Nothing |
+| WebDefaults | Security headers, HSTS and proxy settings of the API and the pages it sends. | Nothing |
 
 **DTO mapping:** the API never sends a model. AutoMapper builds the DTOs from the profiles in `CertVerify.Application/Mapping` and `CertVerify.Api/Mapping`; database reads use `ProjectTo`, so the SQL reads only the columns the DTO needs. Two things are still written by hand on purpose: the signed payload and the public certificate read back from it, because every signed field must be chosen one by one.
 
@@ -234,7 +234,7 @@ sequenceDiagram
 
 Because of this, `CertVerify.Api` also references `CertVerify.Infrastructure`: at start-up it connects each interface to its implementation (`AddInfrastructure`), sets up the login and prepares the database. No endpoint uses Infrastructure.
 
-**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure, Verification or a portal references a project it should not.
+**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure or Verification references a project it should not.
 
 ---
 
@@ -250,15 +250,12 @@ certificate-verification-platform/
 │   ├── CertVerify.Verification/           shared with the mobile app
 │   ├── CertVerify.Api/
 │   ├── CertVerify.Worker/
-│   ├── CertVerify.AdminPortal/            Blazor, staff; replaced by web/, not deployed
-│   ├── CertVerify.PublicPortal/           Blazor, public; replaced by web/, not deployed
-│   └── CertVerify.WebDefaults/            security headers for the API and both portals
+│   └── CertVerify.WebDefaults/            security headers and proxy settings
 ├── web/                                   Next.js, public site and staff pages
 ├── tests/
 │   ├── CertVerify.Domain.Tests/           ledger rules
 │   ├── CertVerify.Application.Tests/      input rules, mapping
 │   ├── CertVerify.Verification.Tests/     exact signed bytes, signatures
-│   ├── CertVerify.Portals.Tests/          both portals, with a stand-in API
 │   ├── CertVerify.Infrastructure.Tests/   database rules (real PostgreSQL)
 │   └── CertVerify.Api.IntegrationTests/   WebApplicationFactory + Testcontainers (real PostgreSQL)
 ├── deploy/
@@ -427,8 +424,7 @@ flowchart TB
 
     subgraph host["Linux server / VM (Docker Compose)"]
         nginx["nginx<br/>:443"]
-        admin["admin-portal"]
-        api["api"]
+        api["api<br/>and the web pages"]
         worker["worker"]
         pg[("postgres<br/>volume")]
         redis[("redis")]
@@ -441,8 +437,7 @@ flowchart TB
 
     internet --> nginx
     nginx -- "verify.example (pages, /api/v1/public)" --> api
-    nginx -- "admin.verify.example" --> admin
-    admin --> api
+    nginx -- "admin.verify.example (staff pages, staff API)" --> api
     api --> pg
     api -.-> redis
     api -.-> minio
@@ -454,7 +449,7 @@ flowchart TB
 
 | Environment | How it runs |
 |---|---|
-| Development | PostgreSQL runs in Docker. The API, the portals and the worker run from Visual Studio or `dotnet run` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
+| Development | PostgreSQL runs in Docker. The API and the worker run from Visual Studio or `dotnet run`, the pages with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
 | Demo / production | Every part is a Docker image, built on the server by Docker Compose. The same `docker-compose.yml` runs on one Linux VM. Only Nginx is open to the internet (ports 80 and 443). PostgreSQL is reachable only inside the Docker network. |
 
 **CI/CD (GitHub Actions)** is planned ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)). On every pull request: restore → build → unit tests → integration tests (Testcontainers) → coverage check (80% minimum) → build Docker images. On merge to `main`: push images and deploy.

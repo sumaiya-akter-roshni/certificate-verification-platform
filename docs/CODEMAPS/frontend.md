@@ -45,5 +45,3 @@ Both show `components/verify-result.tsx` with one of the four answers. `lib/api.
 - State: in the address, the form or the memory of the page. Nothing in browser storage.
 - Style: Tailwind CSS; colours and buttons in `app/globals.css`.
 - Tests: `web/tests` (Playwright, with made-up API answers), `StaticSiteTests`, `SessionTests`.
-
-The old Blazor `AdminPortal` and `PublicPortal` are still in the solution, but not deployed. A later pull request deletes them.

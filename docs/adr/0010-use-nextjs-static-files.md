@@ -1,7 +1,7 @@
 # ADR-0010: Next.js, built to static files that the API serves
 
 **Date:** 2026-12-21
-**Status:** proposed. It would replace [ADR-0005](0005-use-blazor.md).
+**Status:** accepted on 2026-12-22. It replaces [ADR-0005](0005-use-blazor.md).
 **Deciders:** open, the team decides. **Ask the course teacher first:** the [requirements](../01_SRS_and_User_Stories.md) (section 2.4) name .NET 10 and C# as a course requirement, and Next.js is TypeScript.
 
 ## Context
