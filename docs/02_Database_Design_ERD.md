@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 02 — Database design
-**Database:** PostgreSQL 16, accessed through EF Core 10. A move to SQL Server is proposed in [15](15_Three_Tier_Architecture_Plan.md), section 6.
+**Database:** SQL Server 2025, accessed through EF Core 10. It was built on PostgreSQL first ([ADR 0009](adr/0009-use-sql-server.md)).
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md)
 
 ---
@@ -50,41 +50,41 @@ erDiagram
     USER |o--o{ LEDGER_CHECK : "asks for"
 
     USER {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Email UK
         string PasswordHash "Identity, hashed"
         string FullName
         bool TwoFactorEnabled
         int AccessFailedCount
-        timestamptz LockoutEnd
+        datetimeoffset LockoutEnd
         bool IsActive
-        timestamptz CreatedAt
-        timestamptz LastLoginAt
+        datetimeoffset CreatedAt
+        datetimeoffset LastLoginAt
     }
 
     ROLE {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Name UK "SuperAdmin, Issuer, Approver, Auditor"
     }
 
     USER_ROLE {
-        uuid UserId PK, FK
-        uuid RoleId PK, FK
+        uniqueidentifier UserId PK, FK
+        uniqueidentifier RoleId PK, FK
     }
 
     REFRESH_TOKEN {
-        uuid Id PK
-        uuid UserId FK
-        bytea TokenHash UK "SHA-256 of token"
-        timestamptz ExpiresAt
-        timestamptz CreatedAt
-        inet CreatedByIp
-        timestamptz RevokedAt
-        uuid ReplacedByTokenId FK
+        uniqueidentifier Id PK
+        uniqueidentifier UserId FK
+        varbinary TokenHash UK "SHA-256 of token"
+        datetimeoffset ExpiresAt
+        datetimeoffset CreatedAt
+        nvarchar CreatedByIp
+        datetimeoffset RevokedAt
+        uniqueidentifier ReplacedByTokenId FK
     }
 
     INSTITUTION {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Eiin UK "Board's institute code"
         string Name
         string District
@@ -92,18 +92,18 @@ erDiagram
     }
 
     EXAM {
-        uuid Id PK
+        uniqueidentifier Id PK
         smallint Type "SSC or HSC"
         smallint Year
         string DisplayName "SSC 2025"
     }
 
     CERTIFICATE {
-        uuid Id PK
+        uniqueidentifier Id PK
         string CertificateNo UK "DEB-YYYY-NNNNNNN, set on approval"
         string VerificationToken UK "random, for short link"
-        uuid ExamId FK
-        uuid InstitutionId FK
+        uniqueidentifier ExamId FK
+        uniqueidentifier InstitutionId FK
         string RollNo "UK with ExamId"
         string RegistrationNo
         string StudentName
@@ -114,18 +114,18 @@ erDiagram
         numeric Gpa "0.00 to 5.00"
         smallint Status "Draft, Pending, Issued, Revoked"
         string RejectionReason "last rejection"
-        uuid BulkUploadId FK "null if typed by hand"
-        uuid CreatedById FK
-        timestamptz CreatedAt
-        timestamptz UpdatedAt
-        timestamptz SubmittedAt
-        uuid ApprovedById FK "never equals CreatedById"
-        timestamptz IssuedAt
-        bytea PrivateSalt "16 random bytes, for private digest"
-        bytea CanonicalHash "SHA-256, 32 bytes"
-        bytea Signature "ECDSA P-256, 64 bytes"
-        uuid SigningKeyId FK
-        uint RowVersion "concurrency (xmin)"
+        uniqueidentifier BulkUploadId FK "null if typed by hand"
+        uniqueidentifier CreatedById FK
+        datetimeoffset CreatedAt
+        datetimeoffset UpdatedAt
+        datetimeoffset SubmittedAt
+        uniqueidentifier ApprovedById FK "never equals CreatedById"
+        datetimeoffset IssuedAt
+        varbinary PrivateSalt "16 random bytes, for private digest"
+        varbinary CanonicalHash "SHA-256, 32 bytes"
+        varbinary Signature "ECDSA P-256, 64 bytes"
+        uniqueidentifier SigningKeyId FK
+        rowversion RowVersion "concurrency"
     }
 
     CERTIFICATE_NUMBER_COUNTER {
@@ -134,42 +134,42 @@ erDiagram
     }
 
     SIGNING_KEY {
-        uuid Id PK
+        uniqueidentifier Id PK
         string Kid UK "key ID in QR, e.g. deb-2026-01"
         string Algorithm "ES256"
-        text PublicKeyPem
+        nvarchar PublicKeyPem
         string KeyVaultKeyRef "where private key lives"
         smallint Status "Active, Retired, Compromised"
-        timestamptz CreatedAt
-        timestamptz RetiredAt
+        datetimeoffset CreatedAt
+        datetimeoffset RetiredAt
     }
 
     REVOCATION {
-        uuid Id PK
-        uuid CertificateId FK, UK
+        uniqueidentifier Id PK
+        uniqueidentifier CertificateId FK, UK
         string Reason
-        uuid RevokedById FK
-        timestamptz RevokedAt
+        uniqueidentifier RevokedById FK
+        datetimeoffset RevokedAt
     }
 
     BULK_UPLOAD {
-        uuid Id PK
+        uniqueidentifier Id PK
         string FileName
         string StoragePath "where the file is kept"
-        bytea FileHash
-        uuid UploadedById FK
+        varbinary FileHash
+        uniqueidentifier UploadedById FK
         smallint Status "Validating, Previewed, Importing, Completed, Failed"
         int TotalRows
         int ValidRows
         int InvalidRows
         int ImportedRows
-        timestamptz UploadedAt
-        timestamptz CompletedAt
+        datetimeoffset UploadedAt
+        datetimeoffset CompletedAt
     }
 
     BULK_UPLOAD_ROW_ERROR {
         bigint Id PK
-        uuid BulkUploadId FK
+        uniqueidentifier BulkUploadId FK
         int RowNumber
         string ColumnName
         string Message
@@ -178,52 +178,52 @@ erDiagram
     LEDGER_ENTRY {
         bigint Sequence PK "1, 2, 3 ... no gaps"
         smallint EventType "Issued, Revoked"
-        uuid CertificateId FK
+        uniqueidentifier CertificateId FK
         string CertificateNo
-        bytea PayloadHash "SHA-256 of event data"
-        bytea PreviousHash "EntryHash of Sequence-1"
-        bytea EntryHash UK "SHA-256(Payload + Previous)"
-        timestamptz CreatedAt
+        varbinary PayloadHash "certificate or revocation"
+        varbinary PreviousHash "EntryHash of Sequence-1"
+        varbinary EntryHash UK "SHA-256 of all other columns"
+        datetimeoffset CreatedAt
     }
 
     LEDGER_CHECK {
         bigint Id PK
-        timestamptz CheckedAt
+        datetimeoffset CheckedAt
         bigint EntriesChecked "good entries, from the first"
-        bytea LastEntryHash "of the last good entry"
+        varbinary LastEntryHash "of the last good entry"
         bigint BrokenSequence "null when healthy"
         smallint Problem "null when healthy"
-        uuid CheckedById FK "null for the nightly check"
+        uniqueidentifier CheckedById FK "null for the nightly check"
     }
 
     MERKLE_ROOT {
         date Day PK
-        bytea RootHash
+        varbinary RootHash
         bigint FirstSequence
         bigint LastSequence
         int EntryCount
-        timestamptz CreatedAt
+        datetimeoffset CreatedAt
     }
 
     AUDIT_LOG {
         bigint Id PK
-        uuid UserId FK "null for failed login"
+        uniqueidentifier UserId FK "null for failed login"
         string Action "Login, Create, Submit, Approve ..."
         string EntityType
         string EntityId
-        jsonb Details
-        inet IpAddress
-        timestamptz OccurredAt
+        nvarchar Details
+        nvarchar IpAddress
+        datetimeoffset OccurredAt
     }
 
     VERIFICATION_LOG {
         bigint Id PK
-        uuid CertificateId FK "null if not found"
+        uniqueidentifier CertificateId FK "null if not found"
         smallint Channel "Web, QrLink, Mobile"
         smallint Method "Qr, CertificateNo, RollSearch"
         smallint Result "Authentic, Revoked, Invalid, Tampered"
-        bytea IpHash "keyed SHA-256, not raw IP"
-        timestamptz VerifiedAt
+        varbinary IpHash "keyed SHA-256, not raw IP"
+        datetimeoffset VerifiedAt
     }
 ```
 
@@ -284,7 +284,7 @@ Certificates imported from a file keep their `BulkUploadId`. This is how an Appr
 
 | Table | What it stores | Notes |
 |---|---|---|
-| `LEDGER_ENTRY` | One row for every **Issued** and **Revoked** event. | This is the tamper-evident chain. `EntryHash = SHA-256(PayloadHash + PreviousHash)`. The first row uses 32 zero bytes as `PreviousHash`. Changing any old row breaks every hash after it. No personal data is stored here, only hashes and the certificate number. |
+| `LEDGER_ENTRY` | One row for every **Issued** and **Revoked** event. | This is the tamper-evident chain. `EntryHash` is the SHA-256 of every other column and the hash of the entry before. The first row uses 32 zero bytes as `PreviousHash`. Changing any old row breaks every hash after it. No personal data is stored here, only hashes and the certificate number. |
 | `LEDGER_CHECK` | One row per integrity check: time, good entries, hash of the last good entry, and the first broken entry with the reason. | Kept forever. The next check must still find the same hash at the same place, so a chain rewritten from the start is noticed too. `CheckedById` is empty for the nightly job. |
 | `MERKLE_ROOT` | One summary hash per day of ledger entries. | Published on a public page (FR-LED-04, a "Could" item). |
 | `AUDIT_LOG` | Every staff action: login, create, edit, submit, approve, reject, revoke, bulk upload, key rotation. | The certificate history page reads from here. |
@@ -321,11 +321,11 @@ The C# code checks these too, but the database is the last line of defence.
 |---|---|---|
 | R1 | Same exam + roll cannot be entered twice (FR-CERT-03) | Unique index on `CERTIFICATE (ExamId, RollNo)` |
 | R2 | The approver is not the creator (FR-CERT-07) | `CHECK (ApprovedById IS NULL OR ApprovedById <> CreatedById)` |
-| R3 | GPA is between 0.00 and 5.00 | `CHECK (Gpa BETWEEN 0 AND 5)`, type `numeric(3,2)` |
+| R3 | GPA is between 0.00 and 5.00 | `CHECK (Gpa BETWEEN 0 AND 5)`, type `decimal(3,2)` |
 | R4 | An issued certificate has a number and a signature | `CHECK (Status < 2 OR (CertificateNo IS NOT NULL AND Signature IS NOT NULL AND SigningKeyId IS NOT NULL))` |
 | R5 | Issued data cannot be changed (FR-CERT-10) | Trigger: blocks `UPDATE` of data columns when `Status >= 2`. Only `Status` may change from Issued to Revoked. |
-| R6 | Ledger rows cannot be changed or deleted (FR-LED-02) | The app's database user has only `INSERT` and `SELECT` on `LEDGER_ENTRY`, plus a trigger that rejects `UPDATE` and `DELETE`. `LEDGER_CHECK` has the same protection. |
-| R7 | Only one active signing key | Partial unique index: `UNIQUE (Status) WHERE Status = 0` |
+| R6 | Ledger and audit rows cannot be changed or deleted (FR-LED-02) | `LEDGER_ENTRY`, `LEDGER_CHECK` and `AUDIT_LOG` are append-only ledger tables. SQL Server refuses `UPDATE` and `DELETE`, also for the owner of the database. |
+| R7 | Only one active signing key | Filtered unique index: `UNIQUE (Status) WHERE Status = 0` |
 | R8 | A certificate is revoked at most once | Unique index on `REVOCATION (CertificateId)` |
 
 ---

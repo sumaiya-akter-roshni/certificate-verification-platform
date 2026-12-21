@@ -1,5 +1,9 @@
 # arc42: architecture of the Certificate Verification Platform
 
+> **Written for commit `1daa6b2`, 22 December 2026.** Since then two things changed, and these pages still show them the old way:
+> the database is **SQL Server 2025**, not PostgreSQL, and the staff pages are **Next.js in `web/`**, not the Blazor program
+> `CertVerify.AdminPortal`, which is deleted. For today's state read [document 03](../03_System_Architecture.md) and the [code maps](../CODEMAPS/architecture.md).
+
 The platform lets the Dhaka Education Board issue SSC and HSC certificates that carry a digital
 signature, and lets anyone verify one in seconds. An ASP.NET Core API holds all rules. Two sites use it:
 Blazor for the staff, Next.js for the public. A worker checks the ledger every night. These pages

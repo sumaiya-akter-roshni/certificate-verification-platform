@@ -97,7 +97,7 @@ A card is Done only when **all** of these are true. The same list is in the pull
 
 **Tested**
 - [ ] Unit tests for the new rules (Domain, Application).
-- [ ] Integration test for each new or changed endpoint (real PostgreSQL via Testcontainers).
+- [ ] Integration test for each new or changed endpoint (real SQL Server via Testcontainers).
 - [ ] All tests pass (in CI, once it exists); line coverage of changed projects ≥ 80%.
 
 **Safe**
@@ -122,7 +122,7 @@ A card is Done only when **all** of these are true. The same list is in the pull
 | Level | What it tests | Tools | Runs |
 |---|---|---|---|
 | **Unit** | Domain rules (status changes, maker–checker), validators, canonical JSON and signature code, ledger hash chain. No database, no network. | xUnit with plain `Assert` | Every build, seconds |
-| **Integration** | API endpoints end to end with a real PostgreSQL in Docker: auth, roles, transactions, constraints and triggers from the ERD. | WebApplicationFactory, Testcontainers | Every PR, ~1–2 min |
+| **Integration** | API endpoints end to end with a real SQL Server in Docker: auth, roles, transactions, constraints and triggers from the ERD. | WebApplicationFactory, Testcontainers | Every PR, ~1–2 min |
 | **Contract** | Known test vectors: a fixed certificate must always produce the same canonical bytes, hash and a signature that verifies. The API and the mobile app run the same vectors. | xUnit | Every build |
 | **End-to-end** | The main user journeys in a real browser: issue → approve → verify Authentic; revoke → verify Revoked; edit DB row → verify Tampered. | Playwright (planned) | By hand today |
 | **Manual** | Mobile app on a real phone: camera scan, offline mode, bad QR messages. | Android phone / emulator | Before each sprint review |

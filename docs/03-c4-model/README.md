@@ -1,5 +1,9 @@
 # C4 model
 
+> **Written for commit `1daa6b2`, 22 December 2026.** Since then two things changed, and these pages still show them the old way:
+> the database is **SQL Server 2025**, not PostgreSQL, and the staff pages are **Next.js in `web/`**, not the Blazor program
+> `CertVerify.AdminPortal`, which is deleted. For today's state read [document 03](../03_System_Architecture.md) and the [code maps](../CODEMAPS/architecture.md).
+
 The [C4 model](https://c4model.com) shows the architecture as maps at different zoom levels, from
 the whole system down to the code. These diagrams are the single source: arc42 links here instead
 of copying them. They show what exists in the code at commit `1daa6b2`, not what is planned.

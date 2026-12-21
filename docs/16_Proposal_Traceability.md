@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's Next.js pages in `web/`. Steps 6, 9, 11 and 12 of the [plan](../plan.md) build what is **Open** or has no story.
+- "Done" describes today's Next.js pages in `web/` and the API. Steps 6 to 12 of the [plan](../plan.md) build what is **Open**.
 - The proposal itself is kept outside the repository.
 
 ---
@@ -28,16 +28,16 @@
 | Module | Status | Biggest gap |
 |---|---|---|
 | 7.1 Landing page | **Partly** | Introduction, "How it works", link to the staff login |
-| 7.2 Admin portal | **Partly** | Search, revoke, history |
+| 7.2 Admin portal | **Partly** | Search; pages for revoke, history and the audit log (the API has them) |
 | 7.3 Certificate creation | **Done** | |
 | 7.4 Bulk upload | **Open** | All of it |
 | 7.5 Hash and proof | **Partly** | Trusted keys are only in the database, and the public check does not compare with the ledger |
 | 7.6 QR code | **Done** | |
 | 7.7 Blockchain | **Replaced** | A copy of the end of the ledger outside the database |
-| 7.8 Public verification | **Partly** | The Revoked result cannot happen before revoking is built |
+| 7.8 Public verification | **Done** | – |
 | 7.9 Mobile app | **Open** | All of it |
-| 7.10 Revocation | **Open** | All of it |
-| 7.11 Audit log | **Partly** | No page to read it |
+| 7.10 Revocation | **Partly** | Works in the API; no staff page yet |
+| 7.11 Audit log | **Partly** | The API can filter and export it; no staff page yet |
 | 7.12 Security | **Done** | |
 | 7.13 Dashboard | **Partly** | Counts, recent certificates and checks |
 | 7.14 Deployment | **Partly** | Public hosting and address |
@@ -68,10 +68,10 @@
 | List of certificates | **Done** | `web/components/staff/certificate-list.tsx` | FR-CERT-08, [#8] |
 | Search | **Open** | By number, name, roll or registration number | FR-CERT-08, [#8] |
 | Filter | **Partly** | By status. Open: exam, year, institute. By issue date: no story | FR-CERT-08, [#8] |
-| Details page | **Partly** | Shows data, status, QR code and key name. The history is missing | FR-CERT-09, [#9] |
+| Details page | **Partly** | Shows data, status, QR code and key name. The history is in the API (`/certificates/{id}/history`), not on the page | FR-CERT-09, [#9] |
 | Create, edit, issue, view, download QR | **Done** | See 7.3 and 7.6 | [#3], [#4], [#6], [#10] |
-| Revoke | **Open** | See 7.10 | [#22] |
-| See what staff did | **Open** | It is written to the audit log, but no page shows it | FR-LED-06, [#24] |
+| Revoke | **Partly** | API only, see 7.10 | [#22] |
+| See what staff did | **Partly** | `/api/v1/audit-logs`; no page shows it | FR-LED-06, [#24] |
 
 ### 7.3 Certificate creation and management
 
@@ -106,7 +106,7 @@ The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. The menu
 | A proof for each certificate | **Done** | Signature: `Verification/CertificateJws.cs`. Ledger row: `Infrastructure/Ledger/LedgerWriter.cs` | FR-SIGN-03, FR-LED-01, [#6] |
 | Compare during a check | **Partly** | Signature and hash are compared every time, the ledger row only at night. The requirements (section 5.2) ask for it in every check. A key that somebody adds to the database is trusted ([document 15](15_Three_Tier_Architecture_Plan.md), section 12) | FR-VER-03, [#17] |
 | Find changed data | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs`, `Domain/Ledger/LedgerChainVerifier.cs` | [#17], [#23] |
-| History of proofs | **Partly** | One ledger row for each event, but no page shows them | [#9] |
+| History of proofs | **Partly** | One ledger row for each event; the history endpoint shows who did what, but no page does | [#9] |
 | Protected after issue | **Done** | Rules R5 and R6 in the database | FR-LED-02, [#23] |
 
 ### 7.6 QR code
@@ -146,7 +146,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Check of token, record and proof | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs` | FR-VER-03, [#15], [#17] |
 | Summary of the certificate | **Done** | Public fields only | FR-VER-04, [#15] |
 | Picture of the certificate | **No story** | | |
-| Four results | **Partly** | All four pages work. Revoked cannot happen before 7.10 is built | FR-VER-03, [#18] |
+| Four results | **Done** | All four pages work | FR-VER-03, [#18] |
 | Time of the check | **Done** | | FR-VER-04, [#15] |
 
 ### 7.9 Mobile app
@@ -163,9 +163,9 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | What is ready | Requirement, issue |
 |---|---|---|---|
-| Action, reason, confirmation, record of who, when and why | **Open** | The table `Revocations` | FR-REV-01 to 03, [#22] |
-| Revoked on the website, in the app and in the admin portal | **Open** | The public page can show it | FR-REV-04, [#18], [#22] |
-| Audit log and proof | **Open** | The ledger event type. The nightly check already expects it | FR-REV-03, [#22] |
+| Action, reason, confirmation, record of who, when and why | **Done** | `Application/Certificates/RevokeCertificateHandler.cs` | FR-REV-01 to 03, [#22] |
+| Revoked on the website, in the app and in the admin portal | **Partly** | Website done; no app yet | FR-REV-04, [#18], [#22] |
+| Audit log and proof | **Done** | Ledger entry and audit entry in the same transaction | FR-REV-03, [#22] |
 
 ### 7.11 Audit log
 
@@ -213,7 +213,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 296 test cases in six .NET projects and 11 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Rules, API, database, security, the four results | **Done** | 355 test cases in five .NET projects and 39 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
 | Run on every change | **Open** | By hand today. [#30] |
 | Browsers, phones, screen sizes | **Open** | By hand today. No story |
 

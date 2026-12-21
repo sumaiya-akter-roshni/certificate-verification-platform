@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** all pages in Next.js ([#56], #57, #58) and SQL Server. **Not built yet:** the hosting. "Today" and "replaces" below mean the system before these changes.
+**Status:** Decided on 22 December 2026. **Built:** Next.js for all pages, SQL Server, trusted keys and the ledger comparison. **Not built yet:** the rest of section 4 and the hosting. "Today" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
@@ -77,10 +77,10 @@ The browser never reaches the database. Only the web server knows the database p
 
 | Part | Today | Target |
 |---|---|---|
-| Websites | Public: Next.js, static files. Staff: a Blazor program | One Next.js app for both, made into static files |
-| API | `CertVerify.Api`. It also sends the public pages | The same addresses, and it also sends the staff pages |
-| Rules and signing | `Application`, `Domain`, `Verification` | The same, plus a comparison with the ledger in every check |
-| Database | PostgreSQL 16 | SQL Server 2025, with append-only ledger tables |
+| Websites | One Next.js app for both, made into static files | The same |
+| API | `CertVerify.Api`. It also sends all pages | The same |
+| Rules and signing | `Application`, `Domain`, `Verification`, with a comparison with the ledger in every check | The same |
+| Database | SQL Server 2025, with append-only ledger tables | The same |
 | Nightly check | Its own program, `Worker` | Runs inside the API |
 | Outside copy of the ledger's end | None | One copy every night, in the GitHub repository |
 | Hosting | Docker Compose with Nginx | MonsterASP.NET for the demo; Docker stays for a real installation |
@@ -98,14 +98,14 @@ The reasons for each change are in the [decision records](adr/README.md) 0009 to
 |---|---|---|
 | Check a certificate | `/` | **Built** |
 | Result of a QR link | `/v/{token}` | **Built** |
-| Staff login with 2FA | `/staff/login/` | Replaces `Login.razor` of `AdminPortal` |
-| Dashboard | `/staff/` | Replaces `Home.razor` of `AdminPortal` |
-| Certificates | `/staff/certificates/` | Replaces `CertificateList.razor` of `AdminPortal` |
-| New draft | `/staff/certificates/new/` | Replaces `NewDraft.razor` of `AdminPortal` |
-| One certificate | `/staff/certificate/?id={id}` | Replaces `CertificateDetail.razor` of `AdminPortal` |
-| Approval queue | `/staff/approvals/` | Replaces `ApprovalQueue.razor` of `AdminPortal` |
+| Staff login with 2FA | `/staff/login/` | **Built.** Replaced `Login.razor` of `AdminPortal` |
+| Dashboard | `/staff/` | **Built.** Replaced `Home.razor` of `AdminPortal` |
+| Certificates | `/staff/certificates/` | **Built.** Replaced `CertificateList.razor` of `AdminPortal` |
+| New draft | `/staff/certificates/new/` | **Built.** Replaced `NewDraft.razor` of `AdminPortal` |
+| One certificate | `/staff/certificate/?id={id}` | **Built.** Replaced `CertificateDetail.razor` of `AdminPortal` |
+| Approval queue | `/staff/approvals/` | **Built.** Replaced `ApprovalQueue.razor` of `AdminPortal` |
 
-The staff pages of this table exist in Blazor today. The new features add more, each built by the owner of the model (step 10 of the [plan](../plan.md)):
+The new features add more, each built by the owner of the model (step 10 of the [plan](../plan.md)):
 
 | New page | Address | Feature |
 |---|---|---|
@@ -183,7 +183,7 @@ Existing addresses and answers stay the same, so the Postman collection and most
 | Content policy for each page | A static page cannot carry a nonce. At the start, the API reads the pages and allows each inline script by its hash | **Built:** the same class, and `ContentPolicies.cs` |
 | Run the nightly check inside the API | The free plan runs only one program | Move `DailyLedgerCheck` from `src/CertVerify.Worker/` |
 | `/health` also asks the database | Today it says `Healthy` when the database is down (NFR-REL-03) | `src/CertVerify.Api/Program.cs` |
-| Compare with the ledger in every public check | The requirements ask for it (section 5.2, rule 2). Today only the nightly check does it. An owner of the database who switches the trigger off can set a revoked certificate back to Issued, and it shows Authentic until the night | `VerifyCertificateHandler.cs`, `IssuedRecordReader.cs` |
+| **Done:** compare with the ledger in every public check | The requirements ask for it (section 5.2, rule 2). Before, only the nightly check did it. An owner of the database who switched the trigger off could set a revoked certificate back to Issued, and it showed Authentic until the night | `VerifyCertificateHandler.cs`, `IssuedRecordReader.cs` |
 | **Done:** trust only keys that are named outside the database | Before, the trusted public keys were only a table. In a trial, a forged key, certificate and ledger row, added with the website's own database rights, gave **Authentic**. With this change the answer was **Tampered** | `PublicKeys.cs`. The API trusts its own key, and older keys named in a new setting, `Signing:TrustedFingerprints` |
 | Check where `refresh` and `logout` come from | On the free host, strangers have addresses next to ours (section 7) | `AuthEndpoints.cs`, `RefreshCookie.cs` |
 | Publish the end of the ledger | So a copy can be kept outside the database ([ADR-0012](adr/0012-publish-ledger-head.md)) | New: `GET /api/v1/public/ledger/head` and `GET /api/v1/public/ledger/entries/{sequence}` |
@@ -276,7 +276,7 @@ If the ledger is broken, the API also sends the email alarm that exists today.
 
 ## 6. Tier 3: from PostgreSQL to SQL Server
 
-This part was tried on a copy of the code. 16 source files changed, 11 of them in `src/CertVerify.Infrastructure`. 141 API tests passed, which is all except the 8 for PostgreSQL backups. 40 certificates that were approved at the same moment got the numbers 1 to 40, without a gap or a double.
+**Built on 22 December 2026.** "Today" in this section is the version before. First it was tried on a copy of the code. 16 source files changed, 11 of them in `src/CertVerify.Infrastructure`. 141 API tests passed, which is all except the 8 for PostgreSQL backups. 40 certificates that were approved at the same moment got the numbers 1 to 40, without a gap or a double.
 
 ### 6.1 What replaces what
 
@@ -296,7 +296,7 @@ This part was tried on a copy of the code. 16 source files changed, 11 of them i
 
 All rules R1 to R8 of [document 02](02_Database_Design_ERD.md) stay in the database.
 
-EF Core must be told about the trigger (`HasTrigger`), or saving fails. The tests get a SQL Server container instead of PostgreSQL. Backup and restore change from the scripts in `deploy/database/` to an export with `sqlpackage` ([Runbook, section 8](RUNBOOK.md#8-planned-monsteraspnet)). In Docker, the image is `mcr.microsoft.com/mssql/server:2025-latest`, which needs 2 GB of memory. It starts the Developer edition, which is not allowed in production; set `MSSQL_PID=Express` there.
+EF Core must be told about the trigger (`HasTrigger`), or saving fails. The tests get a SQL Server container instead of PostgreSQL. In Docker, backup and restore still use the scripts in `deploy/database/`; on MonsterASP.NET an export with `sqlpackage` replaces them ([Runbook, section 8](RUNBOOK.md#8-planned-monsteraspnet)). In Docker, the image is `mcr.microsoft.com/mssql/server:2025-latest`, which needs 2 GB of memory. It starts the Developer edition, which is not allowed in production; set `MSSQL_PID=Express` there.
 
 ### 6.2 The ledger tables
 
@@ -419,12 +419,12 @@ The steps, their owners and their tests are in [plan.md](../plan.md). The API is
 
 | Part of this document | Step in the plan |
 |---|---|
-| Section 6: SQL Server | 2, built |
-| Section 4: ledger comparison, trusted keys | 3, built |
+| Section 6: SQL Server | 2, **built** |
+| Section 4: ledger comparison, trusted keys | 3, **built** |
 | Section 4: all other changes in the API; section 7 | 7 |
 | Section 8: hosting; section 5.3: the nightly copy | 8 |
-| Section 3: public pages | Built. The rest in 9 |
-| Section 3: staff pages | 10, built |
+| Section 3: public pages | **Built**. The rest in 9 |
+| Section 3: staff pages | 10, **built** for the features that had a page before |
 
 Redis, MinIO and Seq from document 03 are not needed for one server. Issue [#29] still asks for them, so the team should change or close it.
 
@@ -469,14 +469,14 @@ Found while preparing this document. The numbers R-01 to R-20 are the full list 
 
 | Risk | Fault | Effect | Step |
 |---|---|---|---|
-| R-01 | The trusted public keys are only a table in the same database | Who can write to the database can add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | **Repaired** in 3 |
-| R-17 | The public check does not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it shows Authentic until the nightly check | **Repaired** in 3 |
+| R-01 | The trusted public keys were only a table in the same database | Who can write to the database could add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | **Repaired** |
+| R-17 | The public check did not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it showed Authentic until the nightly check | **Repaired** |
 | R-16 | The page behind a QR link ignored the signed data | A changed QR code with a genuine token showed Authentic | **Repaired** in [#56] |
-| R-19 | The PDF font has no Bangla letters | A certificate with a Bangla name can be issued and is then locked, but its PDF fails with error 500. Tried with [Noto Sans Bengali](https://github.com/notofonts/bengali): the name is printed correctly | **Repaired** |
-| R-02 | The ledger hash does not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time is never found | **Repaired** in 3 |
-| R-03 | The audit log is not protected | The website's database user can change and delete its rows | **Repaired** in 2 |
+| R-19 | The PDF font had no Bangla letters | A certificate with a Bangla name could be issued and was then locked, but its PDF failed with error 500 | **Repaired** with [Noto Sans Bengali](https://github.com/notofonts/bengali) |
+| R-02 | The ledger hash did not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time was never found | **Repaired** |
+| R-03 | The audit log was not protected | The website's database user could change and delete its rows | **Repaired** |
 | R-18 | `/health` does not test the database | It says `Healthy` while nothing works | 7 |
-| R-15 | Four links of the staff menu lead to pages that do not exist | Bulk upload, audit log, users, signing keys | **Repaired** |
+| R-15 | Four links of the staff menu led to pages that did not exist | Bulk upload, audit log, users, signing keys | **Repaired**: the Next.js menu shows only pages that exist |
 
 [#29]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/29
 [#52]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/52

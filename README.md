@@ -18,15 +18,15 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 | Part | Technology |
 |---|---|
 | API | ASP.NET Core 10, Clean Architecture |
-| Database | PostgreSQL 16, EF Core 10 |
+| Database | SQL Server 2025 with append-only ledger tables, EF Core 10 |
 | Public site and admin portal | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
 | Nightly ledger check | .NET `BackgroundService` in `CertVerify.Worker` |
 | Rate limiting | ASP.NET Core rate limiter, in memory |
 | PDF and QR code | QuestPDF, QRCoder |
 | Tests | xUnit, Testcontainers, Playwright |
-| Delivery | Docker, Nginx |
-| Planned, not built yet | Mobile app (.NET MAUI), key vault, file storage for bulk upload, GitHub Actions |
+| Delivery | Docker, Nginx; GitHub Actions checks every pull request |
+| Planned, not built yet | Mobile app (.NET MAUI), key vault, file storage for bulk upload |
 
 ## Start here
 
@@ -80,10 +80,10 @@ To download: open the file on GitHub, then press the download button (↓) at th
 
 ## Run everything with Docker
 
-You only need Docker. The first command makes the secrets and shows the login accounts; run it once. The second starts the whole platform:
+You only need Docker. The first command makes the secrets and shows the login accounts; run it once. Leave out `-e DEMO_ACCOUNTS=yes` on a real server. The second starts the whole platform:
 
 ```bash
-docker compose -f deploy/setup.yml run --rm setup
+docker compose -f deploy/setup.yml run --rm -e DEMO_ACCOUNTS=yes setup
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
@@ -93,7 +93,7 @@ To test the API, import the two files in [postman](postman) into Postman: [guide
 
 ## Run locally for development
 
-You need the .NET 10 SDK and Docker. Docker must be running for `dotnet test`: the database tests start their own PostgreSQL 16.
+You need the .NET 10 SDK and Docker. Docker must be running for `dotnet test`: the database tests start their own SQL Server 2025. It needs about 2 GB of memory.
 
 ```bash
 dotnet tool restore
@@ -103,17 +103,17 @@ dotnet test CertVerify.sln
 
 ### Database
 
-Start PostgreSQL 16 and choose your own password:
+Start SQL Server 2025 and choose your own password: 8 or more characters with upper, lower, digit and symbol. `ACCEPT_EULA=Y` accepts Microsoft's licence; the Developer edition that starts here is free for development only.
 
 ```bash
-docker run -d --name certverify-db -e POSTGRES_PASSWORD=<password> -p 5432:5432 postgres:16-alpine
+docker run -d --name certverify-db --platform linux/amd64 -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=<password>" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2025-latest
 ```
 
 Give the API the connection string (kept in user-secrets, never in the repo), then create the tables:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:CertVerify" "Host=localhost;Port=5432;Database=certverify;Username=postgres;Password=<password>" --project src/CertVerify.Api
-dotnet ef database update --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --connection "Host=localhost;Port=5432;Database=certverify;Username=postgres;Password=<password>"
+dotnet user-secrets set "ConnectionStrings:CertVerify" "Server=localhost;Database=certverify;User Id=sa;Password=<password>;TrustServerCertificate=True" --project src/CertVerify.Api
+dotnet ef database update --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --connection "Server=localhost;Database=certverify;User Id=sa;Password=<password>;TrustServerCertificate=True"
 ```
 
 The API also needs a key for signing login tokens (at least 32 characters, your own random value). In development it can create the first Super Admin, and with `Seed:DemoPassword` also a demo Issuer, Approver and Auditor (`issuer@certverify.test` and so on). Each sets up 2FA at the first sign-in:

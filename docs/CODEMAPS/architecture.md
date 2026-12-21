@@ -9,7 +9,7 @@
 ```
 browser --HTTPS--> Nginx --+-- ADMIN_HOST /   (staff pages, API) --------------------+
                            +-- PUBLIC_HOST /  (pages)            --------------------+
-                           +-- PUBLIC_HOST /api/v1/public/       --------------------+--> Api --> PostgreSQL 16
+                           +-- PUBLIC_HOST /api/v1/public/       --------------------+--> Api --> SQL Server
                                                                      Worker (nightly) ------------^
 ```
 
@@ -45,7 +45,7 @@ Issue    Issuer: create draft -> submit.  Approver: approve
          ApproveCertificateHandler, one transaction:
          next number -> sign -> ledger entry -> audit row (saves all) -> commit
 Verify   by QR token, certificate number, exam + roll + registration, or QR text
-         VerifyCertificateHandler: find -> check signature and hash -> revoked? -> log
+         VerifyCertificateHandler: find -> check signature and hash -> same as ledger? -> revoked? -> log
          answer: Invalid, Tampered, Revoked or Authentic
 Nightly  DailyLedgerCheck (02:00 Dhaka) -> CheckLedgerHandler -> LedgerChainVerifier
          saves a LedgerCheck row; sends an email if the chain is broken

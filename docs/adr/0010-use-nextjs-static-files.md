@@ -1,7 +1,7 @@
 # ADR-0010: Next.js, built to static files that the API serves
 
-**Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
-**Status:** accepted. The public pages were built in [#56](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/56), the staff pages in [#57](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/57)
+**Date:** 2026-12-21, accepted 2026-12-22
+**Status:** accepted and built. All pages are in `web/`; the Blazor projects are deleted
 **Replaces:** [ADR-0005](0005-use-blazor.md)
 **Deciders:** project team. The [assignment](../17_Assignment_Requirements.md) allows any frontend framework, so TypeScript is fine.
 

@@ -251,7 +251,8 @@ https://verify.example/v/7Kx9qP2mZ4#eyJhbGciOiJFUzI1NiIs…<the JWS>
 ```text
 1. Token / number / JWS not found or not parseable   → Invalid
 2. Unknown kid, bad signature, or recomputed hash
-   (from the database row, pd included) ≠ signed one → Tampered
+   (from the database row, pd included) ≠ signed one,
+   or number, hash or status not as in the ledger    → Tampered
 3. Certificate status is Revoked                     → Revoked
 4. Otherwise                                         → Authentic
 ```

@@ -26,6 +26,7 @@ Other points that were checked:
 |---|---|
 | Every API endpoint needs a login, except a fixed list | Done. `Every_endpoint_needs_a_login_except_the_listed_ones` fails if a new endpoint is left open by mistake. |
 | A key added to the database cannot sign certificates | Done. The API trusts its own key and the older ones named in `Signing:TrustedFingerprints`, a setting outside the database. Anything signed with another key shows Tampered (`ForgedKeyTests`). |
+| A revoked certificate cannot be made genuine again in the database | Done. Every public check compares number, hash and status with the ledger entries of the certificate (`VerifyAgainstLedgerTests`). **Known limit:** if the ledger entry is deleted too, only the nightly check finds it. |
 | Login does not tell which emails exist | Mostly. An unknown email gives the same answer and costs the same password check as a wrong password. **Known limit:** after 5 wrong passwords a real account answers "Account locked" (FR-AUTH-05, API design 2.1), and an unknown email does not. We keep it so that staff know why they cannot sign in; the limit of 10 tries a minute slows down guessing. |
 | Login cannot send the user to another site | Done. Only staff pages of this site are accepted as `returnUrl` (`web/tests/staff-session.spec.ts`). |
 | Scripts cannot take the long session | Done. The refresh token (7 days) is in a cookie that scripts cannot read. The access token (15 minutes) is only in the memory of the page, never in browser storage. **Known limit:** a script that runs inside our page could use the access token until it ends; the content policy stops such scripts. |
@@ -86,7 +87,7 @@ The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The othe
 - [x] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one, an older browser cannot renew the session.
 - [x] Nginx allows TLS 1.2 and 1.3 only.
 - [x] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
-- [x] The apps connect to the database as `certverify_app`, not as `postgres`.
+- [x] The apps connect to the database as `certverify_app`, not as `sa`.
 - [x] `ASPNETCORE_ENVIRONMENT` is `Production` (the default in the images).
 - [ ] Set up the nightly backup and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
 - [ ] Replace the self-signed HTTPS certificate with a real one.

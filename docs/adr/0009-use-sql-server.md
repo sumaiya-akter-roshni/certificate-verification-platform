@@ -1,7 +1,7 @@
 # ADR-0009: SQL Server with append-only ledger tables
 
 **Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
-**Status:** accepted
+**Status:** accepted and built
 **Replaces:** [ADR-0004](0004-use-postgresql.md)
 **Deciders:** project team
 
@@ -9,7 +9,7 @@
 
 SQL Server is the wish for the next version of the project. The planned hosting does not force it: the free plan also offers PostgreSQL 18.
 
-The main technical gain is a better protected ledger. Today triggers guard it, and the owner of the tables can switch them off.
+The main technical gain is a better protected ledger. Before, triggers guarded it, and the owner of the tables could switch them off.
 
 ## Decision
 

@@ -9,13 +9,12 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 |----------|------|
 | What does the teacher ask for, and is it done? | [17 Assignment requirements](17_Assignment_Requirements.md) |
 | What do we do next, and who does it? | [plan.md](../plan.md) |
-| How does the system work **today**? | [arc42](02-arc42/README.md), with [diagrams](03-c4-model/README.md) |
+| How does the system work **today**? | [03 System architecture](03_System_Architecture.md) and the [code maps](CODEMAPS/architecture.md) |
 | How will the **finished** system work? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
 | Why was it decided this way? | [Decision records](adr/README.md) |
 | How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
 
-**Today and finished are different.** Today: PostgreSQL, Docker, Next.js for the public and Blazor for
-the staff. Finished: SQL Server, MonsterASP.NET and Next.js for both. Each page says which one it describes.
+**Today and finished are different.** Today the platform runs with Docker; finished means MonsterASP.NET. SQL Server and Next.js are already in place. Each page says which one it describes.
 
 ## The five pillars
 

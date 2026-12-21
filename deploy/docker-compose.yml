@@ -31,7 +31,7 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Express # Free, also for real use. The Developer edition is not allowed for that.
       MSSQL_SA_PASSWORD: ${DB_OWNER_PASSWORD}
-    volumes: ["db:/var/opt/mssql"]
+    volumes: ["sqlserver:/var/opt/mssql"]
     networks: [data]
     healthcheck:
       test: /opt/mssql-tools18/bin/sqlcmd -C -b -Q "SELECT 1"
@@ -121,14 +121,14 @@ services:
   backup:
     image: *sql-server
     platform: linux/amd64
-    user: root # SQL Server writes its file into the volume "db"; the script copies it into your folder.
+    user: root # SQL Server writes its file into the volume "sqlserver"; the script copies it into your folder.
     profiles: [backup]
     entrypoint: ["sh", "/scripts/backup.sh"]
     environment: *database-owner
     volumes:
       - ./database:/scripts:ro
       - ./backups:/backups
-      - db:/var/opt/mssql
+      - sqlserver:/var/opt/mssql
     networks: [data]
     depends_on:
       db: { condition: service_healthy }
@@ -140,4 +140,4 @@ networks:
       config: [{ subnet: *web-subnet }]
 
 volumes:
-  db:
+  sqlserver: # Not "db": that volume may still hold the data of the PostgreSQL version.

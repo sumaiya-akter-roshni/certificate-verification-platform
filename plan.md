@@ -1,6 +1,6 @@
 # Build plan
 
-**Date:** 2026-12-22 · **Starts from:** commit `1daa6b2` · **Setup:** decided, see [section 3](#3-decisions)
+**Date:** 2026-12-22 · **Steps 1 to 5 are built** · **Setup:** decided, see [section 3](#3-decisions)
 
 This is the only plan of the project. It says **what to do, in which order, and who does it**. How the finished
 system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
@@ -8,10 +8,10 @@ system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
 ## 1. The short answer
 
 - **Backend:** ASP.NET Core 10 Web API in three tiers. It exists and works; we extend it.
-- **Database:** Microsoft SQL Server. Today it is PostgreSQL, so the database code moves first.
+- **Database:** Microsoft SQL Server 2025. Done.
 - **Hosting:** the API and the database run on MonsterASP.NET.
-- **Frontend:** Next.js, built to static files that the API serves. The public pages are done; the staff pages are
-  still Blazor.
+- **Frontend:** Next.js, built to static files that the API serves. The public and the staff pages are
+  done; Blazor is deleted.
 
 **The assignment comes first.** The teacher asks for a Web API with login, DTOs, a mapper, three tiers, two models
 for each person and a Postman collection. The frontend is optional, and its public part exists already. So the API
@@ -25,10 +25,10 @@ comes first: it is finished and online, together with the public pages, at step 
 | 2 | Authentication and authorization | Met | Nothing |
 | 3 | DTO and mapper | Met | Nothing |
 | 4 | 3-tier architecture | Met | Nothing |
-| 5 | At least 2 models for each person | **Partly** | Steps 4, 5 and 6 |
+| 5 | At least 2 models for each person | **Partly** | Step 6 |
 | 6 | Complete Postman collection | Met | Add every new endpoint |
 | 7 | API documentation in Notion (optional) | Not started | Step 13 |
-| 8 | Frontend that uses the API (optional) | Met | Public pages: Next.js. Staff pages move from Blazor to Next.js in step 10 |
+| 8 | Frontend that uses the API (optional) | Met | Public pages: Next.js. Staff pages: Next.js too |
 
 The proof for each row, with files and test results, is in
 [document 17](docs/17_Assignment_Requirements.md).
@@ -60,7 +60,7 @@ Then each person can explain a complete part of the system.
 | Person (GitHub) | Models | Feature | State |
 |-----------------|--------|---------|-------|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | Built |
-| `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | Tables exist, features are steps 4 and 5 |
+| `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built** |
 | `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Tables exist, feature is step 6 |
 
 "Tables exist" means that the model class and its table are there. The endpoint, handler, DTO and mapper are not.
@@ -121,11 +121,11 @@ Step 9 is small and needs only step 1, so it can be done at any time.
 
 **Suggested owner:** `sumaiya-akter-roshni`
 
-- [ ] GitHub Actions: build, all tests, secret scan (gitleaks) and vulnerable packages on every pull request. Show
+- [x] GitHub Actions: build, all tests, secret scan (gitleaks) and vulnerable packages on every pull request. Show
       the test coverage; the SRS asks for 80 %.
-- [ ] A new test: no endpoint uses `CertVerify.Infrastructure`. Today that rule for tier 1 is kept, but not tested.
-- [ ] The same for `web/`: `npm ci`, type check, build, browser tests and `npm audit`, with Node.js 24.
-- [ ] `.gitignore`: add `.env*` with the exception `!.env.example`.
+- [x] A new test: no endpoint uses `CertVerify.Infrastructure`. Today that rule for tier 1 is kept, but not tested.
+- [x] The same for `web/`: `npm ci`, type check, build, browser tests and `npm audit`, with Node.js 24.
+- [x] `.gitignore`: add `.env*` with the exception `!.env.example`.
 - [ ] Decide what happens with the open pull requests, see [section 7](#7-open-pull-requests). Close #29: Docker Compose
       exists, and Redis, MinIO and Seq are not needed.
 
@@ -136,17 +136,17 @@ Step 9 is small and needs only step 1, so it can be done at any time.
 **Suggested owner:** `ALPHAMAN-0` · **Design:** [document 15, section
 6](docs/15_Three_Tier_Architecture_Plan.md#6-tier-3-from-postgresql-to-sql-server)
 
-- [ ] **Program:** change the files listed in that section. In the trial they were 16, 11 of them in
+- [x] **Program:** change the files listed in that section. In the trial they were 16, 11 of them in
       `src/CertVerify.Infrastructure`. Delete the old migrations and make a new first one.
-- [ ] **Ledger tables:** `LedgerEntries`, `LedgerChecks` and `AuditLogs` are append-only.
-- [ ] **Tests:** `ApiFactory.cs` and `PostgresFixture.cs` start a SQL Server container. Some tests change or delete
+- [x] **Ledger tables:** `LedgerEntries`, `LedgerChecks` and `AuditLogs` are append-only.
+- [x] **Tests:** `ApiFactory.cs` and `DatabaseFixture.cs` start a SQL Server container. Some tests change or delete
       ledger rows on purpose, and SQL Server now refuses that. Test each changed column in `CertVerify.Domain.Tests`,
       where no database is needed. For the other cases, `TamperAsync` replaces the whole table with a normal one, as a
       real attacker would have to.
-- [ ] **Docker:** SQL Server in `deploy/docker-compose.yml`; change `create-app-user.sh` and `setup.sh`. `setup.sh`
+- [x] **Docker:** SQL Server in `deploy/docker-compose.yml`; change `create-app-user.sh` and `setup.sh`. `setup.sh`
       makes demo accounts only when asked (R-13).
-- [ ] **Backup:** replace `backup.sh`, `restore.sh` and `BackupRestoreTests` with an export through `sqlpackage`.
-- [ ] **Documents, in the same pull request:** README ("Run locally"), CONTRIBUTING, RUNBOOK, the ERD, documents 03, 10
+- [x] **Backup:** `backup.sh`, `restore.sh` and `BackupRestoreTests` work with SQL Server. An export through `sqlpackage` is only for MonsterASP.NET (step 8).
+- [ ] **Documents** (all done, except arc42, C4 and the RTM): README ("Run locally"), CONTRIBUTING, RUNBOOK, the ERD, documents 03, 10
       and 12, arc42, C4 and the [RTM](docs/05-rtm/README.md).
 
 **Tried on 2026-12-22:** the SQL Server 2025 container also starts on a Mac with an Apple chip (with
@@ -162,12 +162,12 @@ These are the safety gaps in today's code. They must be closed before anything i
 never change after real data exists. Until step 8 there is none, so put these table changes into the first migration of
 step 2 and create the development databases again.
 
-- [ ] **3a Ledger** (`sumaiya-akter-roshni`): the hash covers **every** column: format label, number, event type,
+- [x] **3a Ledger** (`sumaiya-akter-roshni`): the hash covers **every** column: format label, number, event type,
       certificate, time and both hashes. At most one `Issued` and one `Revoked` entry for each certificate.
       Compare with the ledger in every public check, not only at night. Closes R-02 and R-17.
-- [ ] **3b Audit log** (`ALPHAMAN-0`): the log keeps which private field changed, not its old and new value. A test
+- [x] **3b Audit log** (`ALPHAMAN-0`): the log keeps which private field changed, not its old and new value. A test
       proves that a row cannot be changed or deleted. Closes R-03 and R-11.
-- [ ] **3c Keys** (`sumaiya-akter-roshni`): trust a key only when its fingerprint is in the setting
+- [x] **3c Keys** (`sumaiya-akter-roshni`): trust a key only when its fingerprint is in the setting
       `Signing:TrustedFingerprints`, outside the database. Closes R-01.
 - [ ] **3d Institute name** (Q4): sign it too, or write in arc42 that the team accepts R-12.
 
@@ -181,11 +181,11 @@ it → **Tampered**; set a revoked certificate back to Issued → the public che
 
 **Owner:** `ALPHAMAN-0` · **Model:** `Revocation`
 
-- [ ] `POST /api/v1/certificates/{id}/revoke` for Approvers. The request holds the reason and, as confirmation, the
+- [x] `POST /api/v1/certificates/{id}/revoke` for Approvers. The request holds the reason and, as confirmation, the
       certificate number.
-- [ ] One transaction: revocation row, new status, ledger entry, audit entry. It can never be undone.
-- [ ] The public answer is **Revoked** with the date. It never shows the reason.
-- [ ] Postman: revoke; revoke twice; wrong role; verify afterwards.
+- [x] One transaction: revocation row, new status, ledger entry, audit entry. It can never be undone.
+- [x] The public answer is **Revoked** with the date. It never shows the reason.
+- [x] Postman: revoke; revoke twice; wrong role; verify afterwards.
 
 **Tests first:** a draft cannot be revoked; two people revoke at once → one succeeds; QR, number and roll search all
 say Revoked.
@@ -196,12 +196,12 @@ say Revoked.
 
 **Owner:** `ALPHAMAN-0` · **Model:** `AuditLog`
 
-- [ ] `GET /api/v1/audit-logs` for Auditor and Super Admin: filter by user, action, dates and certificate; paged;
+- [x] `GET /api/v1/audit-logs` for Auditor and Super Admin: filter by user, action, dates and certificate; paged;
       read-only.
-- [ ] `GET /api/v1/audit-logs.csv` with the same filters. Cells that start with `=`, `+`, `-` or `@` are made harmless.
-- [ ] `GET /api/v1/certificates/{id}/history`: who did what and when, from audit log and ledger.
-- [ ] Write downloads of QR and PDF to the log, as the proposal asks.
-- [ ] Postman: list, each filter, export, wrong role.
+- [x] `GET /api/v1/audit-logs.csv` with the same filters. Cells that start with `=`, `+`, `-` or `@` are made harmless.
+- [x] `GET /api/v1/certificates/{id}/history`: who did what and when, from audit log and ledger.
+- [x] Write downloads of QR and PDF to the log, as the proposal asks.
+- [x] Postman: list, each filter, export, wrong role.
 
 **Tests first:** an Issuer gets `403`; no private value in any answer; the filters work together.
 **Done when:** FR-24 is Implemented in the RTM.
@@ -248,7 +248,7 @@ Today Nginx hides the staff endpoints. On MonsterASP.NET everyone can reach them
 - [ ] The Board's public keys are published at `/.well-known/certificate-keys` (FR-29, a "Must" in the SRS). Add this
       address to `NotPages` in `StaticSite.cs`. Otherwise the "Page not found" page answers instead. Most tests
       run without the pages and would not notice, so test it with them, as `StaticSiteTests` does.
-- [ ] `/health` also asks the database. The PDF prints Bangla names (R-18, R-19).
+- [ ] `/health` also asks the database. The PDF prints Bangla names already (R-18, R-19).
 - [ ] The end of the ledger is published at a public address ([ADR-0012](docs/adr/0012-publish-ledger-head.md)).
 - [ ] The first-login gap: until 2FA is set up, the password alone is enough. Log in to every account once, before
       the address is shared.
@@ -291,7 +291,7 @@ pages. The page sends the whole QR link, so a changed QR code shows Tampered (cl
 Still to do:
 
 - [ ] Home page: introduction, "How it works" and a link to the staff login (FR-28). Use the texts of #53 and #54.
-- [ ] Delete the old Blazor `PublicPortal` and its tests. Nothing uses it any more.
+- [x] Delete the old Blazor `PublicPortal` and its tests. Nothing uses it any more.
 - [ ] The OpenAPI description also lists the error answers, so the pages can rely on them (R-14).
 - [ ] Try the pages in Edge, Firefox and Safari. Until now they were only tried in Chrome.
 
@@ -302,12 +302,12 @@ Still to do:
 
 Each person builds the pages for their own models.
 
-- [ ] Login with 2FA. The access token stays in memory only, and only one tab renews it at a time.
-- [ ] `sumaiya-akter-roshni`: list, new draft, details, approval queue, ledger panel.
+- [x] Login with 2FA. The access token stays in memory only, and only one tab renews it at a time.
+- [x] `sumaiya-akter-roshni`: list, new draft, details, approval queue, ledger panel.
 - [ ] `ALPHAMAN-0`: revoke with confirmation, audit log with filters and export, history.
 - [ ] `tithi584`: upload, preview, import, batch approval.
-- [ ] The menu shows only pages that exist (R-15).
-- [ ] Delete `AdminPortal` and `CertVerify.Portals.Tests`, also from `deploy/`, after browser tests cover the same cases.
+- [x] The menu shows only pages that exist (R-15).
+- [x] Delete `AdminPortal` and `CertVerify.Portals.Tests`, also from `deploy/`, after browser tests cover the same cases.
 
 **Done when:** no `.razor` file is left, and Playwright can log in, create, approve, verify and revoke.
 **Depends on:** 8 and 9.

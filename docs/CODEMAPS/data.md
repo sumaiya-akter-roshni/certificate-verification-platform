@@ -2,7 +2,7 @@
 
 # Data codemap
 
-PostgreSQL 16 through EF Core 10. Context: `src/CertVerify.Infrastructure/Persistence/CertVerifyDbContext.cs`. 21 tables. Names are PascalCase, so put them in double quotes in SQL.
+SQL Server 2025 through EF Core 10. Context: `src/CertVerify.Infrastructure/Persistence/CertVerifyDbContext.cs`. 21 tables.
 
 ## Tables
 
@@ -20,7 +20,7 @@ BulkUploads --< BulkUploadRowErrors
 Alone: CertificateNumberCounters (last number per year), LedgerChecks, MerkleRoots
 ```
 
-No code writes these tables yet: `BulkUploads`, `BulkUploadRowErrors`, `MerkleRoots`, `Revocations`.
+No code writes these tables yet: `BulkUploads`, `BulkUploadRowErrors`, `MerkleRoots`.
 
 ## Rules inside the database
 
@@ -30,26 +30,26 @@ No code writes these tables yet: `BulkUploads`, `BulkUploadRowErrors`, `MerkleRo
 | R2 approver is not the creator | check | `CK_Certificates_ApproverIsNotCreator` |
 | R3 GPA from 0 to 5 | check | `CK_Certificates_GpaRange` |
 | R4 issued means signed | check | `CK_Certificates_IssuedHasSignature` |
-| R5 issued rows cannot change | trigger | `certificates_guard_issued` |
-| R6 ledger is append-only | triggers | `ledger_entries_append_only`, `ledger_checks_append_only`, and `..._no_truncate` |
+| R5 issued rows cannot change | trigger | `Certificates_GuardIssued` |
+| R6 ledger and audit log are append-only | SQL Server ledger tables | `LedgerEntries`, `LedgerChecks`, `AuditLogs` |
 | R7 one active signing key | filtered unique index | `IX_SigningKeys_OneActive` |
 | R8 one revocation per certificate | unique index | `IX_Revocations_CertificateId` |
 
-In the Docker set-up the application logs in as a member of the role `certverify_app`. It cannot update or delete rows of `LedgerEntries` or `LedgerChecks`.
+In the Docker set-up the application logs in as a member of the role `certverify_app`. It cannot change tables or triggers. Rows of the three append-only tables can be changed by nobody, not even the owner of the database.
 
-## PostgreSQL-only parts
+## SQL Server-only parts
 
-- Trigger and role scripts: `Persistence/DatabaseScripts.cs`
-- `pg_advisory_xact_lock`: `Ledger/LedgerWriter.cs`
-- `INSERT ... ON CONFLICT ... RETURNING`: `Certificates/CertificateNumbers.cs`
-- Error code 23505: `Persistence/SaveChangesExtensions.cs`
-- `ILike`: `MasterData/MasterDataReader.cs`
-- Column types `xmin` (row version), `jsonb`, `inet`
+- Trigger, append-only tables and role: `Persistence/DatabaseScripts.cs`
+- `sp_getapplock`: `Ledger/LedgerWriter.cs`
+- `MERGE ... WITH (HOLDLOCK) ... OUTPUT`: `Certificates/CertificateNumbers.cs`
+- Error numbers 2601 and 2627: `Persistence/SaveChangesExtensions.cs`
+- Snapshot isolation for the ledger check: `Ledger/LedgerChecks.cs`
+- Column type `rowversion`, and a binary collation for the QR token: `Persistence/Configurations/CertificateConfiguration.cs`
 
 ## Migrations (`src/CertVerify.Infrastructure/Persistence/Migrations/`)
 
-1. `20261217160645_InitialSchema`: all tables, triggers, role
-2. `20261218091608_LedgerChecks`: results of the nightly check
+1. `20261221192949_InitialSchema`: all tables, the trigger, the append-only tables, the role
+2. `20261221192952_AllowSnapshots`: switches snapshot isolation on
 
 Start data (`Persistence/SeedData.cs`): 4 roles, 6 exams (SSC and HSC, 2024 to 2026), 4 sample institutions.
 
