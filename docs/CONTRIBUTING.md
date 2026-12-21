@@ -85,6 +85,7 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | `Jwt:StepTokenMinutes` | no | 5 | Time between the password and the code |
 | `Signing:PrivateKeyPem` | outside Development, **secret** | Development makes its own key | The Board's ECDSA P-256 key |
 | `Signing:Kid` | no | made from the key | Name of that key |
+| `Signing:TrustedFingerprints` | after a key change | empty: only the API's own key is trusted | SHA-256 fingerprints of the Board's older keys, separated by commas ([runbook, section 6](RUNBOOK.md#6-the-signing-key-may-be-in-the-wrong-hands)) |
 | `Verification:PublicBaseUrl` | when deployed | `https://verify.example` | Start of every QR link |
 | `Verification:IpHashKey` | no, **secret** | none: no IP hash is stored | Key for hashing visitors' addresses |
 | `Email:Host` | no | empty: email is off | Mail server for the ledger alarm |

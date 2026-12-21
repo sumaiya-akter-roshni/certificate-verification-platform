@@ -57,6 +57,21 @@ public class DownloadTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
     }
 
+    [Theory]
+    [InlineData("মোছাঃ সুমাইয়া আক্তার")]
+    [InlineData("মো. রফিকুল ইসলাম (Rafiqul Islam)")]
+    [InlineData("শ্রীকৃষ্ণ চন্দ্র ক্ষত্রিয় ১২")]
+    [InlineData("র\u200D্যাবেয়া খাতুন উদ্\u200Cদিন")] // invisible joiners, as Bangla keyboards type them
+    public async Task A_name_in_Bangla_gives_a_PDF(string name)
+    {
+        var (issuer, _, id, _) = await IssuedAsync(Draft(studentName: name));
+
+        var response = await issuer.GetAsync($"/api/v1/certificates/{id}/certificate.pdf");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("%PDF"u8.ToArray(), (await response.Content.ReadAsByteArrayAsync())[..4]);
+    }
+
     [Fact]
     public async Task The_QR_holds_the_verify_link_and_a_JWS_that_checks_with_the_Board_key()
     {

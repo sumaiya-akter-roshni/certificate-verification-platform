@@ -33,7 +33,7 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 
 ## Licences to watch
 
-- **QuestPDF**: the Community licence is set in `Documents/CertificatePdf.cs`.
+- **QuestPDF**: the Community licence is set in `Documents/CertificatePdf.cs`. English text uses its own font, Lato. Bangla text uses Noto Sans Bengali (SIL Open Font License), stored in `Documents/Fonts/`.
 - **AutoMapper**: works without a key and logs a warning. A key goes into the environment variable `AUTOMAPPER_LICENSE_KEY`.
 - Free use has conditions for both. See [document 14](../14_Solution_Research.md) before real use by the Board.
 

@@ -30,6 +30,8 @@ public static class SigningKeyRegistration
             throw new InvalidOperationException($"Key ID {localKey.Kid} is already used by a different public key. Choose another Signing:Kid.");
         }
 
+        await WarnAboutUntrustedKeysAsync(db, provider.GetRequiredService<TrustedKeys>(), logger, cancellationToken);
+
         var otherActive = await db.SigningKeys.Where(k => k.Status == SigningKeyStatus.Active && k.Kid != localKey.Kid).ToListAsync(cancellationToken);
         if (otherActive.Count > 0 && !environment.IsDevelopment())
         {
@@ -70,5 +72,24 @@ public static class SigningKeyRegistration
         }
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>After a key change, a forgotten setting would show every older certificate as Tampered.</summary>
+    private static async Task WarnAboutUntrustedKeysAsync(CertVerifyDbContext db, TrustedKeys trustedKeys, ILogger logger, CancellationToken cancellationToken)
+    {
+        var keys = await db.SigningKeys.AsNoTracking()
+            .Where(k => k.Status != SigningKeyStatus.Compromised)
+            .Select(k => new { k.Kid, k.PublicKeyPem })
+            .ToListAsync(cancellationToken);
+        foreach (var key in keys)
+        {
+            using var trusted = trustedKeys.Import(key.PublicKeyPem);
+            if (trusted is null)
+            {
+                logger.LogWarning(
+                    "Signing key {Kid} is in the database but not trusted, so its certificates show Tampered. If it is an older key of the Board, add its fingerprint to Signing:TrustedFingerprints (docs/RUNBOOK.md). If nobody knows it, someone added it.",
+                    key.Kid);
+            }
+        }
     }
 }

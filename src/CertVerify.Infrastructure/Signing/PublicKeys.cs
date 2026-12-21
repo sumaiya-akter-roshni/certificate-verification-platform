@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CertVerify.Infrastructure.Signing;
 
-internal sealed class PublicKeys(CertVerifyDbContext db) : IPublicKeys
+internal sealed class PublicKeys(CertVerifyDbContext db, TrustedKeys trustedKeys) : IPublicKeys
 {
     public async Task<ECDsa?> FindTrustedAsync(string kid, CancellationToken cancellationToken = default)
     {
@@ -14,13 +14,6 @@ internal sealed class PublicKeys(CertVerifyDbContext db) : IPublicKeys
             .Where(k => k.Kid == kid && k.Status != SigningKeyStatus.Compromised)
             .Select(k => k.PublicKeyPem)
             .SingleOrDefaultAsync(cancellationToken);
-        if (pem is null)
-        {
-            return null;
-        }
-
-        var key = ECDsa.Create();
-        key.ImportFromPem(pem);
-        return key;
+        return pem is null ? null : trustedKeys.Import(pem);
     }
 }
