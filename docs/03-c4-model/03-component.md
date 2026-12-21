@@ -1,4 +1,4 @@
-# C4 Level 3: Component, Web API, Admin Portal, Public Portal and Worker
+# C4 Level 3: Component, Web API, Admin Portal, Public Site and Worker
 
 The main parts inside each container. For developers. No component diagram for the Database: its
 structure is in [Level 4](04-code.md) and `docs/02_Database_Design_ERD.md`.
@@ -8,7 +8,7 @@ structure is in [Level 4](04-code.md) and `docs/02_Database_Design_ERD.md`.
 ```mermaid
 flowchart TB
     adminportal["<b>Admin Portal</b><br/>[Container: Blazor]"]
-    publicportal["<b>Public Portal</b><br/>[Container: Blazor]"]
+    publicsite["<b>Public Site</b><br/>[Container: Next.js]"]
     subgraph apiBoundary ["Web API [Container]"]
         authep["<b>Auth Endpoints</b><br/>[Component: minimal API]<br/>Login, 2FA, refresh, logout, me"]
         certep["<b>Certificate Endpoints</b><br/>[Component: minimal API]<br/>Drafts, approval, QR and PDF"]
@@ -27,7 +27,7 @@ flowchart TB
     adminportal -->|"Signs staff in<br/>[JSON/HTTPS]"| authep
     adminportal -->|"Manages certificates<br/>[JSON/HTTPS]"| certep
     adminportal -->|"Shows ledger state<br/>[JSON/HTTPS]"| ledgerep
-    publicportal -->|"Verifies<br/>[JSON/HTTPS]"| verifyep
+    publicsite -->|"Verifies<br/>[JSON/HTTPS]"| verifyep
     authep -->|"Delegates to"| authsvc
     certep -->|"Delegates to"| handlers
     ledgerep -->|"Runs checks in"| ledger
@@ -47,7 +47,7 @@ flowchart TB
     classDef c4container fill:#438dd5,stroke:#2e6295,color:#ffffff
     classDef c4component fill:#85bbf0,stroke:#5d82a8,color:#000000
     classDef c4external fill:#999999,stroke:#6b6b6b,color:#ffffff
-    class adminportal,publicportal,db c4container
+    class adminportal,publicsite,db c4container
     class authep,certep,ledgerep,verifyep,authsvc,handlers,verifyuc,ledger,verif,signer,persist c4component
     style apiBoundary fill:none,stroke:#444444,stroke-dasharray:5 5
 ```
@@ -68,8 +68,9 @@ flowchart TB
 | Signing Service | Component | `src/CertVerify.Infrastructure/Signing/` | Holds the private key in the process and signs |
 | Persistence | Component | `src/CertVerify.Infrastructure/Persistence/` | DbContext, mappings, migrations, triggers |
 
-Exam and institution lists come from `src/CertVerify.Api/MasterData/MasterDataEndpoints.cs`; they are
-left out of the diagram to keep it readable.
+Exam and institution lists come from `src/CertVerify.Api/MasterData/MasterDataEndpoints.cs`, and the files
+of the Public Site are sent by `src/CertVerify.Api/Site/StaticSite.cs`. Both are left out of the diagram
+to keep it readable.
 
 ### Relationships
 
@@ -132,11 +133,11 @@ flowchart TB
 | Token Refresher | Web API | `POST /api/v1/auth/refresh` when under one minute is left | JSON over HTTPS |
 | Staff API Client | Web API | Staff endpoints with a bearer token | JSON over HTTPS |
 
-## Public Portal
+## Public Site
 
-No diagram: it has two pages and one client. `src/CertVerify.PublicPortal/Components/Pages/Home.razor`
-shows the search forms, `src/CertVerify.PublicPortal/Components/Pages/Verify/VerifyResultPage.razor`
-answers the QR link, and `src/CertVerify.PublicPortal/Api/VerifyApi.cs` calls the Web API.
+No diagram: it has two pages and one client. `web/app/page.tsx` shows the search forms, `web/app/v/page.tsx`
+answers the QR link, and `web/lib/api.ts` calls the Web API. Both pages show the answer with
+`web/components/verify-result.tsx`.
 
 ## Worker
 

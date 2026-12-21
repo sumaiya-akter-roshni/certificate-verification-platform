@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 16 — Every module of the original proposal: what became of it, and where it is in the code
-**Based on:** original project proposal (version 1.0, 02/06/2026), sections 7.1 to 7.17; [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md); the code on `main` on 21 December 2026 (commit `e35dbdd`)
+**Based on:** original project proposal (version 1.0, 02/06/2026), sections 7.1 to 7.17; [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md); the code on `main` on 22 December 2026 (commit `1daa6b2`)
 
 ---
 
@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's Blazor pages. In the [plan](../plan.md), steps 9 and 10 build these pages again in Next.js; steps 4 to 6, 11 and 12 build what is **Open**.
+- "Done" describes today's pages: Next.js for the public, Blazor for the staff. In the [plan](../plan.md), step 10 builds the staff pages again in Next.js; steps 4 to 6, 9, 11 and 12 build what is **Open** or has no story.
 - The proposal itself is kept outside the repository.
 
 ---
@@ -53,10 +53,10 @@
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Check by certificate number or by exam details | **Done** | `PublicPortal/Components/Pages/Home.razor` | FR-VER-02, [#16] |
+| Check by certificate number or by exam details | **Done** | `web/components/verify-forms.tsx` | FR-VER-02, [#16] |
 | Call to scan the QR code | **Partly** | One sentence points to the phone camera. The page has no upload and no scanner | FR-VER-05, no story |
-| Introduction, "How it works", trust, mobile app | **No story** | Open pull request [#54] adds a landing page and `/how-it-works` | FR-LAND-01, FR-LAND-02 |
-| Link to the staff login | **No story** | Open pull request [#53] adds it | FR-LAND-03 |
+| Introduction, "How it works", trust, mobile app | **No story** | Step 9 of the [plan](../plan.md). Pull request [#54] has the texts | FR-LAND-01, FR-LAND-02 |
+| Link to the staff login | **No story** | Step 9 of the [plan](../plan.md). Pull request [#53] has the layout | FR-LAND-03 |
 
 ### 7.2 Admin / Issuer portal
 
@@ -140,7 +140,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Page behind the QR link | **Done** | `PublicPortal/Components/Pages/Verify/VerifyResultPage.razor` | FR-VER-01, [#15] |
+| Page behind the QR link | **Done** | `web/app/v/page.tsx` | FR-VER-01, [#15] |
 | Form for details | **Done** | Number, or exam, year, roll and registration number | FR-VER-02, [#16] |
 | "Board" as a field | **Not needed** | Only one Board uses the platform | |
 | Check of token, record and proof | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs` | FR-VER-03, [#15], [#17] |
@@ -213,7 +213,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 283 test cases in six projects, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Rules, API, database, security, the four results | **Done** | 296 test cases in six .NET projects and 11 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
 | Run on every change | **Open** | By hand today. [#30] |
 | Browsers, phones, screen sizes | **Open** | By hand today. No story |
 

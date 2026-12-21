@@ -4,20 +4,22 @@ How the code is divided and what each part owns.
 
 ## Level 1: the whole system
 
-Two web apps call one API. The API and the Worker share the same inner layers and the same
+Two sites call one API, and the API also sends the files of the public one. The API and the Worker share the same inner layers and the same
 database. Diagram: [C4 Level 2](../03-c4-model/02-container.md).
 
 | Building block | Responsibility | Source path |
 |----------------|----------------|-------------|
 | Web API | HTTP endpoints, roles, rate limits, error answers | `src/CertVerify.Api/` |
 | Admin Portal | Staff screens and session | `src/CertVerify.AdminPortal/` |
-| Public Portal | Verification pages | `src/CertVerify.PublicPortal/` |
+| Public Site | Verification pages, Next.js static files | `web/`, sent by `src/CertVerify.Api/Site/StaticSite.cs` |
 | Worker | Nightly ledger check | `src/CertVerify.Worker/` |
 | Application layer | One handler per use case, validators, interfaces | `src/CertVerify.Application/` |
 | Domain layer | Entities, status values, hash-chain rules | `src/CertVerify.Domain/` |
 | Infrastructure layer | EF Core, Identity, signing, PDF, QR, email | `src/CertVerify.Infrastructure/` |
 | Verification Library | Canonical JSON, JWS and private digest | `src/CertVerify.Verification/` |
 | Web defaults | Security headers, proxy trust, visitor IP forwarding | `src/CertVerify.WebDefaults/` |
+
+The old Blazor `src/CertVerify.PublicPortal/` is still in the solution, but nothing uses it.
 
 Dependencies point inwards: Api and Worker → Infrastructure → Application → Domain and
 Verification.

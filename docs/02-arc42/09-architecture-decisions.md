@@ -18,7 +18,8 @@ The significant decisions, each with its options and consequences.
 | [0012](../adr/0012-publish-ledger-head.md) | Publish the end of the ledger every night, outside the database | accepted | 2026-12-22 |
 | [0013](../adr/0013-jwt-refresh-tokens-and-2fa.md) | Short JWT, refresh tokens that work once, and 2FA for all staff | accepted | 2026-12-17 |
 
-0009 to 0012 are decided but not built: the code still uses PostgreSQL, Blazor and Docker Compose. The steps are in
+0009, 0011 and 0012 are decided but not built: the code still uses PostgreSQL and Docker Compose. 0010 is built for
+the public pages; the staff site is still Blazor. The steps are in
 [plan.md](../../plan.md).
 
 **Evidence:** `docs/00_Changes_From_Proposal.md`, `docs/03_System_Architecture.md`

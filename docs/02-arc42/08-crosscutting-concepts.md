@@ -62,10 +62,11 @@ Source: `src/CertVerify.Application/PublicVerify/VerificationAnswer.cs`.
 
 ## Web security
 
-All three web processes send the same security headers, including on errors: a Content Security
-Policy with a nonce, HSTS, no framing and no referrer. Forwarded headers are believed only from
-known networks. Portal forms carry antiforgery tokens. The API has no CORS.
-Source: `src/CertVerify.WebDefaults/`.
+The Web API and the Admin Portal send the same security headers, including on errors: a Content Security
+Policy, HSTS, no framing and no referrer. Blazor pages allow their scripts by a nonce; the stored Next.js
+pages allow them by hash. Forwarded headers are believed only from known networks. Forms of the Admin
+Portal carry antiforgery tokens. The API has no CORS, because the public pages have the same address.
+Source: `src/CertVerify.WebDefaults/`, `src/CertVerify.Api/Site/StaticSite.cs`.
 
 ## Rate limiting
 
@@ -94,8 +95,9 @@ Source: `src/CertVerify.Application/Common/BoardCalendar.cs`.
 ## Testing approach
 
 Unit tests cover the Domain, Application and Verification projects. Database and API tests run
-against a real PostgreSQL in Docker. Portal tests start each portal in production mode with a fake
-API. There are no browser tests, load tests or coverage reports yet.
-Source: `tests/`.
+against a real PostgreSQL in Docker. Portal tests start each Blazor portal in production mode with a fake
+API. Playwright tests the public pages in Chrome with made-up answers. There are no load tests or
+coverage reports yet.
+Source: `tests/`, `web/tests/`.
 
 **Evidence:** `src/`, `tests/`, `docs/09_Security_Checklist.md`

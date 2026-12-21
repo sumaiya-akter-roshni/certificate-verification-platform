@@ -1,7 +1,7 @@
 # ADR-0010: Next.js, built to static files that the API serves
 
 **Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
-**Status:** accepted
+**Status:** accepted. The public pages are built ([#56](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/56)); the staff pages follow in step 10 of the [plan](../../plan.md)
 **Replaces:** [ADR-0005](0005-use-blazor.md)
 **Deciders:** project team. The [assignment](../17_Assignment_Requirements.md) allows any frontend framework, so TypeScript is fine.
 
@@ -25,7 +25,7 @@ The folder `web/` holds one Next.js app in TypeScript with Tailwind CSS, for the
 ### Next.js with its own Node.js server
 - **Pros:** every Next.js feature works, and the login tokens never reach the browser.
 - **Cons:** a second program that needs memory and a second website.
-- **Why not:** it does not fit in the free plan. On an own server with Docker, it is the safer choice. Pull request [#56](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/56) has such a site for the public pages; its pages and styles can be reused.
+- **Why not:** it does not fit in the free plan. On an own server with Docker, it is the safer choice.
 
 ### Next.js on another host, for example Vercel
 - **Pros:** free, and made for Next.js.
@@ -36,12 +36,12 @@ The folder `web/` holds one Next.js app in TypeScript with Tailwind CSS, for the
 
 **Easier**
 - One program to deploy, and the login cookie keeps working, because pages and API have the same address.
-- The page behind a QR link can read the signed data after the `#` and have it checked. Today's page does not, so a changed QR code is not noticed there.
+- The page behind a QR link can read the signed data after the `#` and have it checked. The old Blazor page could not, so a changed QR code was not noticed there.
 
 **Harder**
 - Two languages in the project.
 - Some Next.js features do not work in static files: server actions, its own redirects and headers, and image optimisation. The address `/v/<token>` needs a rule in the API.
-- The 8 pages and the 40 portal tests must be made again.
+- The staff pages and their tests must be made again.
 
 **Risks**
 - The staff endpoints become reachable from the internet; today Nginx opens only the public ones. Login, 2FA, roles and rate limits then stand alone, so they need a review before the release.

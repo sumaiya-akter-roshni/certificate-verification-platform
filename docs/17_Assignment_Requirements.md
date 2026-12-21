@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 17 — What the teacher asks for, and where to find it
-**Checked on:** 22 December 2026, code at commit `e35dbdd`
+**Checked on:** 22 December 2026, code at commit `1daa6b2`
 
 ---
 
@@ -17,15 +17,15 @@
 | R1 | Each user must have at least 2 models | **Partly** | 16 models exist. Two of three people still have to build the features of theirs (section 6) |
 | R2 | A complete Postman collection | **Met** | 36 requests for all 25 endpoints. Run on 22 December 2026: 64 checks, 0 failed (section 7) |
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
-| R4 | A frontend with any framework that uses the API (optional) | **Works in Blazor** | Next.js is planned (section 8) |
+| R4 | A frontend with any framework that uses the API (optional) | **Met** | Public pages in Next.js (`web/`), staff pages in Blazor (section 8) |
 
-All 283 automated tests passed on the same commit (`dotnet test CertVerify.sln`, Docker must run). What is left, and who does it, is in [plan.md](../plan.md).
+All 296 .NET tests passed on the same commit (`dotnet test CertVerify.sln`, Docker must run), and all 11 browser tests of the public pages, in Chromium. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 
 ## 2. Web API
 
-`src/CertVerify.Api` is an ASP.NET Core 10 Web API. It answers with JSON and has no pages of its own.
+`src/CertVerify.Api` is an ASP.NET Core 10 Web API. It answers with JSON. It also sends the files of the public website, which then calls the API like any other client.
 
 | Group | Endpoints | What it does |
 |---|---|---|
@@ -87,7 +87,7 @@ Tests: `tests/CertVerify.Application.Tests/Mapping/MappingTests.cs`.
 
 ```mermaid
 flowchart TB
-    client["<b>Client</b><br/>Postman or a website"]
+    client["<b>Client</b><br/>Next.js pages, staff site<br/>or Postman"]
     subgraph t1["Tier 1: Presentation"]
         api["<b>CertVerify.Api</b><br/>endpoints, login, roles, DTOs"]
     end
@@ -130,7 +130,7 @@ We read "each user" as **each member of the team**.
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Open.** The tables exist and the audit log is written. No endpoint yet: [plan, steps 4 and 5](../plan.md#step-4-revoke-a-certificate-22-18) |
 | `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Open.** The tables exist. No endpoint yet: [plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14) |
 
-**This is the one required point that is not finished.** All code merged until 22 December 2026 comes from one account. A model counts for a person when they built it: endpoint, handler, DTO, mapper, data access, tests and Postman requests, committed from their own account.
+**This is the one required point that is not finished.** All program code merged until 22 December 2026 comes from one account. A model counts for a person when they built it: endpoint, handler, DTO, mapper, data access, tests and Postman requests, committed from their own account.
 
 If the teacher means each **login role** instead, three of the four roles already work with two or more models. The Super Admin gets the second one, the staff accounts, in step 11 of the plan:
 
@@ -169,7 +169,14 @@ The run used a new, empty database and the command line runner `newman`. A test,
 
 **API documentation in Notion.** Not started. Make one page for each group of section 2. Copy the tables from [document 05](05_API_Design.md), add one example request and answer from Postman, and share the page with the teacher. Never copy a password, a token or a 2FA key.
 
-**Frontend.** Two Blazor sites use the API today. The assignment allows any frontend framework, so TypeScript is fine, and the plan replaces them with Next.js ([steps 9 and 10](../plan.md#step-9-nextjs-public-pages)). The older rule in [document 01](01_SRS_and_User_Stories.md), section 2.4, ".NET 10 and C#", still holds for the API.
+**Frontend.** Done, in two parts:
+
+| Site | Framework | Folder | State |
+|---|---|---|---|
+| Public: check a certificate, open a QR link | Next.js, TypeScript, Tailwind CSS | `web/` | Built. Calls `/api/v1/public` from the browser |
+| Staff: login, drafts, approval, ledger | Blazor | `src/CertVerify.AdminPortal` | Built. Moves to Next.js in [step 10](../plan.md#step-10-nextjs-staff-pages) |
+
+The assignment allows any frontend framework, so TypeScript is fine. The older rule in [document 01](01_SRS_and_User_Stories.md), section 2.4, ".NET 10 and C#", still holds for the API.
 
 ---
 
@@ -183,6 +190,6 @@ About ten minutes, in this order:
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."
 5. **DTO:** show the model `Certificate` and the public answer. The date of birth is missing in the answer.
 6. **Approve** as another person. Then try to approve twice (`409`).
-7. **Verify** without login: Authentic. Then a number that does not exist: Invalid.
+7. **Verify** without login, on the Next.js page: scan the QR code, Authentic. Then a number that does not exist: Invalid.
 8. **Own models:** each person shows theirs, from the endpoint to the table.
 9. **Run the whole collection:** all green.

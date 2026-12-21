@@ -37,15 +37,19 @@ server {
     http2 on;
     server_name ${PUBLIC_HOST};
 
-    # The mobile app checks certificates here. The staff API stays inside.
-    location /api/v1/public/ {
-        set $api api:8080;
+    set $api api:8080;
+
+    # The API also sends the pages of the public site.
+    location / {
         proxy_pass http://$api;
     }
 
-    location / {
-        set $public public:8080;
-        proxy_pass http://$public;
+    # The pages and the mobile app check certificates here. The staff API stays inside.
+    location ^~ /api/v1/public/ {
+        proxy_pass http://$api;
+    }
+    location ~* ^/(api|health|swagger|openapi)(/|$) {
+        return 404;
     }
 }
 

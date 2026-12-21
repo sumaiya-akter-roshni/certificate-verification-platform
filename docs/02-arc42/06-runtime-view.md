@@ -47,12 +47,12 @@ A Verifier opens a QR link or types details. The order of the checks is fixed.
 sequenceDiagram
     autonumber
     actor V as Verifier
-    participant P as Public Portal
+    participant P as Public Site (browser)
     participant API as Web API
     participant DB as Database
     V->>P: Open the QR link
-    P->>API: GET /api/v1/public/verify/{token}
-    API->>API: Rate limit per visitor IP
+    P->>API: POST /api/v1/public/verify/qr with the whole link
+    API->>API: Rate limit per visitor IP, check the signature of the link
     API->>DB: Find the certificate, exam and institution
     alt No issued or revoked certificate
         API-->>P: Invalid
@@ -71,6 +71,7 @@ sequenceDiagram
     P-->>V: Result page
 ```
 
+- A link without the signed part is checked by its token, and typed details by their own endpoints.
 - A failed log write does not hide the answer.
 - Answers carry `Cache-Control: no-store`, so a revocation shows at once.
 - The ledger is not read here; only the nightly check compares it.

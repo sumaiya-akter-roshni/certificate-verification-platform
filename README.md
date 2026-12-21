@@ -19,7 +19,8 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 |---|---|
 | API | ASP.NET Core 10, Clean Architecture |
 | Database | PostgreSQL 16, EF Core 10 |
-| Admin and public portals | Blazor |
+| Public site | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
+| Admin portal | Blazor, moves to Next.js next |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
 | Nightly ledger check | .NET `BackgroundService` in `CertVerify.Worker` |
 | Rate limiting | ASP.NET Core rate limiter, in memory |
@@ -28,7 +29,7 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 | Delivery | Docker, Nginx |
 | Planned, not built yet | Mobile app (.NET MAUI), key vault, file storage for bulk upload, GitHub Actions |
 
-**Next:** SQL Server for the database, MonsterASP.NET as host and Next.js for the websites. The steps are in [plan.md](plan.md). The table above is what the code uses today.
+**Next:** SQL Server for the database, MonsterASP.NET as host and Next.js for the staff pages too. The steps are in [plan.md](plan.md). The table above is what the code uses today.
 
 ## Start here
 
@@ -145,12 +146,19 @@ Verification logs store a keyed hash of the visitor's IP, never the IP. Give the
 dotnet user-secrets set "Verification:IpHashKey" "<at least 32 random characters>" --project src/CertVerify.Api
 ```
 
-Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site https://localhost:7171 (a QR link opens https://localhost:7171/v/{token} there):
+Then start the API, the admin portal and the public verify site, each in its own terminal. The admin portal is https://localhost:7039, the public site http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there):
 
 ```bash
 dotnet run --project src/CertVerify.Api --launch-profile https
 dotnet run --project src/CertVerify.AdminPortal --launch-profile https
-dotnet run --project src/CertVerify.PublicPortal --launch-profile https
+```
+
+The public site needs Node.js 24. It passes its API calls to `http://localhost:5283`, so start the API with `--launch-profile http` when you work on it:
+
+```bash
+cd web
+npm ci
+npm run dev
 ```
 
 Swagger opens at https://localhost:7071/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
@@ -164,7 +172,7 @@ dotnet run --project src/CertVerify.Worker
 
 Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
 
-The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
+The admin portal passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
 
 AutoMapper runs without a license key but logs a warning. To remove it, get a key from [automapper.io](https://automapper.io) and set it in the `AUTOMAPPER_LICENSE_KEY` environment variable, never in the code.
 
@@ -178,7 +186,8 @@ The migration also creates the `certverify_app` database role. It can read and a
 
 | Folder | Holds |
 |---|---|
-| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, PublicPortal |
+| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api, Worker, AdminPortal, and the old Blazor PublicPortal |
+| `web/` | The public site in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
 | `deploy/` | Docker Compose files, Nginx, first set-up, database backup and restore |
 | `postman/` | Postman collection for the API |

@@ -20,7 +20,7 @@ Who and what the platform exchanges data with.
 | Interface | Protocol / format | Channel |
 |-----------|-------------------|---------|
 | Admin Portal pages | HTML forms, encrypted session cookie | HTTPS |
-| Public Portal pages | HTML; the QR link is `/v/{token}` | HTTPS |
+| Public Site pages | Static files; the QR link is `/v/{token}#{signed data}` | HTTPS, from the Web API |
 | Web API staff endpoints | JSON, JWT bearer, `ETag` and `If-Match` for drafts | HTTPS, `/api/v1` |
 | Web API public endpoints | JSON, no login, 30 requests a minute per IP | HTTPS, `/api/v1/public` |
 | Database | SQL | TCP, `ConnectionStrings:CertVerify` |

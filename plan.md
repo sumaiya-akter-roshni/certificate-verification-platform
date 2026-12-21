@@ -1,6 +1,6 @@
 # Build plan
 
-**Date:** 2026-12-22 · **Starts from:** commit `e35dbdd` · **Setup:** decided, see [section 3](#3-decisions)
+**Date:** 2026-12-22 · **Starts from:** commit `1daa6b2` · **Setup:** decided, see [section 3](#3-decisions)
 
 This is the only plan of the project. It says **what to do, in which order, and who does it**. How the finished
 system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
@@ -10,11 +10,12 @@ system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
 - **Backend:** ASP.NET Core 10 Web API in three tiers. It exists and works; we extend it.
 - **Database:** Microsoft SQL Server. Today it is PostgreSQL, so the database code moves first.
 - **Hosting:** the API and the database run on MonsterASP.NET.
-- **Frontend:** Next.js, built to static files that the API serves. It replaces the Blazor sites.
+- **Frontend:** Next.js, built to static files that the API serves. The public pages are done; the staff pages are
+  still Blazor.
 
 **The assignment comes first.** The teacher asks for a Web API with login, DTOs, a mapper, three tiers, two models
-for each person and a Postman collection. The frontend is optional. So the API is finished and online at step 8,
-and the frontend starts after that.
+for each person and a Postman collection. The frontend is optional, and its public part exists already. So the API
+comes first: it is finished and online, together with the public pages, at step 8. The staff pages come after that.
 
 ## 2. What the teacher asks
 
@@ -27,7 +28,7 @@ and the frontend starts after that.
 | 5 | At least 2 models for each person | **Partly** | Steps 4, 5 and 6 |
 | 6 | Complete Postman collection | Met | Add every new endpoint |
 | 7 | API documentation in Notion (optional) | Not started | Step 13 |
-| 8 | Frontend that uses the API (optional) | Works in Blazor | Next.js in steps 9 and 10 |
+| 8 | Frontend that uses the API (optional) | Met | Public pages: Next.js. Staff pages move from Blazor to Next.js in step 10 |
 
 The proof for each row, with files and test results, is in
 [document 17](docs/17_Assignment_Requirements.md).
@@ -91,8 +92,9 @@ flowchart LR
     s5 --> s8
     s6 --> s8
     s7 --> s8
-    s8 --> s9["9 Next.js public"]
-    s9 --> s10["10 Next.js staff"]
+    s1 --> s9["9 Next.js public,<br/>the rest"]
+    s8 --> s10["10 Next.js staff"]
+    s9 --> s10
     s10 --> s11["11 Search, accounts,<br/>dashboard"]
     s11 --> s12["12 Extras"]
     s12 --> s13["13 Handover"]
@@ -101,13 +103,15 @@ flowchart LR
 | Part | Steps | What exists at the end |
 |------|-------|------------------------|
 | A. Safe base | 1–3 | SQL Server, with every change tested automatically |
-| B. Assignment | 4–8 | **Every required point is met, and the API is online** |
-| C. Frontend | 9–10 | Next.js pages; Blazor is gone |
+| B. Assignment | 4–8 | **Every required point is met. The API and the public pages are online** |
+| C. Frontend | 9–10 | All pages in Next.js; Blazor is gone |
 | D. Complete | 11–13 | The remaining stories, guides and handover |
 
 **Working at the same time:** 6a and 6b can start after step 2. After step 3, steps 4, 5, 6 and 7 can run side by side.
 The rules, DTOs and unit tests of steps 4 to 6 need no database, so they can start today. Steps 2 to 6 change the
 database: merge one at a time, and create the later migration again instead of merging it by hand.
+
+Step 9 is small and needs only step 1, so it can be done at any time.
 
 **If time runs out:** stop after step 8. The assignment is then complete.
 
@@ -120,7 +124,8 @@ database: merge one at a time, and create the later migration again instead of m
 - [ ] GitHub Actions: build, all tests, secret scan (gitleaks) and vulnerable packages on every pull request. Show
       the test coverage; the SRS asks for 80 %.
 - [ ] A new test: no endpoint uses `CertVerify.Infrastructure`. Today that rule for tier 1 is kept, but not tested.
-- [ ] `.gitignore`: add `.env*` with the exception `!.env.example`, and `.next/`, `out/`, `node_modules/`.
+- [ ] The same for `web/`: `npm ci`, type check, build, browser tests and `npm audit`, with Node.js 24.
+- [ ] `.gitignore`: add `.env*` with the exception `!.env.example`.
 - [ ] Decide what happens with the open pull requests, see [section 7](#7-open-pull-requests). Close #29: Docker Compose
       exists, and Redis, MinIO and Seq are not needed.
 
@@ -234,13 +239,15 @@ Today Nginx hides the staff endpoints. On MonsterASP.NET everyone can reach them
 - [ ] A removed user or role loses access at once, not after 15 minutes (R-08). A used 2FA code does not work twice
       (R-10).
 - [ ] `refresh` and `logout` refuse a request that a browser sends from another website: the `Origin` header is there
-      and is not our address. Requests without that header still work, because Postman and today's Blazor sites send
-      none. Both endpoints get their own request limit.
-- [ ] The number search asks for a second detail, if Q1 is "yes" (R-09). Change the Blazor form and the Postman requests
-      in the same pull request.
+      and is not our address. Requests without that header still work, because Postman and today's Blazor staff site
+      send none. Both endpoints get their own request limit.
+- [ ] The number search asks for a second detail, if Q1 is "yes" (R-09). Change `web/components/verify-forms.tsx`
+      and the Postman requests in the same pull request.
 - [ ] The nightly check runs inside the API, because the host allows one program. Then delete `CertVerify.Worker` and
       its Docker service, or the check would run twice.
-- [ ] The Board's public keys are published at `/.well-known/certificate-keys` (FR-29, a "Must" in the SRS).
+- [ ] The Board's public keys are published at `/.well-known/certificate-keys` (FR-29, a "Must" in the SRS). Add this
+      address to `NotPages` in `StaticSite.cs`. Otherwise the "Page not found" page answers instead. Most tests
+      run without the pages and would not notice, so test it with them, as `StaticSiteTests` does.
 - [ ] `/health` also asks the database. The PDF prints Bangla names (R-18, R-19).
 - [ ] The end of the ledger is published at a public address ([ADR-0012](docs/adr/0012-publish-ledger-head.md)).
 - [ ] The first-login gap: until 2FA is set up, the password alone is enough. Log in to every account once, before
@@ -260,14 +267,16 @@ Today Nginx hides the staff endpoints. On MonsterASP.NET everyone can reach them
       and nobody may log in before it works.
 - [ ] Two database users: the owner makes the tables from your computer, the website uses one that can only read and
       write.
+- [ ] Build `web/` and copy the pages into the published API, with a "Demo" banner on every page.
 - [ ] Settings as environment variables on the host, never in the repository. A signing key made only for the demo.
 - [ ] A GitHub Action wakes the site every night and saves the end of the ledger.
 - [ ] Export the database before every update and once a week. The free plan makes no backups.
 
-**Done when:** the whole Postman collection, with the new features of steps 4 to 6, passes against the public address.
+**Done when:** the whole Postman collection, with the new features of steps 4 to 6, passes against the public address,
+and a phone shows Authentic for a printed QR code.
 **Depends on:** 4, 5, 6 and 7. Create the website and ask for HTTPS earlier, because the answer takes time.
 
-Swagger is off on a real host, so show this step with Postman. The page behind a QR code comes in step 9.
+Swagger is off on a real host, so show the staff part with Postman, or with the Blazor staff site on your own computer.
 
 > **Checkpoint: every required point of the assignment is now met.**
 
@@ -276,17 +285,18 @@ Swagger is off on a real host, so show this step with Postman. The page behind a
 **Suggested owner:** `sumaiya-akter-roshni` · **Design:** [document 15, section
 3](docs/15_Three_Tier_Architecture_Plan.md#3-tier-1-the-nextjs-pages)
 
-- [ ] `web/`: one Next.js app, built to static files. Reuse the pages and styles of #56 and the texts of #53 and #54.
-- [ ] Home with "How it works" and a staff login link, check by number and by roll, result page `/v/{token}`.
-- [ ] **The result page sends the whole QR link, with the part after `#`.** Today that part is ignored, so a changed
-      QR code still shows Authentic (R-16).
-- [ ] The API sends the pages, and a content policy that allows only our own scripts.
-- [ ] The OpenAPI description also lists the error answers, so the pages can rely on them (R-14).
-- [ ] Playwright: Authentic, Revoked, Tampered, Invalid, too many checks, API down; 360 px width.
+**Done in #56:** `web/` with the check by number and by exam, the page behind the QR code, and the API that sends the
+pages. The page sends the whole QR link, so a changed QR code shows Tampered (closes R-16). 11 browser tests.
 
-**Done when:** the browser tests pass, a phone shows Authentic for a printed QR code from the public address, and
-`PublicPortal` is deleted, also from `deploy/`.
-**Depends on:** 8.
+Still to do:
+
+- [ ] Home page: introduction, "How it works" and a link to the staff login (FR-28). Use the texts of #53 and #54.
+- [ ] Delete the old Blazor `PublicPortal` and its tests. Nothing uses it any more.
+- [ ] The OpenAPI description also lists the error answers, so the pages can rely on them (R-14).
+- [ ] Try the pages in Edge, Firefox and Safari. Until now they were only tried in Chrome.
+
+**Done when:** FR-28 is Implemented in the RTM, and `PublicPortal` is gone.
+**Depends on:** 1.
 
 ### Step 10: Next.js staff pages
 
@@ -297,10 +307,10 @@ Each person builds the pages for their own models.
 - [ ] `ALPHAMAN-0`: revoke with confirmation, audit log with filters and export, history.
 - [ ] `tithi584`: upload, preview, import, batch approval.
 - [ ] The menu shows only pages that exist (R-15).
-- [ ] Delete `AdminPortal` and `CertVerify.Portals.Tests`, after their 40 tests are covered, also from `deploy/`.
+- [ ] Delete `AdminPortal` and `CertVerify.Portals.Tests`, also from `deploy/`, after browser tests cover the same cases.
 
 **Done when:** no `.razor` file is left, and Playwright can log in, create, approve, verify and revoke.
-**Depends on:** 4, 5, 6, 9.
+**Depends on:** 8 and 9.
 
 ### Step 11: Remaining features
 
@@ -350,21 +360,19 @@ squash merge. Each person commits their own models from their own account, so th
 
 ## 7. Open pull requests
 
-Checked on 2026-12-22.
+Checked on 2026-12-22. #55 (3-tier plan) and #56 (Next.js public site) are merged.
 
 | Pull request | What it is | Suggestion |
 |--------------|------------|------------|
-| #56 Next.js public site | Works, but needs its own Node.js server. MonsterASP.NET runs one .NET program | Keep the pages for step 9. Change three things: call the API from the browser, no server actions, no `proxy.ts` |
-| #53, #54 Blazor pages | New pages in the portal that will be deleted | Do not merge. Use the texts and the layout in step 9 |
+| #53, #54 Blazor pages | New pages in the old public portal, which is replaced by `web/` | Do not merge. Write the pages again in `web/` in step 9, with the same texts and layout |
 | #46 Test data generator | Makes CSV and Excel files | Merge. Step 6 needs it |
 | #52 HTTPS for an own server | For the Docker setup | Useful for a real installation, not for MonsterASP.NET |
-| #55 Second plan | Is part of this plan now | Closed when its branch is deleted |
 
 ## 8. Main risks
 
 | Risk | What we do |
 |------|------------|
-| All merged code is from one person, but the teacher wants two models from each | Steps 4 to 6 come before hosting and frontend |
+| All merged program code is from one person, but the teacher wants two models from each | Steps 4 to 6 come before hosting and frontend |
 | HTTPS on the free plan comes late | Ask on the first day of step 8. Second choice: Azure's free services |
 | The program needs more than 256 MB | Measure after step 6. Second choice: Azure |
 | The free host is stopped or changed | Weekly export; the setup steps work on any host with IIS and SQL Server |

@@ -2,13 +2,13 @@
 
 The [C4 model](https://c4model.com) shows the architecture as maps at different zoom levels, from
 the whole system down to the code. These diagrams are the single source: arc42 links here instead
-of copying them. They show what exists in the code at commit `e35dbdd`, not what is planned.
+of copying them. They show what exists in the code at commit `1daa6b2`, not what is planned.
 
 | Level | Diagram | Shows |
 |-------|---------|-------|
 | 1 | [System Context](01-system-context.md) | The platform, its users and external systems |
 | 2 | [Container](02-container.md) | The running parts and how they talk |
-| 3 | [Component](03-component.md) | The main parts inside the Web API, Admin Portal, Public Portal and Worker |
+| 3 | [Component](03-component.md) | The main parts inside the Web API, Admin Portal, Public Site and Worker |
 | 4 | [Code](04-code.md) | The domain model |
 | + | [Deployment](05-deployment.md) | Where the parts run today |
 

@@ -38,7 +38,7 @@ flowchart TB
 | Auditor | Person | Browser | Reads certificates and ledger health |
 | Super Admin | Person | Browser | Has every staff permission; runs the ledger check |
 | Verifier | Person | Browser | Checks a certificate without logging in |
-| Certificate Verification Platform | Software System | ASP.NET Core 10, Blazor, PostgreSQL | Issues signed certificates and verifies them |
+| Certificate Verification Platform | Software System | ASP.NET Core 10, Next.js, Blazor, PostgreSQL | Issues signed certificates and verifies them |
 | Email Service | External System | SMTP | Delivers ledger alerts to active Super Admins |
 
 The certificate holder (student) does not use the system. The holder receives the digital

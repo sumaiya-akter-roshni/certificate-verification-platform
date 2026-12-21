@@ -8,6 +8,7 @@ using CertVerify.Api.PublicVerify;
 using CertVerify.Application;
 using CertVerify.Api.Services;
 using CertVerify.Api.Setup;
+using CertVerify.Api.Site;
 using CertVerify.Application.Common;
 using CertVerify.Infrastructure;
 using CertVerify.Infrastructure.Signing;
@@ -38,7 +39,8 @@ if (DatabaseSetup.IsRequested(args))
     return;
 }
 
-app.UseWebSecurity(app.Environment.IsDevelopment() ? ApiDocumentation.ContentPolicy : ContentPolicies.Api);
+Func<HttpContext, string> apiPolicy = app.Environment.IsDevelopment() ? ApiDocumentation.ContentPolicy : ContentPolicies.Api;
+app.UseWebSecurity(http => StaticSite.PagePolicy(http) ?? apiPolicy(http));
 
 if (app.Environment.IsDevelopment())
 {
@@ -51,6 +53,7 @@ else
 
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
+app.UseStaticSite();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -4,12 +4,13 @@ Where and how the platform runs.
 
 ## Infrastructure
 
-Docker Compose runs the whole platform on one machine: Nginx, both portals, the Web API, the Worker
-and PostgreSQL 16. Only Nginx has open ports. It sends the public host to the Public Portal, the
-admin host to the Admin Portal, and `/api/v1/public/` to the Web API for a later mobile app. A
+Docker Compose runs the whole platform on one machine: Nginx, the Admin Portal, the Web API, the Worker
+and PostgreSQL 16. Only Nginx has open ports. It sends the admin host to the Admin Portal and the public
+host to the Web API, which sends the public pages and answers `/api/v1/public/`. Nginx answers 404 for
+every other API address. A
 one-time container, `database-setup`, updates the tables as the database owner and creates the first
-accounts; the apps then connect as a user that cannot change tables. For development, the four .NET
-processes can also run directly. Diagrams: [C4 deployment](../03-c4-model/05-deployment.md).
+accounts; the apps then connect as a user that cannot change tables. For development, the three .NET
+processes and the Next.js pages can also run directly. Diagrams: [C4 deployment](../03-c4-model/05-deployment.md).
 
 No server is set up yet, and there is no CI workflow.
 
@@ -17,7 +18,7 @@ No server is set up yet, and there is no CI workflow.
 
 | Environment | State | How it is reached |
 |-------------|-------|-------------------|
-| Development | Works from the README | Admin Portal on port 7039, Public Portal on 7171, Web API on 7071 |
+| Development | Works from the README | Admin Portal on port 7039, Public Site on 7171, Web API on 7071 (5283 without HTTPS) |
 | Whole platform in Docker | One Compose file, for a laptop or a server | `https://localhost` and `https://admin.localhost`, with a self-signed certificate |
 | Test | Created by the tests | Testcontainers starts PostgreSQL |
 | Production server | Not set up | `docs/12_Deployment.md` section 5 and `docs/09_Security_Checklist.md` section 4 list what is left |
@@ -32,8 +33,15 @@ dotnet build CertVerify.sln
 dotnet test CertVerify.sln
 dotnet run --project src/CertVerify.Api --launch-profile https
 dotnet run --project src/CertVerify.AdminPortal --launch-profile https
-dotnet run --project src/CertVerify.PublicPortal --launch-profile https
 dotnet run --project src/CertVerify.Worker
+```
+
+The public pages, with Node.js 24. For them, start the API with `--launch-profile http`:
+
+```bash
+cd web
+npm ci
+npm run dev
 ```
 
 Or everything in Docker, from `docs/12_Deployment.md`:
@@ -63,7 +71,7 @@ random secrets to `deploy/.env`, which Git ignores.
 | `Signing__Kid` | Key ID written in each signature | No |
 | `Verification__PublicBaseUrl` | Address used in QR links | Yes in production; it has a placeholder default |
 | `Verification__IpHashKey` | Key for hashing visitor IPs | No; without it no hash is stored |
-| `Api__BaseUrl` | Address of the Web API (both portals) | Yes |
+| `Api__BaseUrl` | Address of the Web API (Admin Portal) | Yes |
 | `ReverseProxy__KnownNetworks__0` | Network whose forwarded headers are trusted | Yes behind a proxy |
 | `Email__Host`, `Email__Port`, `Email__From`, `Email__Username`, `Email__Password` | Alert emails | No; without a host only a log is written |
 | `Email__RequireTls` | TLS for SMTP | No, on by default |

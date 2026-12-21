@@ -14,8 +14,8 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 | Why was it decided this way? | [Decision records](adr/README.md) |
 | How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
 
-**Today and finished are different.** Today: PostgreSQL, Blazor and Docker. Finished: SQL Server, Next.js and
-MonsterASP.NET. Each page says which one it describes.
+**Today and finished are different.** Today: PostgreSQL, Docker, Next.js for the public and Blazor for
+the staff. Finished: SQL Server, MonsterASP.NET and Next.js for both. Each page says which one it describes.
 
 ## The five pillars
 
@@ -55,4 +55,4 @@ For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the s
 |-----------|--------|-------|
 | 2026-12-21 | `4aec440` | Whole repository |
 | 2026-12-21 | `e35dbdd` | Deployment, backup, first accounts, API description, test count |
-| 2026-12-22 | `e35dbdd` | Two sets of documents merged into one; decisions, assignment requirements and plan |
+| 2026-12-22 | `1daa6b2` | Two sets of documents merged into one; decisions, assignment requirements and plan; Next.js public site |
