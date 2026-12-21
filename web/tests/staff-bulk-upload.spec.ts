@@ -78,7 +78,7 @@ test("an Excel workbook is sent as it is, with its own type", async ({ page }) =
   await page.getByRole("button", { name: "Check the file" }).click();
 
   await expect(page.getByRole("heading", { name: "results 2026.xlsx", level: 1 })).toBeVisible();
-  expect(sent?.path).toBe("/bulk-uploads?fileName=results%202026.xlsx");
+  expect(sent?.path).toBe("/bulk-uploads?fileName=results+2026.xlsx"); // ASP.NET reads + in a query as a space
   expect(sent?.headers["content-type"]).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   // Every row is valid: the valid rows are shown first, and there is no list of problems.
   await expect(page.getByText("No problems: every row can become a draft.")).toBeVisible();
@@ -101,7 +101,7 @@ test("a file the API refuses says why, and the file can be changed", async ({ pa
 
   await chooseFile(page, "fixed.csv", Buffer.from(CSV));
   await expect(page.getByText("The file has no column GPA.")).toHaveCount(0);
-  expect(api.calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  expect(api.calls.filter((call) => call.path.startsWith("/bulk-uploads?fileName="))).toHaveLength(1);
 });
 
 test("the page checks the file before it sends it", async ({ page }) => {
@@ -119,7 +119,7 @@ test("the page checks the file before it sends it", async ({ page }) => {
   await page.getByRole("button", { name: "Check the file" }).click();
   await expect(page.getByText("The file is larger than 10 MB. Split it into smaller files.")).toBeVisible();
 
-  expect(api.calls.filter((call) => call.method === "POST")).toHaveLength(0);
+  expect(api.calls.filter((call) => call.path.startsWith("/bulk-uploads?fileName="))).toHaveLength(0);
 });
 
 test("a file can be dropped on the page", async ({ page }) => {

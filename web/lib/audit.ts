@@ -24,6 +24,7 @@ export const actionName = (action: string) => ACTIONS[action] ?? action;
 
 const ENTITIES: Record<string, string> = {
   AuditLog: "Audit log",
+  BulkUpload: "Bulk upload",
   Institution: "Institute",
   SigningKey: "Signing key",
   User: "Staff account",
@@ -49,6 +50,10 @@ const FIELDS: Record<string, string> = {
   reason: "Reason",
   resubmitted: "Sent again",
   file: "File",
+  fileName: "File",
+  totalRows: "Rows",
+  validRows: "Valid rows",
+  invalidRows: "Rows with problems",
   email: "Email",
   roles: "Roles",
   isActive: "Active",

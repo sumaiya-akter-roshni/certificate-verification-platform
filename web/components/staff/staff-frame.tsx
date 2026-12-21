@@ -112,6 +112,7 @@ const initials = (name: string) =>
 const ICONS: Record<string, string> = {
   "/staff/": "M3.5 3.5h5.5v5.5H3.5zM11 3.5h5.5v5.5H11zM3.5 11h5.5v5.5H3.5zM11 11h5.5v5.5H11z",
   "/staff/certificates/": "M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M7.5 10h5M7.5 13h5",
+  "/staff/bulk-uploads/": "M10 13V3.5M6.5 7L10 3.5 13.5 7M3.5 12.5v4h13v-4",
   "/staff/approvals/": "M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5zM7.2 10l2 2 3.8-4",
   "/staff/audit-log/": "M4 4.5h12M4 8.5h12M4 12.5h7M14.5 12v3l2 1.2",
   "/staff/accounts/": "M7.5 9a3 3 0 100-6 3 3 0 000 6zM2.5 16.5c.6-2.9 2.6-4.5 5-4.5s4.4 1.6 5 4.5M13 3.3a3 3 0 010 5.4M15 12.3c1.3.6 2.1 2 2.5 4.2",
