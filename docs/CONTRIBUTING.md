@@ -12,7 +12,7 @@ How work is planned, named, reviewed and merged is in [06_Development_Workflow.m
 | Tool | For |
 |---|---|
 | **.NET 10 SDK** | Everything. `global.json` accepts 10.0.100 or a later 10.0 version. With only another version installed, for example .NET 11, every `dotnet` command in this folder fails. |
-| **Docker Desktop** | PostgreSQL 16, and two of the six test projects |
+| **Docker Desktop** | PostgreSQL 16, and two of the five test projects |
 | **An authenticator app** | Every staff login needs a 6-digit code |
 | **Postman** (optional) | Calling the API by hand: [13_Postman.md](13_Postman.md) |
 
@@ -39,15 +39,14 @@ Then follow [Run locally for development](../README.md#run-locally-for-developme
 |---|---|
 | `dotnet tool restore` | Installs `dotnet-ef` 10.0.16 for this repository |
 | `dotnet build CertVerify.sln` | Builds everything. A warning stops the build |
-| `dotnet test CertVerify.sln` | Runs all six test projects. Docker must run |
+| `dotnet test CertVerify.sln` | Runs all five test projects. Docker must run |
 | `dotnet test tests/CertVerify.Domain.Tests` | Runs one test project |
 | `dotnet test <project> --collect:"XPlat Code Coverage"` | Also writes a coverage file into `TestResults/` |
 | `dotnet format CertVerify.sln --verify-no-changes` | Checks the formatting. Without the option it repairs it |
 | `dotnet list CertVerify.sln package --vulnerable --include-transitive` | Lists packages with known security problems |
 | `dotnet run --project src/CertVerify.Api --launch-profile https` | API, https://localhost:7071 (`/swagger`) |
-| `dotnet run --project src/CertVerify.AdminPortal --launch-profile https` | Staff website, https://localhost:7039 |
-| `npm run dev` in `web/`, once after `npm ci` | Public website, http://localhost:7171. Start the API with `--launch-profile http` |
-| `npm run build`, then `npm test` in `web/` | Browser tests of the public website. Needs Chrome |
+| `npm run dev` in `web/`, once after `npm ci` | Public website, http://localhost:7171, and staff website, http://localhost:7171/staff/. Start the API with `--launch-profile http` |
+| `npm run build`, then `npm test` in `web/` | Browser tests of both websites. Needs Chrome |
 | `dotnet run --project src/CertVerify.Worker` | Nightly ledger check |
 | `docker compose -f deploy/docker-compose.yml up -d --build` | The whole platform in Docker: [12_Deployment.md](12_Deployment.md) |
 
@@ -86,6 +85,7 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | `Jwt:StepTokenMinutes` | no | 5 | Time between the password and the code |
 | `Signing:PrivateKeyPem` | outside Development, **secret** | Development makes its own key | The Board's ECDSA P-256 key |
 | `Signing:Kid` | no | made from the key | Name of that key |
+| `Signing:TrustedFingerprints` | after a key change | empty: only the API's own key is trusted | SHA-256 fingerprints of the Board's older keys, separated by commas ([runbook, section 6](RUNBOOK.md#6-the-signing-key-may-be-in-the-wrong-hands)) |
 | `Verification:PublicBaseUrl` | when deployed | `https://verify.example` | Start of every QR link |
 | `Verification:IpHashKey` | no, **secret** | none: no IP hash is stored | Key for hashing visitors' addresses |
 | `Email:Host` | no | empty: email is off | Mail server for the ledger alarm |
@@ -119,7 +119,6 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 | `CertVerify.Domain.Tests` | The ledger hash chain, and every way to break it | no |
 | `CertVerify.Application.Tests` | Input rules, mapping, schedule of the nightly check | no |
 | `CertVerify.Verification.Tests` | Exact bytes of the signed data, signatures | no |
-| `CertVerify.Portals.Tests` | Security of both websites, with a stand-in API | no |
 | `CertVerify.Infrastructure.Tests` | Rules inside the database (R1 to R8) | yes |
 | `CertVerify.Api.IntegrationTests` | The real API on a real database, from login to verification | yes |
 
@@ -156,7 +155,7 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 
 **Add a page**
 
-Every new page is written in Next.js, in `web/`: public pages now, staff pages with step 10 of the [plan](../plan.md). Add no page to the Blazor sites. Read the rules in [document 15, section 3.4](15_Three_Tier_Architecture_Plan.md#34-rules-for-the-pages) first.
+All pages are in `web/`, written in Next.js. Read the rules in [document 15, section 3.4](15_Three_Tier_Architecture_Plan.md#34-rules-for-the-pages) first.
 
 ---
 

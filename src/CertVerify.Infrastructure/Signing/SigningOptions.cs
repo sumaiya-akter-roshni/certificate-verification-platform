@@ -8,6 +8,7 @@ namespace CertVerify.Infrastructure.Signing;
 public sealed class SigningOptions
 {
     public const string SectionName = "Signing";
+    private const int FingerprintLength = 64;
 
     /// <summary>The key ID in each JWS, for example deb-2026-01. Empty: made from the public key.</summary>
     public string? Kid { get; set; }
@@ -16,9 +17,14 @@ public sealed class SigningOptions
     public string? PrivateKeyPem { get; set; }
 
     /// <summary>
-    /// Fingerprints (SHA-256 of the public key, hexadecimal) of the Board's older keys whose certificates stay valid.
-    /// This server's own key is always trusted. A key that is only in the database is not: whoever can write there
-    /// could add their own key and sign certificates with it.
+    /// Older keys whose certificates stay valid: the SHA-256 fingerprint of each public key, separated by commas.
+    /// Needed after a key change only. Take out a key that was stolen.
     /// </summary>
-    public string[] TrustedFingerprints { get; set; } = [];
+    public string? TrustedFingerprints { get; set; }
+
+    internal IReadOnlyList<string> TrustedFingerprintList() =>
+        (TrustedFingerprints ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    internal bool HasReadableFingerprints() =>
+        TrustedFingerprintList().All(f => f.Length == FingerprintLength && f.All(char.IsAsciiHexDigit));
 }

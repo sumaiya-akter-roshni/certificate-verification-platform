@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's pages: Next.js for the public, Blazor for the staff. In the [plan](../plan.md), step 10 builds the staff pages again in Next.js; steps 4 to 6, 9, 11 and 12 build what is **Open** or has no story.
+- "Done" describes today's Next.js pages in `web/`. Steps 6, 9, 11 and 12 of the [plan](../plan.md) build what is **Open** or has no story.
 - The proposal itself is kept outside the repository.
 
 ---
@@ -62,10 +62,10 @@
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Login | **Done** | `AdminPortal/Components/Account/Login.razor`, `Infrastructure/Identity/AuthService.cs` | FR-AUTH-01 to 05, [#2] |
+| Login | **Done** | `web/components/staff/login-form.tsx`, `Infrastructure/Identity/AuthService.cs` | FR-AUTH-01 to 05, [#2] |
 | Roles | **Done** | Four roles. The API checks the role on every call | FR-AUTH-04, [#2] |
 | Staff accounts | **Open** | Today the set-up makes the first accounts | FR-AUTH-06, [#1] |
-| List of certificates | **Done** | `AdminPortal/Components/Pages/Certificates/CertificateList.razor` | FR-CERT-08, [#8] |
+| List of certificates | **Done** | `web/components/staff/certificate-list.tsx` | FR-CERT-08, [#8] |
 | Search | **Open** | By number, name, roll or registration number | FR-CERT-08, [#8] |
 | Filter | **Partly** | By status. Open: exam, year, institute. By issue date: no story | FR-CERT-08, [#8] |
 | Details page | **Partly** | Shows data, status, QR code and key name. The history is missing | FR-CERT-09, [#9] |
@@ -140,7 +140,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
-| Page behind the QR link | **Done** | `web/app/v/page.tsx` | FR-VER-01, [#15] |
+| Page behind the QR link | **Done** | `web/app/(public)/v/page.tsx` | FR-VER-01, [#15] |
 | Form for details | **Done** | Number, or exam, year, roll and registration number | FR-VER-02, [#16] |
 | "Board" as a field | **Not needed** | Only one Board uses the platform | |
 | Check of token, record and proof | **Done** | `Application/PublicVerify/VerifyCertificateHandler.cs` | FR-VER-03, [#15], [#17] |

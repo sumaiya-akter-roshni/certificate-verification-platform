@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** the public pages in Next.js ([#56]). **Not built yet:** the staff pages, SQL Server and the hosting. The code still uses PostgreSQL, Docker and a Blazor staff site, as document 03 describes.
+**Status:** Decided on 22 December 2026. **Built:** all pages in Next.js ([#56], #57, #58) and SQL Server. **Not built yet:** the hosting. "Today" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
@@ -184,7 +184,7 @@ Existing addresses and answers stay the same, so the Postman collection and most
 | Run the nightly check inside the API | The free plan runs only one program | Move `DailyLedgerCheck` from `src/CertVerify.Worker/` |
 | `/health` also asks the database | Today it says `Healthy` when the database is down (NFR-REL-03) | `src/CertVerify.Api/Program.cs` |
 | Compare with the ledger in every public check | The requirements ask for it (section 5.2, rule 2). Today only the nightly check does it. An owner of the database who switches the trigger off can set a revoked certificate back to Issued, and it shows Authentic until the night | `VerifyCertificateHandler.cs`, `IssuedRecordReader.cs` |
-| Trust only keys that are named outside the database | Today the trusted public keys are only a table. In a trial, a forged key, certificate and ledger row, added with the website's own database rights, gave **Authentic**. With this change the answer was **Tampered** | `PublicKeys.cs`. The API trusts its own key, and older keys named in a new setting, `Signing:TrustedFingerprints` |
+| **Done:** trust only keys that are named outside the database | Before, the trusted public keys were only a table. In a trial, a forged key, certificate and ledger row, added with the website's own database rights, gave **Authentic**. With this change the answer was **Tampered** | `PublicKeys.cs`. The API trusts its own key, and older keys named in a new setting, `Signing:TrustedFingerprints` |
 | Check where `refresh` and `logout` come from | On the free host, strangers have addresses next to ours (section 7) | `AuthEndpoints.cs`, `RefreshCookie.cs` |
 | Publish the end of the ledger | So a copy can be kept outside the database ([ADR-0012](adr/0012-publish-ledger-head.md)) | New: `GET /api/v1/public/ledger/head` and `GET /api/v1/public/ledger/entries/{sequence}` |
 | Set the request limit for IIS too | Inside IIS, the limit of 1 MB in `Program.cs` has no effect | `src/CertVerify.Api/Program.cs`, section 8.4 |
@@ -306,7 +306,7 @@ EF Core must be told about the trigger (`HasTrigger`), or saving fails. The test
 |---|---|
 | Change or delete a row, also as administrator | Refused by SQL Server |
 | Change an issued certificate, or set Revoked back to Issued | Refused by the trigger. If the owner switches it off, the public check still finds the change: Tampered |
-| Add a forged key, certificate and ledger row | Today: Authentic. With section 4: Tampered, because the key is not named outside the database |
+| Add a forged key, certificate and ledger row | Tampered (Authentic before section 4), because the key is not named outside the database |
 | Drop the ledger table and make a new one with other rows | Possible for the owner of the database. The outside copy finds it the next night, if a row that was already saved outside has changed |
 | Rewrite rows that are newer than the last outside copy | Not found. The nightly copy keeps this time short |
 
@@ -419,12 +419,12 @@ The steps, their owners and their tests are in [plan.md](../plan.md). The API is
 
 | Part of this document | Step in the plan |
 |---|---|
-| Section 6: SQL Server | 2 |
-| Section 4: ledger comparison, trusted keys | 3 |
+| Section 6: SQL Server | 2, built |
+| Section 4: ledger comparison, trusted keys | 3, built |
 | Section 4: all other changes in the API; section 7 | 7 |
 | Section 8: hosting; section 5.3: the nightly copy | 8 |
 | Section 3: public pages | Built. The rest in 9 |
-| Section 3: staff pages | 10 |
+| Section 3: staff pages | 10, built |
 
 Redis, MinIO and Seq from document 03 are not needed for one server. Issue [#29] still asks for them, so the team should change or close it.
 
@@ -465,18 +465,18 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 
 ## 12. Faults found in today's code
 
-Found while preparing this document. R-16 is repaired, the others are not. The numbers R-01 to R-20 are the full list in [arc42, section 11](02-arc42/11-risks-and-technical-debt.md).
+Found while preparing this document. The numbers R-01 to R-20 are the full list in [arc42, section 11](02-arc42/11-risks-and-technical-debt.md).
 
 | Risk | Fault | Effect | Step |
 |---|---|---|---|
-| R-01 | The trusted public keys are only a table in the same database | Who can write to the database can add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | 3 |
-| R-17 | The public check does not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it shows Authentic until the nightly check | 3 |
+| R-01 | The trusted public keys are only a table in the same database | Who can write to the database can add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | **Repaired** in 3 |
+| R-17 | The public check does not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it shows Authentic until the nightly check | **Repaired** in 3 |
 | R-16 | The page behind a QR link ignored the signed data | A changed QR code with a genuine token showed Authentic | **Repaired** in [#56] |
-| R-19 | The PDF font has no Bangla letters | A certificate with a Bangla name can be issued and is then locked, but its PDF fails with error 500. Tried with [Noto Sans Bengali](https://github.com/notofonts/bengali): the name is printed correctly | 7 |
-| R-02 | The ledger hash does not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time is never found | 3 |
-| R-03 | The audit log is not protected | The website's database user can change and delete its rows | 2, 3 |
+| R-19 | The PDF font has no Bangla letters | A certificate with a Bangla name can be issued and is then locked, but its PDF fails with error 500. Tried with [Noto Sans Bengali](https://github.com/notofonts/bengali): the name is printed correctly | **Repaired** |
+| R-02 | The ledger hash does not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time is never found | **Repaired** in 3 |
+| R-03 | The audit log is not protected | The website's database user can change and delete its rows | **Repaired** in 2 |
 | R-18 | `/health` does not test the database | It says `Healthy` while nothing works | 7 |
-| R-15 | Four links of the staff menu lead to pages that do not exist | Bulk upload, audit log, users, signing keys | 10 |
+| R-15 | Four links of the staff menu lead to pages that do not exist | Bulk upload, audit log, users, signing keys | **Repaired** |
 
 [#29]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/29
 [#52]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/52

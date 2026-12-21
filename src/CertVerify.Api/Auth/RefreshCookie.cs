@@ -1,10 +1,13 @@
 namespace CertVerify.Api.Auth;
 
-/// <summary>The refresh token lives only in an HttpOnly cookie that scripts cannot read.</summary>
+/// <summary>
+/// The refresh token lives only in an HttpOnly cookie that scripts cannot read. Browsers accept a "__Host-" cookie
+/// only from this exact host over HTTPS, so another site under the same domain cannot plant its own.
+/// </summary>
 internal static class RefreshCookie
 {
-    public const string Name = "refreshToken";
-    public const string Path = "/api/v1/auth";
+    public const string Name = "__Host-refreshToken";
+    public const string Path = "/";
 
     public static void Write(HttpResponse response, string token, DateTimeOffset expiresAt) =>
         response.Cookies.Append(Name, token, Options(expiresAt));

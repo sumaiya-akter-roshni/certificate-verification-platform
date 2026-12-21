@@ -46,8 +46,12 @@ public static class DependencyInjection
         services.AddScoped<ILedgerWriter, LedgerWriter>();
         services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
-        services.AddOptions<SigningOptions>().Bind(configuration.GetSection(SigningOptions.SectionName));
+        services.AddOptions<SigningOptions>()
+            .Bind(configuration.GetSection(SigningOptions.SectionName))
+            .Validate(o => o.HasReadableFingerprints(), "Signing:TrustedFingerprints must be SHA-256 fingerprints (64 hex digits each), separated by commas.")
+            .ValidateOnStart();
         services.AddSingleton<LocalSigningKey>();
+        services.AddSingleton<TrustedKeys>();
         services.AddScoped<ISigningService, LocalSigningService>();
         services.AddScoped<IIssuedRecordReader, IssuedRecordReader>();
         services.AddScoped<IPublicKeys, PublicKeys>();

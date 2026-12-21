@@ -1,6 +1,6 @@
 namespace CertVerify.Api.Auth;
 
-/// <summary>Problem Details answers (docs/05_API_Design.md section 6). <c>type</c> is stable; the portal switches on it.</summary>
+/// <summary>Problem Details answers (docs/05_API_Design.md section 6). <c>type</c> is stable; the staff pages switch on it.</summary>
 internal static class ApiProblems
 {
     private const string TypeBase = "https://verify.example/errors/";
@@ -16,6 +16,9 @@ internal static class ApiProblems
 
     public static IResult SessionExpired() =>
         Problem("session-expired", "Your session has ended. Please sign in again.", StatusCodes.Status401Unauthorized);
+
+    public static IResult CrossSite() =>
+        Problem("cross-site", "This request came from another site.", StatusCodes.Status403Forbidden);
 
     public static IResult DuplicateRoll(string title) =>
         Problem("duplicate-roll", title, StatusCodes.Status409Conflict);

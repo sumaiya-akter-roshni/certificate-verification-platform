@@ -20,7 +20,7 @@ flowchart LR
 
     system([&quot;Certificate Verification Platform&quot;])
 
-    kv[(&quot;Azure Key Vault&lt;br/&gt;private signing key&quot;)]
+    kv[(&quot;Azure Key Vault (planned)&lt;br/&gt;private signing key&quot;)]
     email[&quot;Email service&lt;br/&gt;(SMTP)&quot;]
 
     issuer -- &quot;creates drafts, bulk upload&quot; --&gt; system
@@ -31,52 +31,53 @@ flowchart LR
     holder -- &quot;shares QR / link&quot; --&gt; verifier
 
     system -- &quot;signs hashes&quot; --&gt; kv
-    system -- &quot;alerts, password reset&quot; --&gt; email
+    system -- &quot;ledger alarm&quot; --&gt; email
 </pre></div>
 <h2>3. Containers (the running parts)</h2>
 <div class="wrap"><pre class="mermaid">
 flowchart TB
     subgraph clients[&quot;Clients&quot;]
-        adminui[&quot;Admin Portal&lt;br/&gt;Blazor Web App&lt;br/&gt;(staff only)&quot;]
-        portal[&quot;Public Verify Portal&lt;br/&gt;Blazor static SSR&quot;]
-        mobile[&quot;Mobile Verifier App&lt;br/&gt;.NET MAUI + ZXing&quot;]
+        browser[&quot;Browser&lt;br/&gt;staff and public&quot;]
+        mobile[&quot;Mobile Verifier App&lt;br/&gt;.NET MAUI + ZXing (planned)&quot;]
     end
 
     nginx[&quot;Nginx&lt;br/&gt;HTTPS, reverse proxy&quot;]
 
     subgraph server[&quot;Server (Docker)&quot;]
+        portal[&quot;Public site and admin portal&lt;br/&gt;Next.js static files&quot;]
         api[&quot;Web API&lt;br/&gt;ASP.NET Core 10&lt;br/&gt;REST + JWT&quot;]
-        worker[&quot;Worker&lt;br/&gt;Hangfire jobs&quot;]
+        worker[&quot;Worker&lt;br/&gt;nightly ledger check&quot;]
     end
 
     subgraph data[&quot;Data&quot;]
         pg[(&quot;PostgreSQL 16&lt;br/&gt;certificates, ledger, logs&quot;)]
-        redis[(&quot;Redis&lt;br/&gt;rate limit, cache&quot;)]
-        minio[(&quot;MinIO / Blob&lt;br/&gt;uploaded files, PDFs&quot;)]
+        redis[(&quot;Redis (planned)&lt;br/&gt;shared counters, cache&quot;)]
+        minio[(&quot;MinIO / Blob (planned)&lt;br/&gt;uploaded files&quot;)]
     end
 
-    kv[(&quot;Key Vault&lt;br/&gt;private key&quot;)]
-    seq[&quot;Seq&lt;br/&gt;logs and alerts&quot;]
+    kv[(&quot;Key Vault (planned)&lt;br/&gt;private key&quot;)]
+    seq[&quot;Seq (planned)&lt;br/&gt;logs and alerts&quot;]
 
-    adminui --&gt; nginx
-    portal --&gt; nginx
-    mobile --&gt; nginx
-    nginx --&gt; api
+    browser --&gt; nginx
+    mobile -.-&gt; nginx
+    nginx -- &quot;public address: pages, public endpoints&quot; --&gt; api
+    nginx -- &quot;admin address: staff pages, staff endpoints&quot; --&gt; api
+    api -- &quot;sends the files&quot; --- portal
     api --&gt; pg
-    api --&gt; redis
-    api --&gt; minio
-    api --&gt; kv
+    api -.-&gt; redis
+    api -.-&gt; minio
+    api -.-&gt; kv
     worker --&gt; pg
-    worker --&gt; minio
+    worker -.-&gt; minio
     api -. &quot;logs&quot; .-&gt; seq
     worker -. &quot;logs&quot; .-&gt; seq
 </pre></div>
 <h2>4. Inside the API: Clean Architecture</h2>
 <div class="wrap"><pre class="mermaid">
 flowchart TB
-    api[&quot;&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;controllers, auth, rate limit,&lt;br/&gt;error handling, Swagger&quot;]
-    infra[&quot;&lt;b&gt;Infrastructure&lt;/b&gt;&lt;br/&gt;EF Core, PostgreSQL, Key Vault signer,&lt;br/&gt;QR, PDF, MinIO, Redis, email, Hangfire&quot;]
-    app[&quot;&lt;b&gt;Application&lt;/b&gt;&lt;br/&gt;use cases (commands and queries),&lt;br/&gt;validation, interfaces&quot;]
+    api[&quot;&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;endpoints, auth, rate limit,&lt;br/&gt;error handling, Swagger&quot;]
+    infra[&quot;&lt;b&gt;Infrastructure&lt;/b&gt;&lt;br/&gt;EF Core, PostgreSQL, login,&lt;br/&gt;signing key, QR, PDF, email&quot;]
+    app[&quot;&lt;b&gt;Application&lt;/b&gt;&lt;br/&gt;use cases (one handler each),&lt;br/&gt;validation, interfaces&quot;]
     domain[&quot;&lt;b&gt;Domain&lt;/b&gt;&lt;br/&gt;Certificate entity, status rules,&lt;br/&gt;maker-checker rule, enums&quot;]
     verif[&quot;&lt;b&gt;Verification&lt;/b&gt; (shared library)&lt;br/&gt;canonical JSON, SHA-256,&lt;br/&gt;signature check, QR payload&quot;]
 
@@ -94,7 +95,7 @@ flowchart TB
 
     subgraph t1[&quot;Tier 1: Presentation&quot;]
         direction LR
-        portals[&quot;&lt;b&gt;AdminPortal, PublicPortal&lt;/b&gt;&lt;br/&gt;Blazor pages&quot;]
+        portals[&quot;&lt;b&gt;web&lt;/b&gt;&lt;br/&gt;Next.js pages&quot;]
         api[&quot;&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;endpoints, login, roles,&lt;br/&gt;request and response DTOs&quot;]
         portals -- &quot;HTTP, JSON&quot; --&gt; api
     end
@@ -121,7 +122,7 @@ flowchart TB
 <div class="wrap"><pre class="mermaid">
 sequenceDiagram
     actor I as Issuer
-    participant P as AdminPortal
+    participant P as web: staff pages
     participant E as Api: CertificateEndpoints
     participant H as Application: CreateDraftHandler
     participant R as Infrastructure: CertificateRepository
@@ -153,20 +154,20 @@ sequenceDiagram
     participant UI as Admin Portal
     participant API as Web API
     participant DB as PostgreSQL
-    participant KV as Key Vault
+    participant KV as Signing service
 
     I-&gt;&gt;UI: Fill certificate form
-    UI-&gt;&gt;API: POST /api/certificates
+    UI-&gt;&gt;API: POST /api/v1/certificates
     API-&gt;&gt;API: Validate (GPA range, required fields)
     API-&gt;&gt;DB: Check exam + roll not used, save Draft
     I-&gt;&gt;UI: Submit
-    UI-&gt;&gt;API: POST /api/certificates/{id}/submit
+    UI-&gt;&gt;API: POST /api/v1/certificates/{id}/submit
     API-&gt;&gt;DB: Status = PendingApproval
 
     A-&gt;&gt;UI: Open approval queue, check data
-    UI-&gt;&gt;API: POST /api/certificates/{id}/approve
+    UI-&gt;&gt;API: POST /api/v1/certificates/{id}/approve
+    API-&gt;&gt;DB: BEGIN transaction, lock the certificate
     API-&gt;&gt;API: Approver != creator? Status is Pending?
-    API-&gt;&gt;DB: BEGIN transaction
     API-&gt;&gt;DB: Next number from counter (row lock)
     API-&gt;&gt;API: Build canonical JSON, SHA-256 hash
     API-&gt;&gt;KV: Sign hash (ES256)
@@ -184,12 +185,11 @@ sequenceDiagram
     actor V as Verifier
     participant P as Public Portal
     participant API as Web API
-    participant R as Redis
     participant DB as PostgreSQL
 
     V-&gt;&gt;P: Scan QR (opens link) or enter number
-    P-&gt;&gt;API: GET /api/verify/{token or number}
-    API-&gt;&gt;R: Rate limit check (30 per minute per IP)
+    P-&gt;&gt;API: GET /api/v1/public/verify/{token}&lt;br/&gt;or ?certificateNo={number}
+    API-&gt;&gt;API: Rate limit check (30 per minute per IP)
     API-&gt;&gt;DB: Find certificate
     alt Not found or not issued
         API--&gt;&gt;P: Invalid
@@ -199,7 +199,7 @@ sequenceDiagram
         alt Hash or signature does not match
             API--&gt;&gt;P: Tampered
         else Status is Revoked
-            API--&gt;&gt;P: Revoked (with date and reason)
+            API--&gt;&gt;P: Revoked (with date, never the reason)
         else
             API--&gt;&gt;P: Authentic (public fields only)
         end
@@ -227,7 +227,7 @@ sequenceDiagram
     else Signature valid and phone is offline
         M--&gt;&gt;V: Authentic (offline). Revocation not checked.
     else Signature valid and phone is online
-        M-&gt;&gt;API: GET /api/verify/{certificate number}/status
+        M-&gt;&gt;API: GET /api/v1/public/certificates/{number}/status
         API--&gt;&gt;M: Issued or Revoked
         M--&gt;&gt;V: Authentic or Revoked
     end
@@ -244,7 +244,7 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     I-&gt;&gt;UI: Upload .xlsx / .csv (max 10 MB)
-    UI-&gt;&gt;API: POST /api/bulk-uploads
+    UI-&gt;&gt;API: POST /api/v1/bulk-uploads
     API-&gt;&gt;API: Check size, extension, file signature
     API-&gt;&gt;S: Store file
     API-&gt;&gt;DB: BulkUpload (Validating)
@@ -254,7 +254,7 @@ sequenceDiagram
     W-&gt;&gt;DB: BulkUpload (Previewed)
     UI-&gt;&gt;API: Poll status, show preview
     I-&gt;&gt;UI: Confirm import of valid rows
-    UI-&gt;&gt;API: POST /api/bulk-uploads/{id}/import
+    UI-&gt;&gt;API: POST /api/v1/bulk-uploads/{id}/import
     API-&gt;&gt;W: Queue import job
     W-&gt;&gt;DB: Insert valid rows as Drafts, one transaction per 500 rows
     W-&gt;&gt;DB: BulkUpload (Completed, counts)
@@ -266,9 +266,7 @@ flowchart TB
 
     subgraph host[&quot;Linux server / VM (Docker Compose)&quot;]
         nginx[&quot;nginx&lt;br/&gt;:443&quot;]
-        admin[&quot;admin-portal&quot;]
-        portal[&quot;public-portal&quot;]
-        api[&quot;api&quot;]
+        api[&quot;api&lt;br/&gt;and the web pages&quot;]
         worker[&quot;worker&quot;]
         pg[(&quot;postgres&lt;br/&gt;volume&quot;)]
         redis[(&quot;redis&quot;)]
@@ -280,15 +278,14 @@ flowchart TB
     backup[(&quot;Nightly DB backup&lt;br/&gt;off-site&quot;)]
 
     internet --&gt; nginx
-    nginx -- &quot;verify.example&quot; --&gt; portal
-    nginx -- &quot;admin.verify.example&quot; --&gt; admin
-    nginx -- &quot;/api&quot; --&gt; api
+    nginx -- &quot;verify.example (pages, /api/v1/public)&quot; --&gt; api
+    nginx -- &quot;admin.verify.example (staff pages, staff API)&quot; --&gt; api
     api --&gt; pg
-    api --&gt; redis
-    api --&gt; minio
-    api --&gt; kv
+    api -.-&gt; redis
+    api -.-&gt; minio
+    api -.-&gt; kv
     worker --&gt; pg
-    worker --&gt; minio
+    worker -.-&gt; minio
     pg -. &quot;pg_dump&quot; .-&gt; backup
 </pre></div>
 <script>/* Mermaid 11.17.2, MIT license */

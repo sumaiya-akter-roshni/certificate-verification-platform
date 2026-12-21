@@ -30,7 +30,6 @@ internal sealed class LocalSigningKey : IDisposable
         }
 
         PublicKeyPem = Key.ExportSubjectPublicKeyInfoPem();
-        Fingerprint = PublicKeys.Fingerprint(Key);
         Kid = string.IsNullOrWhiteSpace(options.Value.Kid)
             ? "deb-local-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(PublicKeyPem)))[..8]
             : options.Value.Kid.Trim();
@@ -41,8 +40,6 @@ internal sealed class LocalSigningKey : IDisposable
     public string Kid { get; }
 
     public string PublicKeyPem { get; }
-
-    public string Fingerprint { get; }
 
     public void Dispose() => Key.Dispose();
 

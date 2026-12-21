@@ -95,7 +95,19 @@ Treat this as a possible attack, not as a program error.
 
 1. Stop staff work, as in section 5, step 2.
 2. Tell the developers. Changing the key is not built yet ([US-25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)), so they must do it by hand.
-3. Decide with the Board before the old key is marked `Compromised` in the table `SigningKeys`: from that moment **every** certificate signed with it shows **Tampered**. A key marked `Retired` signs nothing new, and its old certificates stay Authentic.
+3. Decide with the Board before the old key is marked `Compromised` in the table `SigningKeys`: from that moment **every** certificate signed with it shows **Tampered**. A key marked `Retired` signs nothing new, and its old certificates stay Authentic while its fingerprint is in the settings. Take the fingerprint of a stolen key out of the settings too.
+
+**After a key change,** the API trusts only the new key by itself. Name each older key of the Board by its fingerprint, or its certificates show Tampered. Make the fingerprint from your own copy of the key, never from the database:
+
+```bash
+openssl pkey -in old-board-key.pem -pubout -outform DER | openssl dgst -sha256
+```
+
+Put the 64 characters in `deploy/.env`, with commas between more than one, and start the API again:
+
+```text
+SIGNING_TRUSTED_FINGERPRINTS=3f1c...,9a07...
+```
 
 ---
 
@@ -110,7 +122,8 @@ Problems at the first start are in [document 12, section 6](12_Deployment.md#6-i
 | Approve says `The certificate could not be signed now` | This server does not hold the active key | Read the API log: `The active key is ...`. Put that key back |
 | Login says the account is locked | 5 wrong passwords or codes | Wait 15 minutes |
 | Many people see `Too many attempts` | The API sees one address for all visitors | Check `ReverseProxy:KnownNetworks` |
-| Download of a certificate PDF fails | The PDF font has no Bangla letters, so a name in Bangla stops it | Known fault. The QR image still works. Use English letters until it is repaired |
+| Older certificates show Tampered after the key was changed, and the API log says `Signing key ... is in the database but not trusted` | The older key is not named in the settings | Section 6, "After a key change". If nobody knows that key, someone added it to the database: go to section 5 |
+| Download of a certificate PDF fails | A name has letters that are neither English nor Bangla, for example Arabic | The QR image still works. Write the name in English or Bangla |
 | A staff member lost the phone with the codes | There is no page to reset it yet | A developer must reset it in the database |
 | `The ledger alert email could not be sent` | Wrong mail settings | Check the `Email:*` settings, then press **Check now** |
 

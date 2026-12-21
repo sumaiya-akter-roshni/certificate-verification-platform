@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 03 — System architecture
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md)
-**Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline). Where it differs, this page is newer.
+**Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline).
 **Status:** this is the full design. *(planned)* marks technology that is not in the code yet. Which features are built is in [16](16_Proposal_Traceability.md). A move to Next.js and SQL Server is proposed in [15](15_Three_Tier_Architecture_Plan.md).
 
 ---
@@ -67,8 +67,7 @@ flowchart TB
     nginx["Nginx<br/>HTTPS, reverse proxy"]
 
     subgraph server["Server (Docker)"]
-        adminui["Admin Portal<br/>Blazor static SSR<br/>(staff only)"]
-        portal["Public site<br/>Next.js static files"]
+        portal["Public site and admin portal<br/>Next.js static files"]
         api["Web API<br/>ASP.NET Core 10<br/>REST + JWT"]
         worker["Worker<br/>nightly ledger check"]
     end
@@ -84,9 +83,8 @@ flowchart TB
 
     browser --> nginx
     mobile -.-> nginx
-    nginx --> adminui
-    nginx -- "pages and public endpoints" --> api
-    adminui --> api
+    nginx -- "public address: pages, public endpoints" --> api
+    nginx -- "admin address: staff pages, staff endpoints" --> api
     api -- "sends the files" --- portal
     api --> pg
     api -.-> redis
@@ -100,7 +98,7 @@ flowchart TB
 
 | Container | Technology | What it does |
 |---|---|---|
-| Admin Portal | Blazor static server-side rendering | Staff screens: drafts, approval queue, bulk upload, revoke, users, audit logs, dashboard. Served on a separate address (for example `admin.verify.example`) so it can be restricted. |
+| Admin Portal | Next.js, built to static files that the API sends | Staff screens: login, dashboard, drafts, approval queue. Planned: bulk upload, revoke, users, audit logs. Served on a separate address (for example `admin.verify.example`) so it can be restricted. |
 | Public site | Next.js, built to static files that the API sends | Landing page, verify by number or roll, QR link result page. Planned: QR image upload. No login, fast first load. |
 | Mobile Verifier App *(planned)* | .NET MAUI, ZXing.Net.Maui | Scans the QR, verifies the signature offline, checks revocation when online. |
 | Nginx | Nginx | HTTPS termination, routes requests, request size limit. (The apps add the security headers themselves, [09](09_Security_Checklist.md).) |
@@ -141,7 +139,7 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 | Infrastructure | The real implementations of those interfaces: EF Core `DbContext` and migrations, staff login (ASP.NET Core Identity), `LocalSigningService`, QRCoder, QuestPDF, email. | Application |
 | Api | HTTP endpoints, their request and response DTOs and AutoMapper profile, JWT setup, role policies, rate limiter, global error handler (ProblemDetails), Swagger. | Application, Infrastructure |
 | Verification | The code that builds the canonical JSON, hashes it and checks a signature. | Nothing |
-| WebDefaults | Security headers, HSTS and proxy settings shared by the API and both portals. | Nothing |
+| WebDefaults | Security headers, HSTS and proxy settings of the API and the pages it sends. | Nothing |
 
 **DTO mapping:** the API never sends a model. AutoMapper builds the DTOs from the profiles in `CertVerify.Application/Mapping` and `CertVerify.Api/Mapping`; database reads use `ProjectTo`, so the SQL reads only the columns the DTO needs. Two things are still written by hand on purpose: the signed payload and the public certificate read back from it, because every signed field must be chosen one by one.
 
@@ -157,7 +155,7 @@ flowchart TB
 
     subgraph t1["Tier 1: Presentation"]
         direction LR
-        portals["<b>AdminPortal, web</b><br/>Blazor and Next.js pages"]
+        portals["<b>web</b><br/>Next.js pages"]
         api["<b>Api</b><br/>endpoints, login, roles,<br/>request and response DTOs"]
         portals -- "HTTP, JSON" --> api
     end
@@ -183,20 +181,20 @@ flowchart TB
 
 | Tier | Projects | Its job | It never |
 |---|---|---|---|
-| 1. Presentation | `CertVerify.AdminPortal`, `web/`, `CertVerify.Api` | Shows pages, receives requests, checks the login and the role, sends DTOs | decides a business rule, or reads a table |
+| 1. Presentation | `web/`, `CertVerify.Api` | Shows pages, receives requests, checks the login and the role, sends DTOs | decides a business rule, or reads a table |
 | 2. Business Logic | `CertVerify.Application`, `CertVerify.Domain`, `CertVerify.Verification` | Checks fields, applies the rules (for example: nobody approves their own draft), signs, maps models to DTOs | knows about HTTP, SQL or EF Core |
 | 3. Data Access | `CertVerify.Infrastructure` | Reads and writes PostgreSQL through EF Core. Also email, PDF and QR | decides who may do what with a certificate |
 
 Two more projects are outside the three tiers: `CertVerify.Worker` starts the nightly ledger check (it uses tiers 2 and 3), and `CertVerify.WebDefaults` holds the security headers.
 
-When it runs, the parts are separate too: the portals, the API and PostgreSQL are different containers, and only the API and the worker can reach the database ([12](12_Deployment.md)).
+When it runs, the parts are separate too: the pages run in the browser, the API and PostgreSQL in different containers, and only the API and the worker can reach the database ([12](12_Deployment.md)).
 
 **One request through all tiers: an Issuer creates a draft.**
 
 ```mermaid
 sequenceDiagram
     actor I as Issuer
-    participant P as AdminPortal
+    participant P as web: staff pages
     participant E as Api: CertificateEndpoints
     participant H as Application: CreateDraftHandler
     participant R as Infrastructure: CertificateRepository
@@ -236,7 +234,7 @@ sequenceDiagram
 
 Because of this, `CertVerify.Api` also references `CertVerify.Infrastructure`: at start-up it connects each interface to its implementation (`AddInfrastructure`), sets up the login and prepares the database. No endpoint uses Infrastructure.
 
-**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure, Verification or a portal references a project it should not.
+**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure or Verification references a project it should not.
 
 ---
 
@@ -252,15 +250,12 @@ certificate-verification-platform/
 │   ├── CertVerify.Verification/           shared with the mobile app
 │   ├── CertVerify.Api/
 │   ├── CertVerify.Worker/
-│   ├── CertVerify.AdminPortal/            Blazor, staff
-│   ├── CertVerify.PublicPortal/           Blazor, public; replaced by web/, not deployed
-│   └── CertVerify.WebDefaults/            security headers for the API and both portals
-├── web/                                   Next.js, public site
+│   └── CertVerify.WebDefaults/            security headers and proxy settings
+├── web/                                   Next.js, public site and staff pages
 ├── tests/
 │   ├── CertVerify.Domain.Tests/           ledger rules
 │   ├── CertVerify.Application.Tests/      input rules, mapping
 │   ├── CertVerify.Verification.Tests/     exact signed bytes, signatures
-│   ├── CertVerify.Portals.Tests/          both portals, with a stand-in API
 │   ├── CertVerify.Infrastructure.Tests/   database rules (real PostgreSQL)
 │   └── CertVerify.Api.IntegrationTests/   WebApplicationFactory + Testcontainers (real PostgreSQL)
 ├── deploy/
@@ -273,7 +268,7 @@ certificate-verification-platform/
 └── README.md
 ```
 
-Planned: `src/CertVerify.Mobile/` (.NET MAUI), browser tests with Playwright, and `.github/workflows/` ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)).
+Planned: `src/CertVerify.Mobile/` (.NET MAUI) and `.github/workflows/` ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)).
 
 ---
 
@@ -429,8 +424,7 @@ flowchart TB
 
     subgraph host["Linux server / VM (Docker Compose)"]
         nginx["nginx<br/>:443"]
-        admin["admin-portal"]
-        api["api"]
+        api["api<br/>and the web pages"]
         worker["worker"]
         pg[("postgres<br/>volume")]
         redis[("redis")]
@@ -443,8 +437,7 @@ flowchart TB
 
     internet --> nginx
     nginx -- "verify.example (pages, /api/v1/public)" --> api
-    nginx -- "admin.verify.example" --> admin
-    admin --> api
+    nginx -- "admin.verify.example (staff pages, staff API)" --> api
     api --> pg
     api -.-> redis
     api -.-> minio
@@ -456,7 +449,7 @@ flowchart TB
 
 | Environment | How it runs |
 |---|---|
-| Development | PostgreSQL runs in Docker. The API, the portals and the worker run from Visual Studio or `dotnet run` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
+| Development | PostgreSQL runs in Docker. The API and the worker run from Visual Studio or `dotnet run`, the pages with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
 | Demo / production | Every part is a Docker image, built on the server by Docker Compose. The same `docker-compose.yml` runs on one Linux VM. Only Nginx is open to the internet (ports 80 and 443). PostgreSQL is reachable only inside the Docker network. |
 
 **CI/CD (GitHub Actions)** is planned ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)). On every pull request: restore → build → unit tests → integration tests (Testcontainers) → coverage check (80% minimum) → build Docker images. On merge to `main`: push images and deploy.
@@ -479,7 +472,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Malicious upload file *(planned)* | Size limit, extension and file-signature check, files parsed in the worker, never executed. |
 | Leaking personal data | Date of birth and parents' names never leave the admin side. Verification logs store a hash of the IP, not the IP. |
 | Secrets in source code | Connection strings and keys come from environment variables or user secrets, never from the repository. |
-| Common web attacks | HTTPS only, HSTS, security headers, CORS off (the public pages and the API have the same address), EF Core parameterized queries (no SQL injection), Blazor output encoding (no XSS), antiforgery tokens on the admin portal. |
+| Common web attacks | HTTPS only, HSTS, security headers, CORS off (the pages and the API have the same address), EF Core parameterized queries (no SQL injection), React output encoding and a strict content policy (no XSS), refresh and logout refused for other sites. |
 
 ---
 
@@ -490,8 +483,8 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Trust mechanism | ECDSA signature + hash-chained ledger | Blockchain (Hyperledger Fabric) | The teacher asked for no blockchain. One trusted issuer (the Board) does not need consensus between many parties; a signature proves who issued it, and the hash chain proves nothing was changed. Much simpler to run. |
 | Signature algorithm | ECDSA P-256 (ES256) | RSA-2048 | A 64-byte signature instead of 256 bytes, so the QR stays small and easy to scan. Built into .NET and supported by Key Vault. |
 | Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
-| Database | PostgreSQL | SQL Server | Free, runs well in Docker, good EF Core support, `jsonb` and `inet` types. Will change to SQL Server: [ADR-0009](adr/0009-use-sql-server.md). |
-| Web UI | Next.js for the public site; Blazor for the staff until its pages move too | Blazor only | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
+| Database | SQL Server 2025 | PostgreSQL | Append-only ledger tables: the database itself refuses to change or delete ledger and audit rows, also for its owner. The demo host offers it too: [ADR-0009](adr/0009-use-sql-server.md). |
+| Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
 | Mobile | .NET MAUI | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
 | Background jobs | Plain `BackgroundService` | Hangfire | One daily job does not need a job queue. Look at it again for bulk import. |
 | QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |

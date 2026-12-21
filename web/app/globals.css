@@ -11,14 +11,21 @@
     @apply inline-block cursor-pointer rounded-md bg-action px-4 py-2 font-medium text-white hover:bg-[#155a9f] disabled:cursor-default disabled:opacity-60;
   }
   .button-outline {
-    @apply inline-block rounded-md border border-action px-4 py-2 font-medium text-action hover:bg-action hover:text-white;
+    @apply inline-block cursor-pointer rounded-md border border-action px-4 py-2 font-medium text-action hover:bg-action hover:text-white disabled:cursor-default disabled:opacity-60;
+  }
+  .button-success {
+    @apply inline-block cursor-pointer rounded-md bg-[#146c43] px-4 py-2 font-medium text-white hover:bg-[#0f5132] disabled:cursor-default disabled:opacity-60;
+  }
+  .button-danger {
+    @apply inline-block cursor-pointer rounded-md border border-[#b42318] px-4 py-2 font-medium text-[#b42318] hover:bg-[#b42318] hover:text-white disabled:cursor-default disabled:opacity-60;
   }
   .field {
     @apply mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2 font-normal;
   }
   a:focus-visible,
   button:focus-visible,
-  .field:focus-visible {
+  .field:focus-visible,
+  [tabindex]:focus-visible {
     @apply outline-3 outline-offset-1 outline-action;
   }
 }
