@@ -1,0 +1,26 @@
+# Adds a real HTTPS certificate from Let's Encrypt. For a server with two public names.
+# docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.server.yml up -d --build
+services:
+  nginx:
+    volumes:
+      - acme:/var/www/acme:ro
+      - ./nginx/reload-on-new-certificate.sh:/docker-entrypoint.d/90-reload-on-new-certificate.sh:ro
+
+  certificate:
+    image: certbot/certbot:v5.1.0
+    restart: unless-stopped
+    entrypoint: ["sh", "/scripts/certificate.sh"]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      ADMIN_HOST: ${ADMIN_HOST}
+    volumes:
+      - ./server:/scripts:ro
+      - ./certs:/certs
+      - acme:/var/www/acme
+      - letsencrypt:/etc/letsencrypt
+    networks: [web]
+    depends_on: [nginx]
+
+volumes:
+  acme:
+  letsencrypt:

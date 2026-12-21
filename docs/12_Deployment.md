@@ -83,20 +83,33 @@ Every command starts with `docker compose -f deploy/docker-compose.yml`.
 
 ## 5. On a server
 
-Not done yet: this needs the server and the domain name. What changes:
+You need an Ubuntu 24.04 server with a public address, ports 80 and 443 open, and SSH. 2 GB of memory or more is best; with less, the first start is slow.
 
-1. Point two names to the server, for example `verify.example.com` and `admin.verify.example.com`.
-2. Give the names in step 1 of section 2:
+**Step 1. Two names.** Both sites need a name that points to the server's IP address. They can be free, for example two names from [duckdns.org](https://www.duckdns.org): one for the public site, one for the admin portal.
 
-   ```bash
-   docker compose -f deploy/setup.yml run --rm -e PUBLIC_HOST=verify.example.com -e ADMIN_HOST=admin.verify.example.com -e ADMIN_EMAIL=you@example.com setup
-   ```
+**Step 2. Copy the code.** On your own computer, in Git Bash, from the project folder. The repository is private, and this way the server needs no GitHub login:
 
-3. Replace `deploy/certs/fullchain.pem` and `deploy/certs/privkey.pem` with a real certificate for both names, for example from Let's Encrypt. Then run `docker compose -f deploy/docker-compose.yml restart nginx`.
-4. Open only ports 80, 443 and SSH in the firewall.
-5. Run the backup every night with cron, and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
-6. Keep a copy of `deploy/.env` in a safe place. Without `SIGNING_PRIVATE_KEY` no new certificate can be signed with the same key.
-7. Clear `DEMO_PASSWORD` before the first start if you do not want demo accounts.
+```bash
+git -c core.autocrlf=false archive main | ssh <user>@<server> "sudo mkdir -p /opt/certverify && sudo tar -x -C /opt/certverify"
+```
+
+**Step 3. Install and start.** On the server:
+
+```bash
+sudo /opt/certverify/deploy/server/install.sh <public name> <admin name>
+```
+
+It installs Docker, makes the secrets, sets up the nightly backup and starts everything. After a minute or two the `certificate` container has a real HTTPS certificate from Let's Encrypt, and it renews it by itself. Using it means that you accept the [Let's Encrypt terms](https://letsencrypt.org/repository/).
+
+**Step 4. Sign in with every account at once** and set up 2FA (section 3). Until then, anybody who has the password can do it.
+
+**Step 5. Keep a copy of `/opt/certverify/deploy/.env` in a safe place.** Without `SIGNING_PRIVATE_KEY` no new certificate can be signed with the same key. Copy the backups in `/opt/certverify/deploy/backups` to another machine too, encrypted ([10](10_Backup_and_Restore.md)).
+
+**To update:** do steps 2 and 3 again. The data and the secrets stay.
+
+**Before real use:** clear `DEMO_PASSWORD` before the first start, so there are no demo accounts.
+
+On the server, add `-f deploy/docker-compose.server.yml` after the first file in the commands of section 4.
 
 ---
 
@@ -107,6 +120,7 @@ Not done yet: this needs the server and the domain name. What changes:
 | `run deploy/setup.yml first` | Do step 1 of section 2. |
 | `port is already allocated` | Another program uses port 80 or 443. Stop it and start again. |
 | `Pool overlaps with other one on this address space` | Another Docker network uses `172.30.50.0/24`. Change the subnet in `docker-compose.yml`. |
+| The browser still warns about the certificate on the server | Read `logs certificate`. Usually a name does not point to the server yet, or port 80 is closed. |
 | `502 Bad Gateway` | The site is still starting. Wait a little, then look at `ps -a` and the logs. |
 | `password authentication failed` | `deploy/.env` was made again but the old database is still there. Put the old `.env` back. |
 | `Too many attempts` at login | More than 10 login requests in a minute from one address. Docker Desktop gives every visitor the same address, so all users share this limit there. Wait a minute. |

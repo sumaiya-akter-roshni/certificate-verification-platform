@@ -84,7 +84,7 @@ The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The othe
 - [x] The apps connect to the database as `certverify_app`, not as `postgres`.
 - [x] `ASPNETCORE_ENVIRONMENT` is `Production` (the default in the images).
 - [ ] Set up the nightly backup and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
-- [ ] Replace the self-signed HTTPS certificate with a real one.
+- [x] Use a real HTTPS certificate on a server, renewed by itself (`docker-compose.server.yml`).
 - [ ] Clear `DEMO_PASSWORD` before the first start, so a real server has no demo accounts.
 - [x] Save the portals' Data Protection keys in a volume, so a restart does not sign everyone out.
 
