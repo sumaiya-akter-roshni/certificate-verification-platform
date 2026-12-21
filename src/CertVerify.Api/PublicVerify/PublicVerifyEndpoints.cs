@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AutoMapper;
 using CertVerify.Api.Setup;
 using CertVerify.Application.PublicVerify;
 using CertVerify.Domain.VerificationLogs;
@@ -29,30 +30,30 @@ internal static class PublicVerifyEndpoints
         return app;
     }
 
-    private static async Task<IResult> VerifyByTokenAsync(string token, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
-        Answer(http, await handler.ByTokenAsync(token, ClientIp(http), ct));
+    private static async Task<IResult> VerifyByTokenAsync(string token, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
+        Answer(http, mapper, await handler.ByTokenAsync(token, ClientIp(http), ct));
 
-    private static async Task<IResult> VerifyByNumberAsync(string? certificateNo, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
-        Answer(http, await handler.ByNumberAsync(certificateNo, ClientIp(http), ct));
+    private static async Task<IResult> VerifyByNumberAsync(string? certificateNo, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
+        Answer(http, mapper, await handler.ByNumberAsync(certificateNo, ClientIp(http), ct));
 
-    private static async Task<IResult> VerifyBySearchAsync(ExamSearch? search, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct) =>
-        Answer(http, await handler.BySearchAsync(search ?? new ExamSearch(null, null, null, null), ClientIp(http), ct));
+    private static async Task<IResult> VerifyBySearchAsync(ExamSearch? search, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct) =>
+        Answer(http, mapper, await handler.BySearchAsync(search ?? new ExamSearch(null, null, null, null), ClientIp(http), ct));
 
     /// <summary><c>payload</c> is the QR text: the JWS, or the whole link with it after #. <c>channel</c>: Web (default) or Mobile.</summary>
     public sealed record QrRequest(string? Payload, string? Channel);
 
-    private static async Task<IResult> VerifyByQrAsync(QrRequest? request, VerifyCertificateHandler handler, HttpContext http, CancellationToken ct)
+    private static async Task<IResult> VerifyByQrAsync(QrRequest? request, VerifyCertificateHandler handler, IMapper mapper, HttpContext http, CancellationToken ct)
     {
         var channel = string.Equals(request?.Channel, "mobile", StringComparison.OrdinalIgnoreCase) ? VerificationChannel.Mobile : VerificationChannel.Web;
-        return Answer(http, await handler.ByQrAsync(request?.Payload, channel, ClientIp(http), ct));
+        return Answer(http, mapper, await handler.ByQrAsync(request?.Payload, channel, ClientIp(http), ct));
     }
 
     private static string? ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
 
-    private static IResult Answer(HttpContext http, VerificationAnswer answer)
+    private static IResult Answer(HttpContext http, IMapper mapper, VerificationAnswer answer)
     {
         // A revocation must show at once, so no cache may keep an old answer.
         http.Response.Headers.CacheControl = "no-store";
-        return TypedResults.Ok(new VerifyResponse(answer.Result, answer.CheckedAt, answer.Certificate, answer.RevokedAt, answer.KeyId));
+        return TypedResults.Ok(mapper.Map<VerifyResponse>(answer));
     }
 }

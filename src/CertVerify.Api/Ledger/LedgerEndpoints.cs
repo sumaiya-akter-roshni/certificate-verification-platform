@@ -1,3 +1,4 @@
+using AutoMapper;
 using CertVerify.Application.Common;
 using CertVerify.Application.Ledger;
 using CertVerify.Domain.Ledger;
@@ -26,17 +27,17 @@ internal static class LedgerEndpoints
     {
         var group = app.MapGroup("/api/v1/ledger").WithTags("Ledger");
 
-        group.MapGet("/health", async (ILedgerChecks checks, CancellationToken ct) => TypedResults.Ok(ToResponse(await checks.LatestAsync(ct))))
+        group.MapGet("/health", async (ILedgerChecks checks, IMapper mapper, CancellationToken ct) => TypedResults.Ok(ToResponse(await checks.LatestAsync(ct), mapper)))
             .RequireAuthorization(StaffRoles.Auditor);
 
-        group.MapPost("/check", async (CheckLedgerHandler handler, ICurrentUser user, CancellationToken ct) =>
-                TypedResults.Ok(ToResponse(await handler.HandleAsync(user.UserId, ct))))
+        group.MapPost("/check", async (CheckLedgerHandler handler, ICurrentUser user, IMapper mapper, CancellationToken ct) =>
+                TypedResults.Ok(ToResponse(await handler.HandleAsync(user.UserId, ct), mapper)))
             .RequireAuthorization(StaffRoles.SuperAdmin);
 
         return app;
     }
 
-    private static LedgerHealthResponse ToResponse(LedgerCheck? check) => check is null
+    private static LedgerHealthResponse ToResponse(LedgerCheck? check, IMapper mapper) => check is null
         ? new(LedgerStatus.NotChecked, null, 0, null, null)
-        : new(check.IsHealthy ? LedgerStatus.Healthy : LedgerStatus.Broken, check.CheckedAt, check.EntriesChecked, check.BrokenSequence, check.Problem);
+        : mapper.Map<LedgerHealthResponse>(check);
 }

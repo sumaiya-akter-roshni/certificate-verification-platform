@@ -1,4 +1,5 @@
 using System.Globalization;
+using AutoMapper;
 using CertVerify.Api.Auth;
 using CertVerify.Api.Setup;
 using CertVerify.Application.Certificates;
@@ -121,16 +122,12 @@ internal static class CertificateEndpoints
             : Failure(result);
     }
 
-    private static async Task<IResult> ApproveAsync(Guid id, ApproveCertificateHandler handler, CancellationToken ct)
+    private static async Task<IResult> ApproveAsync(Guid id, ApproveCertificateHandler handler, IMapper mapper, CancellationToken ct)
     {
         var result = await handler.HandleAsync(id, ct);
-        if (result.Status != ReviewStatus.Done)
-        {
-            return Failure(result);
-        }
-
-        var issued = result.Issued!;
-        return TypedResults.Ok(new ApprovedResponse(issued.Id, CertificateStatus.Issued, issued.CertificateNo, issued.IssuedAt, issued.Kid, issued.LedgerSequence));
+        return result.Status == ReviewStatus.Done
+            ? TypedResults.Ok(mapper.Map<ApprovedResponse>(result.Issued))
+            : Failure(result);
     }
 
     private static async Task<IResult> RejectAsync(Guid id, RejectRequest? body, RejectCertificateHandler handler, CancellationToken ct)

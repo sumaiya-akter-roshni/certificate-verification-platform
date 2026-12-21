@@ -1,3 +1,4 @@
+using AutoMapper;
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Certificates;
@@ -10,6 +11,7 @@ public sealed class CreateDraftHandler(
     ICertificateRepository certificates,
     IAuditLog audit,
     ICurrentUser currentUser,
+    IMapper mapper,
     TimeProvider clock)
 {
     public async Task<DraftResult> HandleAsync(DraftFields fields, CancellationToken cancellationToken = default)
@@ -35,7 +37,7 @@ public sealed class CreateDraftHandler(
             CreatedById = userId,
             CreatedAt = clock.GetUtcNow(),
         };
-        DraftChecks.Apply(fields, certificate);
+        mapper.Map(fields, certificate);
         certificates.Add(certificate);
 
         try

@@ -125,6 +125,8 @@ Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Em
 
 The public site passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); when the two run on different machines, add the portal's network to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
 
+AutoMapper runs without a license key but logs a warning. To remove it, get a key from [automapper.io](https://automapper.io) and set it in the `AUTOMAPPER_LICENSE_KEY` environment variable, never in the code.
+
 To change the schema, edit the entity or its configuration, then add a migration:
 
 ```bash
