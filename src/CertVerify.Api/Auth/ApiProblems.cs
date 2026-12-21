@@ -17,6 +17,9 @@ internal static class ApiProblems
     public static IResult SessionExpired() =>
         Problem("session-expired", "Your session has ended. Please sign in again.", StatusCodes.Status401Unauthorized);
 
+    public static IResult CrossSite() =>
+        Problem("cross-site", "This request came from another site.", StatusCodes.Status403Forbidden);
+
     public static IResult DuplicateRoll(string title) =>
         Problem("duplicate-roll", title, StatusCodes.Status409Conflict);
 

@@ -56,7 +56,7 @@ services:
     entrypoint: ["dotnet", "CertVerify.Api.dll"]
     environment:
       <<: *database-user
-      AllowedHosts: api;localhost;${PUBLIC_HOST}
+      AllowedHosts: api;localhost;${PUBLIC_HOST};${ADMIN_HOST}
       ReverseProxy__KnownNetworks__0: &web-subnet 172.30.50.0/24
       Jwt__SigningKey: ${JWT_SIGNING_KEY}
       Signing__Kid: ${SIGNING_KID}
@@ -72,22 +72,6 @@ services:
       interval: 10s
       retries: 10
       start_period: 20s
-
-  admin:
-    <<: *app
-    image: certverify-admin
-    build:
-      <<: *build
-      args: { APP: AdminPortal }
-    entrypoint: ["dotnet", "CertVerify.AdminPortal.dll"]
-    environment:
-      AllowedHosts: ${ADMIN_HOST}
-      Api__BaseUrl: http://api:8080/
-      ReverseProxy__KnownNetworks__0: *web-subnet
-    volumes: ["admin-keys:/home/app/.aspnet/DataProtection-Keys"]
-    networks: [web]
-    depends_on:
-      api: { condition: service_healthy }
 
   worker:
     <<: *app
@@ -116,7 +100,7 @@ services:
       - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./certs:/etc/nginx/certs:ro
     networks: [web]
-    depends_on: [admin, api]
+    depends_on: [api]
 
   # Only on request: docker compose -f deploy/docker-compose.yml run --rm backup
   backup:
@@ -142,4 +126,3 @@ networks:
 
 volumes:
   db:
-  admin-keys:

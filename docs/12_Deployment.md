@@ -12,8 +12,7 @@ Docker Compose starts everything on one machine, a laptop or a server. Only Ngin
 | Part | What it does | Reached at |
 |---|---|---|
 | `nginx` | HTTPS, sends each address to the right site | ports 80 and 443 |
-| `admin` | Staff site | `https://admin.localhost` |
-| `api` | The public verify site and the API. From outside only the pages and `/api/v1/public/` are open | `https://localhost` |
+| `api` | The API and all web pages. The public address opens only the public pages and `/api/v1/public/`; the staff pages and the staff API are on the admin address | `https://localhost` and `https://admin.localhost` |
 | `worker` | Checks the ledger every night | inside only |
 | `database-setup` | Creates or updates the tables and the first accounts, then stops | inside only |
 | `db` | PostgreSQL 16, data in the volume `certverify_db` | inside only |
@@ -39,6 +38,8 @@ It writes new random passwords and keys to `deploy/.env` and an HTTPS certificat
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
+
+**Coming from an older version?** Add `--remove-orphans` once, so the old containers of the Blazor sites are removed. Everybody must sign in again.
 
 **Step 3. Open the sites.** The browser warns about the certificate, because this machine made it itself. On your own computer choose "Advanced", then "Continue".
 

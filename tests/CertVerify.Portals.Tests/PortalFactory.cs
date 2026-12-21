@@ -89,7 +89,7 @@ public sealed class FakeApi : HttpMessageHandler
 
     private static HttpResponseMessage WithRefreshCookie(HttpResponseMessage response)
     {
-        response.Headers.Add("Set-Cookie", $"refreshToken={Guid.NewGuid():N}; path=/api/v1/auth; secure; httponly");
+        response.Headers.Add("Set-Cookie", $"__Host-refreshToken={Guid.NewGuid():N}; path=/; secure; httponly");
         return response;
     }
 

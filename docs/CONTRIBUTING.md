@@ -45,9 +45,8 @@ Then follow [Run locally for development](../README.md#run-locally-for-developme
 | `dotnet format CertVerify.sln --verify-no-changes` | Checks the formatting. Without the option it repairs it |
 | `dotnet list CertVerify.sln package --vulnerable --include-transitive` | Lists packages with known security problems |
 | `dotnet run --project src/CertVerify.Api --launch-profile https` | API, https://localhost:7071 (`/swagger`) |
-| `dotnet run --project src/CertVerify.AdminPortal --launch-profile https` | Staff website, https://localhost:7039 |
-| `npm run dev` in `web/`, once after `npm ci` | Public website, http://localhost:7171. Start the API with `--launch-profile http` |
-| `npm run build`, then `npm test` in `web/` | Browser tests of the public website. Needs Chrome |
+| `npm run dev` in `web/`, once after `npm ci` | Public website, http://localhost:7171, and staff website, http://localhost:7171/staff/. Start the API with `--launch-profile http` |
+| `npm run build`, then `npm test` in `web/` | Browser tests of both websites. Needs Chrome |
 | `dotnet run --project src/CertVerify.Worker` | Nightly ledger check |
 | `docker compose -f deploy/docker-compose.yml up -d --build` | The whole platform in Docker: [12_Deployment.md](12_Deployment.md) |
 
@@ -156,7 +155,7 @@ The names in `deploy/.env` are different. `deploy/docker-compose.yml` turns them
 
 **Add a page**
 
-Read [15_Three_Tier_Architecture_Plan.md](15_Three_Tier_Architecture_Plan.md) first. The plan replaces the Blazor websites with Next.js, so agree with the team where a new page belongs.
+Read [15_Three_Tier_Architecture_Plan.md](15_Three_Tier_Architecture_Plan.md) first. All pages are in `web/`. The Blazor projects are not used any more, so add nothing there.
 
 ---
 

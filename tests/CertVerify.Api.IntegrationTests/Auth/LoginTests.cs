@@ -103,7 +103,9 @@ public class LoginTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Contains("httponly", cookie);
         Assert.Contains("secure", cookie);
         Assert.Contains("samesite=strict", cookie);
-        Assert.Contains("path=/api/v1/auth", cookie);
+        // "__Host-": the browser takes it only for this exact host, and only with this path, secure and no domain.
+        Assert.Contains("path=/;", cookie);
+        Assert.DoesNotContain("domain=", cookie);
     }
 
     [Fact]

@@ -45,7 +45,7 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
         var logout = await client.LogoutAsync(refresh);
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
-        Assert.Contains("refreshToken=;", AuthClient.RefreshCookieHeader(logout));
+        Assert.Contains(AuthClient.CookieName + "=;", AuthClient.RefreshCookieHeader(logout));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.RefreshAsync(refresh)).StatusCode);
     }
 
@@ -55,5 +55,35 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
         var response = await api.CreateHttpsClient().PostAsync("/api/v1/auth/refresh", null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Sec-Fetch-Site", "cross-site")]
+    [InlineData("Sec-Fetch-Site", "same-site")]
+    [InlineData("Origin", "https://evil.example")]
+    [InlineData("Origin", "null")]
+    public async Task Another_site_cannot_use_the_session(string header, string value)
+    {
+        var client = api.CreateHttpsClient();
+        var (_, refresh) = await client.SignInAsync(await api.CreateUserAsync());
+
+        var refreshed = await client.RefreshAsync(refresh, (header, value));
+        var loggedOut = await client.LogoutAsync(refresh, (header, value));
+
+        Assert.Equal(HttpStatusCode.Forbidden, refreshed.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, loggedOut.StatusCode);
+        // Refused before the token was used, so the staff member's own session goes on.
+        Assert.Equal(HttpStatusCode.OK, (await client.RefreshAsync(refresh)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Sec-Fetch-Site", "same-origin")]
+    [InlineData("Origin", "https://localhost")]
+    public async Task Our_own_pages_can_renew_the_session(string header, string value)
+    {
+        var client = api.CreateHttpsClient();
+        var (_, refresh) = await client.SignInAsync(await api.CreateUserAsync());
+
+        Assert.Equal(HttpStatusCode.OK, (await client.RefreshAsync(refresh, (header, value))).StatusCode);
     }
 }
