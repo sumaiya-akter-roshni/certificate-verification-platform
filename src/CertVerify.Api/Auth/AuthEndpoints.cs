@@ -17,8 +17,8 @@ internal static class AuthEndpoints
         auth.MapPost("/2fa", VerifyTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("Step 2: the 6-digit code; returns the access token").Produces<AccessTokenResponse>();
         auth.MapPost("/2fa/setup", GetTwoFactorSetupAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("First login: get the key for the authenticator app").Produces<TwoFactorSetupResponse>();
         auth.MapPost("/2fa/enable", EnableTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("First login: confirm the first code; returns the access token").Produces<AccessTokenResponse>();
-        auth.MapPost("/refresh", RefreshAsync).AddEndpointFilter<SameOriginFilter>().WithSummary("New access token from the refresh cookie").Produces<AccessTokenResponse>();
-        auth.MapPost("/logout", LogoutAsync).AddEndpointFilter<SameOriginFilter>().WithSummary("End the session").Produces(StatusCodes.Status204NoContent);
+        auth.MapPost("/refresh", RefreshAsync).RequireRateLimiting(RateLimits.SessionPolicy).AddEndpointFilter<SameOriginFilter>().WithSummary("New access token from the refresh cookie").Produces<AccessTokenResponse>();
+        auth.MapPost("/logout", LogoutAsync).RequireRateLimiting(RateLimits.SessionPolicy).AddEndpointFilter<SameOriginFilter>().WithSummary("End the session").Produces(StatusCodes.Status204NoContent);
 
         app.MapGet("/api/v1/me", MeAsync).WithTags("Auth").RequireAuthorization().WithSummary("Who is logged in").Produces<MeResponse>();
         return app;
@@ -95,6 +95,7 @@ internal static class AuthEndpoints
         {
             AuthStatus.LockedOut => ApiProblems.AccountLocked(),
             AuthStatus.InvalidCode => ApiProblems.InvalidCode(),
+            AuthStatus.UsedCode => ApiProblems.UsedCode(),
             _ => ApiProblems.SessionExpired(),
         };
     }

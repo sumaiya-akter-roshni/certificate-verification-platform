@@ -1,8 +1,9 @@
 using CertVerify.Application.Ledger;
 
-namespace CertVerify.Worker;
+namespace CertVerify.Api.Ledger;
 
-/// <summary>Runs the ledger check every night (US-23), and at start-up when the last night was missed.</summary>
+/// <summary>Runs the ledger check every night (US-23), and at start-up when the last night was missed.
+/// Inside the API, because the host runs only one program and stops it when nobody visits (ADR-0011).</summary>
 internal sealed class DailyLedgerCheck(IServiceScopeFactory scopes, TimeProvider clock, ILogger<DailyLedgerCheck> logger) : BackgroundService
 {
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);

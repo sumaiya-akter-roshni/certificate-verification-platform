@@ -55,14 +55,19 @@ for (const [result, extra, words] of [
   });
 }
 
-test("a certificate number is checked", async ({ page }) => {
+test("a certificate number is checked together with the registration number", async ({ page }) => {
   const calls = await answerWith(page, authentic);
   await page.goto("/");
   await page.getByLabel("Certificate number").fill("DEB-2026-0000001 ");
   await page.getByRole("button", { name: "Verify", exact: true }).click();
+  expect(calls).toEqual([]); // the registration number is missing
 
+  await page.getByLabel("Registration number").fill("9988776655");
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
-  expect(calls[0]?.path).toBe("/api/v1/public/verify?certificateNo=DEB-2026-0000001");
+  expect(calls).toEqual([
+    { method: "POST", path: "/api/v1/public/verify/number", body: { certificateNo: "DEB-2026-0000001", registrationNo: "9988776655" } },
+  ]);
 });
 
 test("the exam form keeps the registration number out of addresses", async ({ page }) => {

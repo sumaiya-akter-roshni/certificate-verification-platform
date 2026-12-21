@@ -1,5 +1,7 @@
 using System.Net;
 using CertVerify.Api.IntegrationTests.Support;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 
 namespace CertVerify.Api.IntegrationTests.Auth;
 
@@ -85,5 +87,21 @@ public class SessionTests(ApiFactory api) : IClassFixture<ApiFactory>
         var (_, refresh) = await client.SignInAsync(await api.CreateUserAsync());
 
         Assert.Equal(HttpStatusCode.OK, (await client.RefreshAsync(refresh, (header, value))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_and_logout_have_their_own_limit()
+    {
+        using var limited = api.WithWebHostBuilder(web => web.UseSetting("RateLimits:SessionPerMinute", "2"));
+        var client = api.CreateHttpsClient(limited);
+
+        var answers = new List<HttpStatusCode>();
+        for (var i = 0; i < 2; i++)
+        {
+            answers.Add((await client.PostAsync("/api/v1/auth/refresh", null)).StatusCode);
+        }
+        answers.Add((await client.PostAsync("/api/v1/auth/logout", null)).StatusCode);
+
+        Assert.Equal([HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests], answers);
     }
 }

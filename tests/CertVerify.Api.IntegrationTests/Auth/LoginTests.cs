@@ -174,4 +174,64 @@ public class LoginTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
         Assert.True(third.Headers.Contains("Retry-After"));
     }
+
+    /// <summary>Someone who sees or records a code while it is typed must not be able to use it too.</summary>
+    [Fact]
+    public async Task A_code_works_only_once()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var now = DateTimeOffset.UtcNow;
+        var code = Totp.Code(user.AuthenticatorKey!, now);
+        Assert.Equal(HttpStatusCode.OK, (await client.VerifyAsync(await client.ChallengeTokenAsync(user), code)).StatusCode);
+
+        var again = await client.VerifyAsync(await client.ChallengeTokenAsync(user), code);
+        var older = await client.VerifyAsync(await client.ChallengeTokenAsync(user), Totp.Code(user.AuthenticatorKey!, now.AddSeconds(-30)));
+        var next = await client.VerifyAsync(await client.ChallengeTokenAsync(user), Totp.Code(user.AuthenticatorKey!, now.AddSeconds(30)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, older.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+    }
+
+    [Fact]
+    public async Task One_code_sent_many_times_at_once_gives_one_session()
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+        var challenge = await client.ChallengeTokenAsync(user);
+        var code = Totp.Code(user.AuthenticatorKey!);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.VerifyAsync(challenge, code)));
+
+        Assert.Single(answers, a => a.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(1, await api.QueryAsync(db => db.RefreshTokens.CountAsync(t => t.UserId == user.Id)));
+    }
+
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(5)]
+    public async Task A_code_from_another_time_is_refused(int minutes)
+    {
+        var user = await api.CreateUserAsync();
+        var client = api.CreateHttpsClient();
+
+        var response = await client.VerifyAsync(await client.ChallengeTokenAsync(user), Totp.Code(user.AuthenticatorKey!, DateTimeOffset.UtcNow.AddMinutes(minutes)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    /// <summary>The audit log is kept for good, so a password typed into the wrong box must not get into it.</summary>
+    [Fact]
+    public async Task Text_that_is_no_email_address_is_not_kept_in_the_audit_log()
+    {
+        var client = api.CreateHttpsClient();
+        await client.LoginAsync("My-Secret-Password-7", "x");
+        await client.LoginAsync("someone@else.test", "x");
+
+        var details = await api.QueryAsync(db => db.AuditLogs.Where(a => a.Action == AuditActions.LoginFailed && a.UserId == null).Select(a => a.Details!).ToListAsync());
+
+        Assert.DoesNotContain(details, d => d.Contains("My-Secret", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(details, d => d.Contains("someone@else.test", StringComparison.Ordinal));
+    }
 }

@@ -11,14 +11,22 @@
         "type": "text/javascript",
         "exec": [
           "// The 6-digit code that an authenticator app would show for this key (RFC 6238).",
-          "function totp(key) {",
+          "function totp(key, step) {",
           "    const bits = key.replace(/[\\s=]/g, '').toUpperCase().split('')",
           "        .map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');",
           "    const secret = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
-          "    const step = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
-          "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step), CryptoJS.enc.Hex.parse(secret)).toString();",
+          "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0')), CryptoJS.enc.Hex.parse(secret)).toString();",
           "    const start = parseInt(hash.slice(-1), 16) * 2;",
           "    return String((parseInt(hash.substr(start, 8), 16) & 0x7fffffff) % 1000000).padStart(6, '0');",
+          "}",
+          "",
+          "// Every code works only once. For a second login in the same 30 seconds this takes the next code, which the API",
+          "// accepts half a minute early. For a third one it waits.",
+          "function withNextCode(role, use) {",
+          "    const step = Math.max(Math.floor(Date.now() / 30000), Number(pm.environment.get(role + 'TotpStep') || 0) + 1);",
+          "    pm.environment.set(role + 'TotpStep', step);",
+          "    const tooEarly = (step - 1) * 30000 + 500 - Date.now();",
+          "    setTimeout(() => use(totp(pm.environment.get(role + 'TotpKey'), step)), Math.max(0, tooEarly));",
           "}",
           "",
           "// Logs in by itself: a request that uses {{issuerToken}} gets a fresh token for the Issuer, and so on.",
@@ -55,17 +63,21 @@
           "            // First login of this account: turn on 2FA and keep the key.",
           "            post('2fa/setup', { setupToken: login.setupToken }, setup => {",
           "                pm.environment.set(role + 'TotpKey', setup.sharedKey);",
-          "                post('2fa/enable', { setupToken: login.setupToken, code: totp(setup.sharedKey) }, save);",
+          "                withNextCode(role, code => post('2fa/enable', { setupToken: login.setupToken, code }, save));",
           "            });",
           "            return;",
           "        }",
-          "        const key = pm.environment.get(role + 'TotpKey');",
-          "        const code = key ? totp(key) : pm.environment.get(role + 'Code');",
+          "        const signIn = code => post('2fa', { challengeToken: login.challengeToken, code }, save);",
+          "        if (pm.environment.get(role + 'TotpKey')) {",
+          "            withNextCode(role, signIn);",
+          "            return;",
+          "        }",
+          "        const code = pm.environment.get(role + 'Code');",
           "        if (!code) {",
           "            fail('2FA of ' + email + ' was set up outside Postman. Put its key in ' + role + 'TotpKey, or the code your phone shows now in ' + role + 'Code.');",
           "            return;",
           "        }",
-          "        post('2fa', { challengeToken: login.challengeToken, code }, save);",
+          "        signIn(code);",
           "    });",
           "}"
         ]
@@ -314,21 +326,29 @@
                 "type": "text/javascript",
                 "exec": [
                   "// The 6-digit code that an authenticator app would show for this key (RFC 6238).",
-                  "function totp(key) {",
+                  "function totp(key, step) {",
                   "    const bits = key.replace(/[\\s=]/g, '').toUpperCase().split('')",
                   "        .map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');",
                   "    const secret = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
-                  "    const step = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
-                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step), CryptoJS.enc.Hex.parse(secret)).toString();",
+                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0')), CryptoJS.enc.Hex.parse(secret)).toString();",
                   "    const start = parseInt(hash.slice(-1), 16) * 2;",
                   "    return String((parseInt(hash.substr(start, 8), 16) & 0x7fffffff) % 1000000).padStart(6, '0');",
+                  "}",
+                  "",
+                  "// Every code works only once. For a second login in the same 30 seconds this takes the next code, which the API",
+                  "// accepts half a minute early. For a third one it waits.",
+                  "function withNextCode(role, use) {",
+                  "    const step = Math.max(Math.floor(Date.now() / 30000), Number(pm.environment.get(role + 'TotpStep') || 0) + 1);",
+                  "    pm.environment.set(role + 'TotpStep', step);",
+                  "    const tooEarly = (step - 1) * 30000 + 500 - Date.now();",
+                  "    setTimeout(() => use(totp(pm.environment.get(role + 'TotpKey'), step)), Math.max(0, tooEarly));",
                   "}",
                   "",
                   "// Only at the first login of the account. Skipped when 2FA is already on.",
                   "if (!pm.environment.get('setupToken')) {",
                   "    pm.execution.skipRequest();",
                   "} else {",
-                  "    pm.environment.set('code', totp(pm.environment.get('auditorTotpKey')));",
+                  "    withNextCode('auditor', code => pm.environment.set('code', code));",
                   "}"
                 ]
               }
@@ -450,19 +470,31 @@
                 "type": "text/javascript",
                 "exec": [
                   "// The 6-digit code that an authenticator app would show for this key (RFC 6238).",
-                  "function totp(key) {",
+                  "function totp(key, step) {",
                   "    const bits = key.replace(/[\\s=]/g, '').toUpperCase().split('')",
                   "        .map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');",
                   "    const secret = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
-                  "    const step = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
-                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step), CryptoJS.enc.Hex.parse(secret)).toString();",
+                  "    const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(step.toString(16).padStart(16, '0')), CryptoJS.enc.Hex.parse(secret)).toString();",
                   "    const start = parseInt(hash.slice(-1), 16) * 2;",
                   "    return String((parseInt(hash.substr(start, 8), 16) & 0x7fffffff) % 1000000).padStart(6, '0');",
                   "}",
                   "",
+                  "// Every code works only once. For a second login in the same 30 seconds this takes the next code, which the API",
+                  "// accepts half a minute early. For a third one it waits.",
+                  "function withNextCode(role, use) {",
+                  "    const step = Math.max(Math.floor(Date.now() / 30000), Number(pm.environment.get(role + 'TotpStep') || 0) + 1);",
+                  "    pm.environment.set(role + 'TotpStep', step);",
+                  "    const tooEarly = (step - 1) * 30000 + 500 - Date.now();",
+                  "    setTimeout(() => use(totp(pm.environment.get(role + 'TotpKey'), step)), Math.max(0, tooEarly));",
+                  "}",
+                  "",
                   "// The code is made from the saved key. Without a key, type the code from your phone in the variable auditorCode.",
                   "const key = pm.environment.get('auditorTotpKey');",
-                  "pm.environment.set('code', key ? totp(key) : pm.environment.get('auditorCode'));",
+                  "if (key) {",
+                  "    withNextCode('auditor', code => pm.environment.set('code', code));",
+                  "} else {",
+                  "    pm.environment.set('code', pm.environment.get('auditorCode'));",
+                  "}",
                   "",
                   "// Right after the first login there is no challengeToken yet: do step 1 again.",
                   "if (!pm.environment.get('challengeToken')) {",
@@ -767,7 +799,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 204', () => pm.response.to.have.status(204));",
-                  "pm.environment.set('auditorToken', '');",
+                  "// The session is over: refresh does not work any more. The access token runs out by itself, 15 minutes at most.",
                   "pm.environment.set('refreshToken', '');"
                 ]
               }
@@ -2173,7 +2205,7 @@
       "description": "What anybody can check. Shows public fields only, never the date of birth or the parents' names. 30 requests a minute.",
       "item": [
         {
-          "name": "Verify by certificate number",
+          "name": "Verify by certificate and registration number",
           "event": [
             {
               "listen": "test",
@@ -2188,10 +2220,15 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo={{certificateNo}}",
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2199,28 +2236,37 @@
                 "api",
                 "v1",
                 "public",
-                "verify"
-              ],
-              "query": [
-                {
-                  "key": "certificateNo",
-                  "value": "{{certificateNo}}"
-                }
+                "verify",
+                "number"
               ]
             },
-            "description": "",
+            "description": "Both numbers are printed on the certificate. Certificate numbers are given in order, so a number alone would let anyone read all certificates one after the other.",
             "auth": {
               "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": [
             {
               "name": "200 OK",
               "originalRequest": {
-                "method": "GET",
-                "header": [],
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo={{certificateNo}}",
+                  "raw": "{{baseUrl}}/api/v1/public/verify/number",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -2228,18 +2274,22 @@
                     "api",
                     "v1",
                     "public",
-                    "verify"
-                  ],
-                  "query": [
-                    {
-                      "key": "certificateNo",
-                      "value": "{{certificateNo}}"
-                    }
+                    "verify",
+                    "number"
                   ]
                 },
-                "description": "",
+                "description": "Both numbers are printed on the certificate. Certificate numbers are given in order, so a number alone would let anyone read all certificates one after the other.",
                 "auth": {
                   "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
                 }
               },
               "status": "OK",
@@ -2566,10 +2616,15 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo=DEB-2026-9999999",
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2577,16 +2632,205 @@
                 "api",
                 "v1",
                 "public",
-                "verify"
-              ],
-              "query": [
-                {
-                  "key": "certificateNo",
-                  "value": "DEB-2026-9999999"
-                }
+                "verify",
+                "number"
               ]
             },
             "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"DEB-2026-9999999\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/verify/number",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "verify",
+                    "number"
+                  ]
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateNo\": \"DEB-2026-9999999\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"result\": \"Invalid\",\n  \"checkedAt\": \"2026-12-21T16:13:12.7165867+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "A right number with a wrong registration number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is invalid', () => pm.expect(pm.response.json().result).to.eql('Invalid'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "verify",
+                "number"
+              ]
+            },
+            "description": "The same answer as for a number that does not exist, so nobody learns which certificates there are.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"9999999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/verify/number",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "verify",
+                    "number"
+                  ]
+                },
+                "description": "The same answer as for a number that does not exist, so nobody learns which certificates there are.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"9999999999\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"result\": \"Invalid\",\n  \"checkedAt\": \"2026-12-21T16:13:12.7165867+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "The Board's public keys",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has a key and no private part', () => { const keys = pm.response.json().keys; pm.expect(keys).to.not.be.empty; keys.forEach(k => pm.expect(k).to.not.have.property('d')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/.well-known/certificate-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ".well-known",
+                "certificate-keys"
+              ]
+            },
+            "description": "The public keys of the Board as a JWK Set. With them anyone can check the signature in a QR code without asking this API.",
             "auth": {
               "type": "noauth"
             }
@@ -2598,24 +2842,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo=DEB-2026-9999999",
+                  "raw": "{{baseUrl}}/.well-known/certificate-keys",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "api",
-                    "v1",
-                    "public",
-                    "verify"
-                  ],
-                  "query": [
-                    {
-                      "key": "certificateNo",
-                      "value": "DEB-2026-9999999"
-                    }
+                    ".well-known",
+                    "certificate-keys"
                   ]
                 },
-                "description": "",
+                "description": "The public keys of the Board as a JWK Set. With them anyone can check the signature in a QR code without asking this API.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -2630,7 +2866,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"result\": \"Invalid\",\n  \"checkedAt\": \"2026-12-21T16:13:12.7165867+00:00\"\n}"
+              "body": "{\n  \"keys\": [\n    {\n      \"kid\": \"deb-2026-12\",\n      \"kty\": \"EC\",\n      \"crv\": \"P-256\",\n      \"use\": \"sig\",\n      \"alg\": \"ES256\",\n      \"x\": \"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU\",\n      \"y\": \"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0\"\n    }\n  ]\n}"
             }
           ]
         }
@@ -2886,10 +3122,15 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/public/verify?certificateNo={{certificateNo}}",
+              "raw": "{{baseUrl}}/api/v1/public/verify/number",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -2897,18 +3138,22 @@
                 "api",
                 "v1",
                 "public",
-                "verify"
-              ],
-              "query": [
-                {
-                  "key": "certificateNo",
-                  "value": "{{certificateNo}}"
-                }
+                "verify",
+                "number"
               ]
             },
             "description": "Anyone. Says Revoked with the date. The reason is never shown to the public.",
             "auth": {
               "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificateNo\": \"{{certificateNo}}\",\n  \"registrationNo\": \"{{registrationNo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -3288,6 +3533,156 @@
               ],
               "cookie": [],
               "body": "{\n  \"status\": \"Healthy\",\n  \"checkedAt\": \"2026-12-21T16:13:12.912414+00:00\",\n  \"entriesChecked\": 1,\n  \"brokenSequence\": null,\n  \"problem\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "The end of the ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('ledgerSequence', pm.response.json().sequence);",
+                  "pm.environment.set('ledgerHash', pm.response.json().entryHash);",
+                  "pm.test('Has a hash', () => pm.expect(pm.response.json().entryHash).to.match(/^[0-9a-f]{64}$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/ledger/head",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "ledger",
+                "head"
+              ]
+            },
+            "description": "Anyone. The last entry of the last healthy check. Keep a copy outside the database: if this entry ever has another hash, someone rewrote the ledger.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/ledger/head",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "ledger",
+                    "head"
+                  ]
+                },
+                "description": "Anyone. The last entry of the last healthy check. Keep a copy outside the database: if this entry ever has another hash, someone rewrote the ledger.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"checkedAt\": \"2026-12-21T20:00:04.1093714+00:00\",\n  \"sequence\": 2,\n  \"entryHash\": \"936972f0a1b24e8f6d7c5b3a291807f6e5d4c3b2a19080f7e6d5c4b3a2918070\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "One ledger entry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Same hash as in the copy', () => pm.expect(pm.response.json().entryHash).to.eql(pm.environment.get('ledgerHash')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/ledger/entries/{{ledgerSequence}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "ledger",
+                "entries",
+                "{{ledgerSequence}}"
+              ]
+            },
+            "description": "Anyone. The hash of one entry, to compare with the saved copy.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/ledger/entries/{{ledgerSequence}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "ledger",
+                    "entries",
+                    "{{ledgerSequence}}"
+                  ]
+                },
+                "description": "Anyone. The hash of one entry, to compare with the saved copy.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"sequence\": 2,\n  \"entryHash\": \"936972f0a1b24e8f6d7c5b3a291807f6e5d4c3b2a19080f7e6d5c4b3a2918070\"\n}"
             }
           ]
         }

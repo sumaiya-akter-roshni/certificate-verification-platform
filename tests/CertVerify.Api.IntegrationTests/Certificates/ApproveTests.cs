@@ -9,6 +9,7 @@ using CertVerify.Application.Signing;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
 using CertVerify.Domain.Users;
+using CertVerify.Tests.Shared;
 using CertVerify.Verification;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -219,5 +220,24 @@ public partial class ApproveTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         public Task<byte[]> SignDigestAsync(ActiveSigningKey key, byte[] digest, CancellationToken cancellationToken = default) =>
             throw new SigningUnavailableException("Key Vault did not answer.");
+    }
+
+    [Fact]
+    public async Task A_ledger_that_stays_busy_is_a_plain_try_again_and_saves_nothing()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var (approver, _) = await api.SignedInAsync(StaffRoles.Approver);
+        var id = await issuer.CreatePendingAsync();
+        await using var other = TestSqlServer.CreateContext(api.Database.Owner);
+        await using var transaction = await other.Database.BeginTransactionAsync();
+        await other.Database.ExecuteSqlRawAsync("EXEC sp_getapplock @Resource = N'CertVerify.Ledger', @LockMode = 'Exclusive', @LockOwner = 'Transaction'");
+
+        var busy = await approver.PostAsync($"/api/v1/certificates/{id}/approve", null);
+        await transaction.RollbackAsync();
+        var free = await approver.PostAsync($"/api/v1/certificates/{id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, busy.StatusCode);
+        Assert.Equal("https://verify.example/errors/ledger-busy", (await busy.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("type").GetString());
+        Assert.Equal(HttpStatusCode.OK, free.StatusCode);
     }
 }

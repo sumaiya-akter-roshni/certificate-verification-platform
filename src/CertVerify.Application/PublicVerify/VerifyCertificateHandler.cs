@@ -36,12 +36,19 @@ public sealed partial class VerifyCertificateHandler(
             IsWellFormedToken(token) ? ct => records.FindByTokenAsync(token!, ct) : null,
             VerificationChannel.QrLink, VerificationMethod.Qr, clientIp, cancellationToken);
 
-    /// <summary>US-16: by certificate number, typed by the verifier (case and spaces around it do not matter).</summary>
-    public Task<VerificationAnswer> ByNumberAsync(string? certificateNo, string? clientIp, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// US-16: by certificate number and registration number (case and spaces around them do not matter).
+    /// A wrong registration number gives the same Invalid as a number that does not exist.
+    /// </summary>
+    public Task<VerificationAnswer> ByNumberAsync(NumberSearch search, string? clientIp, CancellationToken cancellationToken = default)
     {
-        var number = certificateNo?.Trim().ToUpperInvariant();
+        ArgumentNullException.ThrowIfNull(search);
+        var number = search.CertificateNo?.Trim().ToUpperInvariant() ?? "";
+        var registrationNo = search.RegistrationNo?.Trim() ?? "";
         return VerifyAsync(
-            number is not null && CertificateNumberFormat().IsMatch(number) ? ct => records.FindByNumberAsync(number, ct) : null,
+            CertificateNumberFormat().IsMatch(number) && DigitsFormat().IsMatch(registrationNo)
+                ? async ct => WithRegistrationNo(await records.FindByNumberAsync(number, ct), registrationNo)
+                : null,
             VerificationChannel.Web, VerificationMethod.CertificateNo, clientIp, cancellationToken);
     }
 
@@ -60,7 +67,7 @@ public sealed partial class VerifyCertificateHandler(
             && DigitsFormat().IsMatch(search.RegistrationNo?.Trim() ?? "");
 
         return VerifyAsync(
-            wellFormed ? ct => FindBySearchAsync(examType, (short)search.Year!.Value, search.RollNo!.Trim(), search.RegistrationNo!.Trim(), ct) : null,
+            wellFormed ? async ct => WithRegistrationNo(await records.FindByRollAsync(examType, (short)search.Year!.Value, search.RollNo!.Trim(), ct), search.RegistrationNo!.Trim()) : null,
             VerificationChannel.Web, VerificationMethod.RollSearch, clientIp, cancellationToken);
     }
 
@@ -132,14 +139,12 @@ public sealed partial class VerifyCertificateHandler(
     [GeneratedRegex(@"^\d{1,20}$")]
     private static partial Regex DigitsFormat();
 
-    private async Task<IssuedRecord?> FindBySearchAsync(ExamType examType, short year, string rollNo, string registrationNo, CancellationToken cancellationToken)
-    {
-        var record = await records.FindByRollAsync(examType, year, rollNo, cancellationToken);
-        return record is not null && CryptographicOperations.FixedTimeEquals(
+    /// <summary>The record when it has this registration number, otherwise null.</summary>
+    private static IssuedRecord? WithRegistrationNo(IssuedRecord? record, string registrationNo) =>
+        record is not null && CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(record.Certificate.RegistrationNo), Encoding.UTF8.GetBytes(registrationNo))
             ? record
             : null;
-    }
 
     private async Task<VerificationAnswer> VerifyAsync(
         Func<CancellationToken, Task<IssuedRecord?>>? find, VerificationChannel channel, VerificationMethod method, string? clientIp, CancellationToken cancellationToken)

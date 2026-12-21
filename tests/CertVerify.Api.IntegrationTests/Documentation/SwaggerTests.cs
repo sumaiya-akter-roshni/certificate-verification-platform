@@ -45,7 +45,8 @@ public class SwaggerTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.NotEmpty(operations);
         Assert.All(operations, o =>
         {
-            var isOpen = o.Name.StartsWith("/api/v1/auth/", StringComparison.Ordinal) || o.Name.StartsWith("/api/v1/public/", StringComparison.Ordinal);
+            string[] open = ["/api/v1/auth/", "/api/v1/public/", "/.well-known/"];
+            var isOpen = open.Any(start => o.Name.StartsWith(start, StringComparison.Ordinal));
             Assert.Equal(!isOpen, o.Operation.TryGetProperty("security", out var security) && security[0].TryGetProperty("Bearer", out _));
             Assert.False(string.IsNullOrEmpty(o.Operation.GetProperty("summary").GetString()));
         });

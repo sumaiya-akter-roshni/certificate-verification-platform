@@ -221,6 +221,7 @@ internal static class CertificateEndpoints
         ReviewStatus.WrongStatus => ApiProblems.InvalidStatus(result.Message!),
         ReviewStatus.OwnDraft => ApiProblems.MakerChecker(result.Message!),
         ReviewStatus.SigningUnavailable => ApiProblems.SigningUnavailable(result.Message!),
+        ReviewStatus.LedgerBusy => ApiProblems.LedgerBusy(result.Message!),
         _ => throw new InvalidOperationException($"No HTTP answer for {result.Status}."),
     };
 

@@ -35,6 +35,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jwt:SigningKey", TestSigningKey);
         builder.UseSetting("RateLimits:LoginPerMinute", "1000");
         builder.UseSetting("RateLimits:PublicPerMinute", "1000");
+        builder.UseSetting("RateLimits:SessionPerMinute", "1000");
+        builder.UseSetting("Ledger:CheckEveryNight", "false"); // tests start the check themselves
         builder.UseSetting("RateLimits:TotalPerMinute", "100000");
         builder.UseSetting("Signing:Kid", CertificateKid);
         builder.UseSetting("Signing:PrivateKeyPem", CertificateKey.ExportPkcs8PrivateKeyPem());

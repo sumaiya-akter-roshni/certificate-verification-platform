@@ -14,6 +14,9 @@ internal static class ApiProblems
     public static IResult InvalidCode() =>
         Problem("invalid-code", "The code is wrong. Check the time on your phone and try again.", StatusCodes.Status401Unauthorized);
 
+    public static IResult UsedCode() =>
+        Problem("used-code", "This code was used already. Wait for the next one in your app.", StatusCodes.Status401Unauthorized);
+
     public static IResult SessionExpired() =>
         Problem("session-expired", "Your session has ended. Please sign in again.", StatusCodes.Status401Unauthorized);
 
@@ -54,6 +57,9 @@ internal static class ApiProblems
 
     public static IResult SigningUnavailable(string title) =>
         Problem("signing-unavailable", title, StatusCodes.Status503ServiceUnavailable);
+
+    public static IResult LedgerBusy(string title) =>
+        Problem("ledger-busy", title, StatusCodes.Status503ServiceUnavailable);
 
     public static IResult Problem(string type, string title, int status) =>
         TypedResults.Problem(type: TypeBase + type, title: title, statusCode: status);

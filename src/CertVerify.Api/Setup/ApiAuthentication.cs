@@ -1,7 +1,10 @@
+using System.Security.Claims;
+using CertVerify.Application.Auth;
 using CertVerify.Domain.Users;
 using CertVerify.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace CertVerify.Api.Setup;
 
@@ -19,6 +22,7 @@ internal static class ApiAuthentication
             {
                 bearer.MapInboundClaims = false;
                 bearer.TokenValidationParameters = AccessTokenValidation.Parameters(jwt.Value);
+                bearer.Events = new JwtBearerEvents { OnTokenValidated = UseCurrentRolesAsync };
             });
 
         services.AddAuthorizationBuilder()
@@ -29,5 +33,29 @@ internal static class ApiAuthentication
             .AddPolicy(IssuerOrApprover, policy => policy.RequireRole(StaffRoles.Issuer, StaffRoles.Approver, StaffRoles.SuperAdmin));
 
         return services;
+    }
+
+    /// <summary>
+    /// The token proves who it is for 15 minutes. What that person may do is asked from the database with every
+    /// request, so a switched-off account or a removed role is out at once.
+    /// </summary>
+    private static async Task UseCurrentRolesAsync(TokenValidatedContext context)
+    {
+        var identity = (ClaimsIdentity)context.Principal!.Identity!;
+        var auth = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+        var roles = Guid.TryParse(identity.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId)
+            ? await auth.GetCurrentRolesAsync(userId, identity.FindFirst(AccessTokenValidation.StampClaim)?.Value ?? "", context.HttpContext.RequestAborted)
+            : null;
+        if (roles is null)
+        {
+            context.Fail("This access token does not work any more.");
+            return;
+        }
+
+        foreach (var claim in identity.FindAll(AccessTokenValidation.RoleClaim).ToList())
+        {
+            identity.RemoveClaim(claim);
+        }
+        identity.AddClaims(roles.Select(role => new Claim(AccessTokenValidation.RoleClaim, role)));
     }
 }

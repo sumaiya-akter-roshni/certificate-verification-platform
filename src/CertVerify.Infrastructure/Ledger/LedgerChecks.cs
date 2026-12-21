@@ -28,7 +28,23 @@ internal sealed class LedgerChecks(CertVerifyDbContext db, TimeProvider clock) :
     }
 
     public Task<LedgerCheck?> LatestAsync(CancellationToken cancellationToken = default) =>
-        db.LedgerChecks.AsNoTracking().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+        Checks().OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<LedgerCheck?> LatestHealthyAsync(CancellationToken cancellationToken = default) =>
+        Checks().Where(c => c.Problem == null && c.EntriesChecked > 0).OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<byte[]?> FindEntryHashAsync(long sequence, CancellationToken cancellationToken = default) =>
+        db.LedgerEntries.AsNoTracking().Where(e => e.Sequence == sequence).Select(e => (byte[]?)e.EntryHash).SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// The application may add checks, so a stolen database login could add one that says "healthy" until 2036.
+    /// A check from the future is never real.
+    /// </summary>
+    private IQueryable<LedgerCheck> Checks()
+    {
+        var now = clock.GetUtcNow();
+        return db.LedgerChecks.AsNoTracking().Where(c => c.CheckedAt <= now);
+    }
 
     /// <summary>Snapshot: every query sees the same moment, so an approval saved meanwhile is not taken for a broken chain.</summary>
     private async Task<LedgerChainVerifier> VerifyAsync(CancellationToken cancellationToken)
@@ -42,14 +58,18 @@ internal sealed class LedgerChecks(CertVerifyDbContext db, TimeProvider clock) :
         finally
         {
             // SQL Server keeps the level on the connection after the transaction, and the pool gives it to the next request.
-            await db.Database.ExecuteSqlRawAsync("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", CancellationToken.None);
+            // A connection that broke is not used again, and trying here would hide the error that broke it.
+            if (db.Database.GetDbConnection().State == ConnectionState.Open)
+            {
+                await db.Database.ExecuteSqlRawAsync("SET TRANSACTION ISOLATION LEVEL READ COMMITTED", CancellationToken.None);
+            }
             await db.Database.CloseConnectionAsync();
         }
     }
 
     private async Task<LedgerChainVerifier> ReadChainAsync(CancellationToken cancellationToken)
     {
-        var known = await db.LedgerChecks.AsNoTracking()
+        var known = await Checks()
             .Where(c => c.Problem == null && c.EntriesChecked > 0)
             .OrderByDescending(c => c.EntriesChecked)
             .FirstOrDefaultAsync(cancellationToken);
@@ -60,7 +80,7 @@ internal sealed class LedgerChecks(CertVerifyDbContext db, TimeProvider clock) :
             from entry in db.LedgerEntries.AsNoTracking()
             join c in db.Certificates.AsNoTracking() on entry.CertificateId equals c.Id into matches
             from c in matches.DefaultIfEmpty()
-            join r in db.Revocations on entry.CertificateId equals r.CertificateId into revocations
+            join r in db.Revocations.AsNoTracking() on entry.CertificateId equals r.CertificateId into revocations
             from r in revocations.DefaultIfEmpty()
             orderby entry.Sequence
             select new { Entry = entry, Certificate = c, Revocation = r };

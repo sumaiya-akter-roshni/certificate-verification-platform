@@ -24,5 +24,11 @@ public interface IAuthService
     /// <summary>Ends the session that owns this refresh token.</summary>
     Task LogoutAsync(string refreshToken, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The roles this person has now. Null when an access token with this security stamp must not work any more:
+    /// the account was switched off or deleted, or its password or 2FA key changed.
+    /// </summary>
+    Task<IReadOnlyList<string>?> GetCurrentRolesAsync(Guid userId, string securityStamp, CancellationToken cancellationToken = default);
+
     Task<UserProfile?> GetProfileAsync(Guid userId, CancellationToken cancellationToken = default);
 }

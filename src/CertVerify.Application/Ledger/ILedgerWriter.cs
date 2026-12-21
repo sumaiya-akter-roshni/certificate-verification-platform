@@ -9,5 +9,6 @@ namespace CertVerify.Application.Ledger;
 /// </summary>
 public interface ILedgerWriter
 {
+    /// <exception cref="LedgerBusyException">Other appends took too long; nothing was saved.</exception>
     Task<LedgerEntry> AppendAsync(LedgerEventType eventType, Guid certificateId, string certificateNo, byte[] payloadHash, CancellationToken cancellationToken = default);
 }

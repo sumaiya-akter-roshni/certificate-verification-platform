@@ -56,6 +56,10 @@ public sealed class ApproveCertificateHandler(
         {
             return ReviewResult.ChangedMeanwhile;
         }
+        catch (LedgerBusyException)
+        {
+            return ReviewResult.LedgerBusy;
+        }
     }
 
     private async Task<IssuedCertificate> IssueAsync(Certificate certificate, Guid userId, CancellationToken cancellationToken)

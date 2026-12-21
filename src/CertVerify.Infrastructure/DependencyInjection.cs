@@ -38,7 +38,22 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddLedgerChecks(configuration);
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
+        }
+
+        services.AddDbContext<CertVerifyDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddHealthChecks().AddDbContextCheck<CertVerifyDbContext>("database"); // without it the API can do nothing (NFR-REL-03)
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IAuditLog, AuditLogWriter>();
+        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<ILedgerChecks, LedgerChecks>();
+        services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
+        services.AddScoped<CheckLedgerHandler>();
         services.AddScoped<IMasterDataReader, MasterDataReader>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<ICertificateReader, CertificateReader>();
@@ -65,30 +80,6 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// The database, the audit log, email and the ledger check: all the Worker needs. It has no staff login,
-    /// so it runs without the API's secrets. The host must also register <see cref="ICurrentUser"/>.
-    /// </summary>
-    public static IServiceCollection AddLedgerChecks(this IServiceCollection services, IConfiguration configuration)
-    {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                $"Connection string '{ConnectionStringName}' is missing. Set it with user-secrets or the ConnectionStrings__{ConnectionStringName} environment variable.");
-        }
-
-        services.AddDbContext<CertVerifyDbContext>(options => options.UseSqlServer(connectionString));
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IAuditLog, AuditLogWriter>();
-        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
-        services.AddScoped<ILedgerChecks, LedgerChecks>();
-        services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
-        services.AddScoped<CheckLedgerHandler>();
-        return services;
-    }
-
     private static void AddStaffLogin(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<JwtOptions>()
@@ -105,8 +96,7 @@ public static class DependencyInjection
                 identity.Lockout.DefaultLockoutTimeSpan = LockoutTime;
             })
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<CertVerifyDbContext>()
-            .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(TokenOptions.DefaultAuthenticatorProvider);
+            .AddEntityFrameworkStores<CertVerifyDbContext>();
 
         services.AddScoped<TokenService>();
         services.AddScoped<IAuthService, AuthService>();

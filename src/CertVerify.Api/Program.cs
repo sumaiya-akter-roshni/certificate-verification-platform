@@ -22,15 +22,19 @@ const long MaxRequestBytes = 1024 * 1024;
 
 builder.AddWebSecurity();
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = MaxRequestBytes);
+builder.Services.Configure<IISServerOptions>(iis => iis.MaxRequestBodySize = MaxRequestBytes); // on a Windows host Kestrel is not used
 builder.Services.AddApiDocumentation();
 builder.Services.AddProblemDetails();
-builder.Services.AddHealthChecks();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplication(typeof(ApiProfile).Assembly);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApiAuthentication();
 builder.Services.AddApiRateLimits(builder.Configuration);
+if (builder.Configuration.GetValue("Ledger:CheckEveryNight", defaultValue: true))
+{
+    builder.Services.AddHostedService<DailyLedgerCheck>();
+}
 
 var app = builder.Build();
 

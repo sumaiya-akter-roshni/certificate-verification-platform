@@ -43,6 +43,9 @@ internal sealed class ApiProfile : Profile
 
         CreateMap<LedgerCheck, LedgerHealthResponse>()
             .ForCtorParam(nameof(LedgerHealthResponse.Status), o => o.MapFrom(c => c.IsHealthy ? LedgerStatus.Healthy : LedgerStatus.Broken));
+        CreateMap<LedgerCheck, LedgerHeadResponse>()
+            .ForCtorParam(nameof(LedgerHeadResponse.Sequence), o => o.MapFrom(c => c.EntriesChecked))
+            .ForCtorParam(nameof(LedgerHeadResponse.EntryHash), o => o.MapFrom(c => Convert.ToHexStringLower(c.LastEntryHash!)));
     }
 
     private static JsonElement? Json(string? document) => document is null ? null : JsonSerializer.Deserialize<JsonElement>(document);

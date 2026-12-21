@@ -19,12 +19,13 @@ namespace CertVerify.Api.IntegrationTests.Security;
 /// <summary>API rules from docs/09_Security_Checklist.md.</summary>
 public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    private const string VerifyUrl = "/api/v1/public/verify?certificateNo=DEB-2026-0000001";
+    private const string VerifyUrl = "/api/v1/public/verify/AbC_123-xyz0";
 
     /// <summary>Every endpoint open without a login. Add to this list only on purpose.</summary>
     private static readonly string[] OpenEndpoints =
     [
         "ANY /health",
+        "GET /.well-known/certificate-keys",
         "POST /api/v1/auth/login",
         "POST /api/v1/auth/2fa",
         "POST /api/v1/auth/2fa/setup",
@@ -32,7 +33,9 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
         "POST /api/v1/auth/refresh",
         "POST /api/v1/auth/logout",
         "GET /api/v1/public/verify/{token}",
-        "GET /api/v1/public/verify",
+        "GET /api/v1/public/ledger/head",
+        "GET /api/v1/public/ledger/entries/{sequence:long}",
+        "POST /api/v1/public/verify/number",
         "POST /api/v1/public/verify/search",
         "POST /api/v1/public/verify/qr",
     ];

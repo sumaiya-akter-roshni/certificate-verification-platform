@@ -14,7 +14,6 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
     public const string SetupPurpose = "2fa-setup";
 
     private const string PurposeClaim = "purpose";
-    private const string StampClaim = "stamp";
 
     private readonly JwtOptions _options = options.Value;
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
@@ -28,6 +27,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
             new(JwtRegisteredClaimNames.Name, user.FullName),
             new(JwtRegisteredClaimNames.Email, user.Email ?? ""),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(AccessTokenValidation.StampClaim, user.SecurityStamp ?? ""),
         };
         claims.AddRange(roles.Select(role => new Claim(AccessTokenValidation.RoleClaim, role)));
 
@@ -41,7 +41,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(PurposeClaim, purpose),
-            new Claim(StampClaim, user.SecurityStamp ?? ""),
+            new Claim(AccessTokenValidation.StampClaim, user.SecurityStamp ?? ""),
         };
         return Create(claims, StepAudience(purpose), clock.GetUtcNow().AddMinutes(_options.StepTokenMinutes));
     }
@@ -64,7 +64,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
             return null;
         }
 
-        return (userId, ClaimValue(result, StampClaim) ?? "");
+        return (userId, ClaimValue(result, AccessTokenValidation.StampClaim) ?? "");
     }
 
     public static (string Token, byte[] Hash) NewRefreshToken()

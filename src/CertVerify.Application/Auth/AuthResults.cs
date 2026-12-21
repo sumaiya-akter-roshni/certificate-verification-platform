@@ -23,6 +23,7 @@ public enum AuthStatus
     Success,
     InvalidToken,
     InvalidCode,
+    UsedCode,
     LockedOut,
 }
 

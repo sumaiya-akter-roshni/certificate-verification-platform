@@ -34,6 +34,13 @@ SIGNING_PRIVATE_KEY="$signing_key"
 ADMIN_EMAIL=$ADMIN_EMAIL
 ADMIN_PASSWORD=$admin_password
 DEMO_PASSWORD=$demo_password
+
+# Mail server for the alarm when the ledger is broken. Without EMAIL_HOST no email is sent.
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_FROM=
+EMAIL_USERNAME=
+EMAIL_PASSWORD=
 EOF
 
 mkdir -p certs

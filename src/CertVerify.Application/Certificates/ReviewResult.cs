@@ -10,6 +10,7 @@ public enum ReviewStatus
     WrongStatus,
     OwnDraft,
     SigningUnavailable,
+    LedgerBusy,
 }
 
 /// <summary>What an issued certificate got on approval (docs/05_API_Design.md 2.4).</summary>
@@ -36,6 +37,9 @@ public sealed record ReviewResult(
 
     public static ReviewResult ChangedMeanwhile { get; } =
         new(ReviewStatus.WrongStatus, Message: "Someone else acted on this certificate first. Reload to see its status.");
+
+    public static ReviewResult LedgerBusy { get; } =
+        new(ReviewStatus.LedgerBusy, Message: "Many certificates are being written to the ledger now, so nothing was saved. Try again in a minute.");
 
     /// <summary>Null when the user may approve or reject; otherwise why not (FR-CERT-07: never your own draft).</summary>
     public static ReviewResult? CannotReview(Certificate? certificate, Guid userId) => certificate switch

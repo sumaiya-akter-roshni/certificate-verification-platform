@@ -42,4 +42,11 @@ public class LedgerCheckScheduleTests
     {
         Assert.Equal(TimeSpan.FromHours(1), LedgerCheckSchedule.WaitTime(Utc(17, 19), Utc(17, 18)));
     }
+
+    /// <summary>A wrong clock, or a made-up row, must not switch the check off.</summary>
+    [Fact]
+    public void A_last_check_in_the_future_does_not_count()
+    {
+        Assert.Equal(TimeSpan.Zero, LedgerCheckSchedule.WaitTime(Utc(18, 9), Utc(28, 20)));
+    }
 }

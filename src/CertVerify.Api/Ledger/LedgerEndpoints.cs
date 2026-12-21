@@ -1,4 +1,6 @@
 using AutoMapper;
+using CertVerify.Api.Auth;
+using CertVerify.Api.Setup;
 using CertVerify.Application.Common;
 using CertVerify.Application.Ledger;
 using CertVerify.Domain.Ledger;
@@ -6,7 +8,7 @@ using CertVerify.Domain.Users;
 
 namespace CertVerify.Api.Ledger;
 
-/// <summary>Ledger health and "Check now" (docs/05_API_Design.md section 2.6, US-23).</summary>
+/// <summary>Ledger health and "Check now" (docs/05_API_Design.md section 2.6, US-23), and its public end (ADR-0012).</summary>
 internal static class LedgerEndpoints
 {
     public enum LedgerStatus
@@ -34,7 +36,31 @@ internal static class LedgerEndpoints
                 TypedResults.Ok(ToResponse(await handler.HandleAsync(user.UserId, ct), mapper)))
             .RequireAuthorization(StaffRoles.SuperAdmin).WithSummary("Super Admin: check the whole ledger now");
 
+        var published = app.MapGroup("/api/v1/public/ledger").WithTags("Public ledger").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy);
+        published.MapGet("/head", HeadAsync).WithSummary("The last entry of the last healthy check. Keep a copy: if it ever changes, the ledger was rewritten").Produces<LedgerHeadResponse>();
+        published.MapGet("/entries/{sequence:long}", EntryAsync).WithSummary("The hash of one entry, to compare with a copy").Produces<LedgerEntryResponse>();
+
         return app;
+    }
+
+    public sealed record LedgerHeadResponse(DateTimeOffset CheckedAt, long Sequence, string EntryHash);
+
+    public sealed record LedgerEntryResponse(long Sequence, string EntryHash);
+
+    private static async Task<IResult> HeadAsync(ILedgerChecks checks, IMapper mapper, HttpContext http, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        return await checks.LatestHealthyAsync(ct) is { } check
+            ? TypedResults.Ok(mapper.Map<LedgerHeadResponse>(check))
+            : ApiProblems.NotFound("The ledger was not checked yet.");
+    }
+
+    private static async Task<IResult> EntryAsync(long sequence, ILedgerChecks checks, HttpContext http, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        return await checks.FindEntryHashAsync(sequence, ct) is { } hash
+            ? TypedResults.Ok(new LedgerEntryResponse(sequence, Convert.ToHexStringLower(hash)))
+            : ApiProblems.NotFound("The ledger has no such entry.");
     }
 
     private static LedgerHealthResponse ToResponse(LedgerCheck? check, IMapper mapper) => check is null

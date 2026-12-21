@@ -5,7 +5,7 @@ import { verifyByNumber, verifyBySearch, type VerifyOutcome } from "@/lib/api";
 import { VerifyResultView } from "./verify-result";
 
 const WAYS = {
-  number: { label: "Certificate number", invalidHint: "Check the certificate number." },
+  number: { label: "Certificate number", invalidHint: "Check the certificate number and the registration number." },
   roll: { label: "Exam + roll", invalidHint: "Check the exam, year, roll and registration number." },
 };
 type Way = keyof typeof WAYS;
@@ -28,7 +28,7 @@ export function VerifyForms() {
     setOutcome(undefined);
     setIsChecking(true);
     const answer = await (way === "number"
-      ? verifyByNumber(text("certificateNo"))
+      ? verifyByNumber({ certificateNo: text("certificateNo"), registrationNo: text("registrationNo") })
       : verifyBySearch({
           examType: text("examType"),
           year: Number(text("year")),
@@ -68,19 +68,25 @@ export function VerifyForms() {
   );
 }
 
+const digits = { required: true, inputMode: "numeric", pattern: "\\d{1,20}", maxLength: 20, autoComplete: "off", className: "field" } as const;
+
 function NumberFields() {
   return (
     <>
-      <Field label="Certificate number">
-        <input name="certificateNo" required maxLength={32} placeholder="DEB-2026-0000001" autoComplete="off" className="field" />
-      </Field>
-      <p className="mt-1 text-sm text-muted">Printed on the certificate under the title.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Certificate number">
+          <input name="certificateNo" required maxLength={32} placeholder="DEB-2026-0000001" autoComplete="off" className="field" />
+        </Field>
+        <Field label="Registration number">
+          <input name="registrationNo" {...digits} />
+        </Field>
+      </div>
+      <p className="mt-2 text-sm text-muted">Both are printed on the certificate. For privacy, the result never says which one was wrong.</p>
     </>
   );
 }
 
 function RollFields() {
-  const digits = { required: true, inputMode: "numeric", pattern: "\\d{1,20}", maxLength: 20, autoComplete: "off", className: "field" } as const;
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -64,5 +64,9 @@ public sealed class RevokeCertificateHandler(
         {
             return ReviewResult.ChangedMeanwhile;
         }
+        catch (LedgerBusyException)
+        {
+            return ReviewResult.LedgerBusy;
+        }
     }
 }

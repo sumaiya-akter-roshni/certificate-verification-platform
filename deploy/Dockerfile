@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1
-# One file for the .NET apps. APP picks the app: Api or Worker.
-# The web pages (Next.js) become static files, and the API sends them.
+# The API. The web pages (Next.js) become static files, and the API sends them.
 FROM node:24-alpine AS web
 WORKDIR /web
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -14,13 +13,10 @@ WORKDIR /repo
 COPY global.json Directory.Build.props ./
 COPY src/ src/
 RUN --mount=type=cache,target=/root/.nuget/packages \
-    for app in Api Worker; do \
-        dotnet publish "src/CertVerify.$app" --configuration Release --output "/out/$app" --nologo || exit 1; \
-    done
-COPY --from=web /web/out/ /out/Api/wwwroot/
+    dotnet publish src/CertVerify.Api --configuration Release --output /out --nologo
+COPY --from=web /web/out/ /out/wwwroot/
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-ARG APP
 WORKDIR /app
-COPY --from=build /out/${APP}/ ./
+COPY --from=build /out/ ./
 USER app

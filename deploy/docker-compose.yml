@@ -45,7 +45,6 @@ services:
     build: &build
       context: ..
       dockerfile: deploy/Dockerfile
-      args: { APP: Api }
     entrypoint: ["dotnet", "CertVerify.Api.dll", "setup-database"]
     logging: *logging
     environment:
@@ -86,6 +85,12 @@ services:
       Signing__TrustedFingerprints: ${SIGNING_TRUSTED_FINGERPRINTS:-}
       Verification__PublicBaseUrl: https://${PUBLIC_HOST}
       Verification__IpHashKey: ${IP_HASH_KEY}
+      # Without EMAIL_HOST a broken ledger shows only on the dashboard and in the log; nobody gets an email.
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__From: ${EMAIL_FROM:-no-reply@verify.example}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
       AUTOMAPPER_LICENSE_KEY: ${AUTOMAPPER_LICENSE_KEY:-}
     networks: [web, data]
     depends_on:
@@ -95,19 +100,6 @@ services:
       interval: 10s
       retries: 10
       start_period: 20s
-
-  worker:
-    <<: *app
-    image: certverify-worker
-    build:
-      <<: *build
-      args: { APP: Worker }
-    entrypoint: ["dotnet", "CertVerify.Worker.dll"]
-    environment:
-      <<: *database-user
-    networks: [data]
-    depends_on:
-      database-user: { condition: service_completed_successfully }
 
   # The only part that can be reached from outside.
   nginx:

@@ -107,6 +107,7 @@ public class AuditLogTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("action=Nonsense", "action")]
     [InlineData("from=2026-02-01&to=2026-01-01", "to")]
+    [InlineData("from=0001-01-01", "from")]
     public async Task A_filter_that_makes_no_sense_is_refused(string query, string field)
     {
         var auditor = await AuditorAsync();

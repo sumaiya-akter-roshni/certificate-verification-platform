@@ -70,7 +70,7 @@ public class RevokeTests(ApiFactory api) : IClassFixture<ApiFactory>
         HttpResponseMessage[] answers =
         [
             await anyone.GetAsync($"/api/v1/public/verify/{token}"),
-            await anyone.GetAsync($"/api/v1/public/verify?certificateNo={number}"),
+            await anyone.PostAsJsonAsync("/api/v1/public/verify/number", new { certificateNo = number, registrationNo = "2122334455" }),
             await anyone.PostAsJsonAsync("/api/v1/public/verify/search", new { examType = "SSC", year = 2025, rollNo = roll, registrationNo = "2122334455" }),
             await anyone.PostAsJsonAsync("/api/v1/public/verify/qr", new { payload = qrText, channel = "Web" }),
         ];

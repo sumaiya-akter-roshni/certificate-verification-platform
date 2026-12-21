@@ -133,4 +133,4 @@ export function LoginForm() {
 }
 
 /** The first step is too old, or the account is locked now. */
-const mustStartAgain = ({ status, code }: Problem) => status === 423 || (status === 401 && code !== "invalid-code");
+const mustStartAgain = ({ status, code }: Problem) => status === 423 || (status === 401 && code !== "invalid-code" && code !== "used-code");
