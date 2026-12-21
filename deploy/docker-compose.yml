@@ -1,0 +1,162 @@
+# The whole platform on one machine. Guide: docs/12_Deployment.md
+# First time: docker compose -f deploy/setup.yml run --rm setup
+# Then:       docker compose -f deploy/docker-compose.yml up -d --build
+name: certverify
+
+x-app: &app
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-database-user: &database-user
+  ConnectionStrings__CertVerify: Host=db;Database=certverify;Username=certverify_api;Password=${DB_APP_PASSWORD:?run deploy/setup.yml first};GSS Encryption Mode=Disable
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: certverify
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?run deploy/setup.yml first}
+      APP_PASSWORD: ${DB_APP_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./database/create-app-user.sh:/docker-entrypoint-initdb.d/create-app-user.sh:ro
+    networks: [data]
+    healthcheck:
+      test: pg_isready --host 127.0.0.1 --username postgres --dbname certverify
+      interval: 5s
+      retries: 20
+
+  # Creates or updates the tables and the first staff accounts, then stops.
+  database-setup:
+    image: certverify-api
+    build: &build
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args: { APP: Api }
+    entrypoint: ["dotnet", "CertVerify.Api.dll", "setup-database"]
+    logging: *logging
+    environment:
+      ConnectionStrings__CertVerify: Host=db;Database=certverify;Username=postgres;Password=${DB_OWNER_PASSWORD};GSS Encryption Mode=Disable
+      Seed__AdminEmail: ${ADMIN_EMAIL}
+      Seed__AdminPassword: ${ADMIN_PASSWORD}
+      Seed__DemoPassword: ${DEMO_PASSWORD}
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    image: certverify-api
+    build: *build
+    entrypoint: ["dotnet", "CertVerify.Api.dll"]
+    environment:
+      <<: *database-user
+      AllowedHosts: api;localhost;${PUBLIC_HOST}
+      ReverseProxy__KnownNetworks__0: &web-subnet 172.30.50.0/24
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Signing__Kid: ${SIGNING_KID}
+      Signing__PrivateKeyPem: ${SIGNING_PRIVATE_KEY}
+      Verification__PublicBaseUrl: https://${PUBLIC_HOST}
+      Verification__IpHashKey: ${IP_HASH_KEY}
+      AUTOMAPPER_LICENSE_KEY: ${AUTOMAPPER_LICENSE_KEY:-}
+    networks: [web, data]
+    depends_on:
+      database-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q Healthy <&3"]
+      interval: 10s
+      retries: 10
+      start_period: 20s
+
+  admin:
+    <<: *app
+    image: certverify-admin
+    build:
+      <<: *build
+      args: { APP: AdminPortal }
+    entrypoint: ["dotnet", "CertVerify.AdminPortal.dll"]
+    environment:
+      AllowedHosts: ${ADMIN_HOST}
+      Api__BaseUrl: http://api:8080/
+      ReverseProxy__KnownNetworks__0: *web-subnet
+    volumes: ["admin-keys:/home/app/.aspnet/DataProtection-Keys"]
+    networks: [web]
+    depends_on:
+      api: { condition: service_healthy }
+
+  public:
+    <<: *app
+    image: certverify-public
+    build:
+      <<: *build
+      args: { APP: PublicPortal }
+    entrypoint: ["dotnet", "CertVerify.PublicPortal.dll"]
+    environment:
+      AllowedHosts: ${PUBLIC_HOST}
+      Api__BaseUrl: http://api:8080/
+      ReverseProxy__KnownNetworks__0: *web-subnet
+    volumes: ["public-keys:/home/app/.aspnet/DataProtection-Keys"]
+    networks: [web]
+    depends_on:
+      api: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    image: certverify-worker
+    build:
+      <<: *build
+      args: { APP: Worker }
+    entrypoint: ["dotnet", "CertVerify.Worker.dll"]
+    environment:
+      <<: *database-user
+    networks: [data]
+    depends_on:
+      database-setup: { condition: service_completed_successfully }
+
+  # The only part that can be reached from outside.
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    logging: *logging
+    ports: ["80:80", "443:443"]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      ADMIN_HOST: ${ADMIN_HOST}
+      NGINX_ENVSUBST_FILTER: _HOST$$
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks: [web]
+    depends_on: [admin, public]
+
+  # Only on request: docker compose -f deploy/docker-compose.yml run --rm backup
+  backup:
+    image: postgres:16-alpine
+    profiles: [backup]
+    entrypoint: ["sh", "/scripts/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+    volumes:
+      - ./database:/scripts:ro
+      - ./backups:/backups
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+networks:
+  data:
+  web:
+    ipam:
+      config: [{ subnet: *web-subnet }]
+
+volumes:
+  db:
+  admin-keys:
+  public-keys:

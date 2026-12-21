@@ -321,6 +321,8 @@ Bulk upload only creates **drafts**. They still go through submit and approval l
 
 ## 7. Deployment
 
+How to run it: [12_Deployment.md](12_Deployment.md). Redis, MinIO and Seq below are planned; no code uses them yet, so the Compose file does not start them.
+
 ```mermaid
 flowchart TB
     internet(("Internet"))

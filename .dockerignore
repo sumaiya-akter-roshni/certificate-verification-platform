@@ -1,0 +1,7 @@
+# Only what the image build needs. Secrets and private documents must never get into an image.
+*
+!global.json
+!Directory.Build.props
+!src/
+**/bin/
+**/obj/

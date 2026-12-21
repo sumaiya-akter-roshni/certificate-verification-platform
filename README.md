@@ -43,6 +43,7 @@ Read these on GitHub (click to open):
 | 06 | [Development workflow, Definition of Done, testing](docs/06_Development_Workflow.md) |
 | 09 | [Security checklist](docs/09_Security_Checklist.md) |
 | 10 | [Backup and restore](docs/10_Backup_and_Restore.md) |
+| 12 | [Deployment with Docker](docs/12_Deployment.md) |
 
 Download these and open them on your computer (GitHub cannot preview them):
 
@@ -55,7 +56,18 @@ Download these and open them on your computer (GitHub cannot preview them):
 
 To download: open the file on GitHub, then press the download button (↓) at the top right.
 
-## Run locally
+## Run everything with Docker
+
+You only need Docker. The first command makes the secrets and shows the login accounts; run it once. The second starts the whole platform:
+
+```bash
+docker compose -f deploy/setup.yml run --rm setup
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+Public site: https://localhost. Admin portal: https://admin.localhost. The browser warns about the self-made certificate. Accounts, demo steps and problems: [Deployment with Docker](docs/12_Deployment.md).
+
+## Run locally for development
 
 You need the .NET 10 SDK and Docker. Docker must be running for `dotnet test`: the database tests start their own PostgreSQL 16.
 
@@ -67,7 +79,7 @@ dotnet test CertVerify.sln
 
 ### Database
 
-Until the Docker Compose setup is added, start PostgreSQL 16 yourself and choose your own password:
+Start PostgreSQL 16 and choose your own password:
 
 ```bash
 docker run -d --name certverify-db -e POSTGRES_PASSWORD=<password> -p 5432:5432 postgres:16-alpine
@@ -80,12 +92,13 @@ dotnet user-secrets set "ConnectionStrings:CertVerify" "Host=localhost;Port=5432
 dotnet ef database update --project src/CertVerify.Infrastructure --startup-project src/CertVerify.Infrastructure --connection "Host=localhost;Port=5432;Database=certverify;Username=postgres;Password=<password>"
 ```
 
-The API also needs a key for signing login tokens (at least 32 characters, your own random value). In development it can create the first Super Admin; that user sets up 2FA at the first sign-in:
+The API also needs a key for signing login tokens (at least 32 characters, your own random value). In development it can create the first Super Admin, and with `Seed:DemoPassword` also a demo Issuer, Approver and Auditor (`issuer@certverify.test` and so on). Each sets up 2FA at the first sign-in:
 
 ```bash
 dotnet user-secrets set "Jwt:SigningKey" "<at least 32 random characters>" --project src/CertVerify.Api
 dotnet user-secrets set "Seed:AdminEmail" "<your email>" --project src/CertVerify.Api
 dotnet user-secrets set "Seed:AdminPassword" "<a password of 10+ characters with upper, lower, digit and symbol>" --project src/CertVerify.Api
+dotnet user-secrets set "Seed:DemoPassword" "<another such password>" --project src/CertVerify.Api
 ```
 
 Certificates are signed with the Board's ECDSA P-256 key. In development you can skip this: the API makes a key once in `%LOCALAPPDATA%\CertVerify\dev-signing-key.pem` and registers its public half in `SigningKeys`. To use your own key instead:

@@ -73,18 +73,20 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and both portals, on
 
 ## 4. To do at deployment
 
-These depend on the server, so they cannot be finished in the code.
+The Docker Compose setup ([12](12_Deployment.md)) does the ticked ones. The others depend on the server.
 
-- [ ] Set `AllowedHosts` to the real address in each app (now `*`).
-- [ ] Set `ReverseProxy__KnownNetworks__0` to the Docker network. In the portals it makes them believe Nginx; in the API it makes it believe Nginx and the portals. Without it, all visitors share one rate limit, and each app logs a warning at start.
-- [ ] Only Nginx may be reachable from the internet. The portal and API ports must stay inside the Docker network.
-- [ ] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one the portals give no cookies, so no form works.
-- [ ] Nginx allows TLS 1.2 and 1.3 only.
-- [ ] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
-- [ ] The apps connect to the database as `certverify_app`, not as `postgres`.
-- [ ] `ASPNETCORE_ENVIRONMENT` is `Production`.
+- [x] Set `AllowedHosts` to the real address in each app (now `*`).
+- [x] Set `ReverseProxy__KnownNetworks__0` to the Docker network. In the portals it makes them believe Nginx; in the API it makes it believe Nginx and the portals. Without it, all visitors share one rate limit, and each app logs a warning at start.
+- [x] Only Nginx may be reachable from the internet. The portal and API ports must stay inside the Docker network.
+- [x] Nginx must overwrite `X-Forwarded-For` with the visitor's address (`$remote_addr`), and send `X-Forwarded-Proto $scheme`. Without the second one the portals give no cookies, so no form works.
+- [x] Nginx allows TLS 1.2 and 1.3 only.
+- [x] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
+- [x] The apps connect to the database as `certverify_app`, not as `postgres`.
+- [x] `ASPNETCORE_ENVIRONMENT` is `Production` (the default in the images).
 - [ ] Set up the nightly backup and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
-- [ ] Save the portals' Data Protection keys in a volume, so a restart does not sign everyone out.
+- [ ] Replace the self-signed HTTPS certificate with a real one.
+- [ ] Clear `DEMO_PASSWORD` before the first start, so a real server has no demo accounts.
+- [x] Save the portals' Data Protection keys in a volume, so a restart does not sign everyone out.
 
 Not built yet: an automatic secrets scan and package scan on every pull request. They belong to the CI pipeline (issue 30).
 
