@@ -87,6 +87,63 @@ flowchart TB
     app --&gt; verif
     infra --&gt; verif
 </pre></div>
+<h2>4.1 The same code as a 3-Tier Architecture</h2>
+<div class="wrap"><pre class="mermaid">
+flowchart TB
+    user([&quot;Staff and public, in a browser&quot;])
+
+    subgraph t1[&quot;Tier 1: Presentation&quot;]
+        direction LR
+        portals[&quot;&lt;b&gt;AdminPortal, PublicPortal&lt;/b&gt;&lt;br/&gt;Blazor pages&quot;]
+        api[&quot;&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;endpoints, login, roles,&lt;br/&gt;request and response DTOs&quot;]
+        portals -- &quot;HTTP, JSON&quot; --&gt; api
+    end
+
+    subgraph t2[&quot;Tier 2: Business Logic&quot;]
+        direction LR
+        app[&quot;&lt;b&gt;Application&lt;/b&gt;&lt;br/&gt;use case handlers, validation,&lt;br/&gt;DTOs, AutoMapper, interfaces&quot;]
+        domain[&quot;&lt;b&gt;Domain, Verification&lt;/b&gt;&lt;br/&gt;models, ledger rules,&lt;br/&gt;signature check&quot;]
+        app -- &quot;uses&quot; --&gt; domain
+    end
+
+    subgraph t3[&quot;Tier 3: Data Access&quot;]
+        infra[&quot;&lt;b&gt;Infrastructure&lt;/b&gt;&lt;br/&gt;repositories, EF Core&lt;br/&gt;DbContext, migrations&quot;]
+    end
+
+    db[(&quot;PostgreSQL&quot;)]
+
+    user -- &quot;HTTPS&quot; --&gt; t1
+    t1 -- &quot;the API calls a handler&quot; --&gt; t2
+    t2 -- &quot;a handler calls an interface&quot; --&gt; t3
+    t3 -- &quot;SQL&quot; --&gt; db
+</pre></div>
+<h2>4.1 One request through the three tiers</h2>
+<div class="wrap"><pre class="mermaid">
+sequenceDiagram
+    actor I as Issuer
+    participant P as AdminPortal
+    participant E as Api: CertificateEndpoints
+    participant H as Application: CreateDraftHandler
+    participant R as Infrastructure: CertificateRepository
+    participant D as PostgreSQL
+
+    Note over P,E: Tier 1: Presentation
+    Note over H: Tier 2: Business Logic
+    Note over R: Tier 3: Data Access
+    I-&gt;&gt;P: Fills in the form
+    P-&gt;&gt;E: POST /api/v1/certificates (DTO: DraftFields)
+    E-&gt;&gt;E: Is this an Issuer?
+    E-&gt;&gt;H: HandleAsync(DraftFields)
+    H-&gt;&gt;H: Check the fields
+    H-&gt;&gt;R: Is this roll number used? (ICertificateRepository)
+    R-&gt;&gt;D: SELECT
+    H-&gt;&gt;H: AutoMapper: DTO to model Certificate
+    H-&gt;&gt;R: Add(Certificate), save with the audit entry
+    R-&gt;&gt;D: INSERT
+    H--&gt;&gt;E: DraftResult
+    E--&gt;&gt;P: 201 Created (DTO: StatusResponse)
+    P--&gt;&gt;I: Shows the draft
+</pre></div>
 <h2>6.1 Create, approve and sign a certificate</h2>
 <div class="wrap"><pre class="mermaid">
 sequenceDiagram

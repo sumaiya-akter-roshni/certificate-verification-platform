@@ -38,7 +38,7 @@ Read these on GitHub (click to open):
 | 00 | [Changes from the proposal](docs/00_Changes_From_Proposal.md) |
 | 01 | [SRS and user stories](docs/01_SRS_and_User_Stories.md) |
 | 02 | [Database design (ERD)](docs/02_Database_Design_ERD.md) |
-| 03 | [System architecture](docs/03_System_Architecture.md) |
+| 03 | [System architecture](docs/03_System_Architecture.md), with the [3-Tier diagram](docs/03_System_Architecture.md#41-the-same-code-as-a-3-tier-architecture) |
 | 05 | [API design](docs/05_API_Design.md) |
 | 06 | [Development workflow, Definition of Done, testing](docs/06_Development_Workflow.md) |
 | 09 | [Security checklist](docs/09_Security_Checklist.md) |

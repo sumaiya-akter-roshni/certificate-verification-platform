@@ -143,6 +143,97 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 
 **Why a separate Verification library:** the API and the mobile app must build the canonical JSON in exactly the same way, or the hashes will differ and real certificates will show as Tampered. Putting this code in one shared library, used by both, removes that risk.
 
+### 4.1 The same code as a 3-Tier Architecture
+
+The project is built in three tiers. A request goes down through them and the answer comes back up:
+
+```mermaid
+flowchart TB
+    user(["Staff and public, in a browser"])
+
+    subgraph t1["Tier 1: Presentation"]
+        direction LR
+        portals["<b>AdminPortal, PublicPortal</b><br/>Blazor pages"]
+        api["<b>Api</b><br/>endpoints, login, roles,<br/>request and response DTOs"]
+        portals -- "HTTP, JSON" --> api
+    end
+
+    subgraph t2["Tier 2: Business Logic"]
+        direction LR
+        app["<b>Application</b><br/>use case handlers, validation,<br/>DTOs, AutoMapper, interfaces"]
+        domain["<b>Domain, Verification</b><br/>models, ledger rules,<br/>signature check"]
+        app -- "uses" --> domain
+    end
+
+    subgraph t3["Tier 3: Data Access"]
+        infra["<b>Infrastructure</b><br/>repositories, EF Core<br/>DbContext, migrations"]
+    end
+
+    db[("PostgreSQL")]
+
+    user -- "HTTPS" --> t1
+    t1 -- "the API calls a handler" --> t2
+    t2 -- "a handler calls an interface" --> t3
+    t3 -- "SQL" --> db
+```
+
+| Tier | Projects | Its job | It never |
+|---|---|---|---|
+| 1. Presentation | `CertVerify.AdminPortal`, `CertVerify.PublicPortal`, `CertVerify.Api` | Shows pages, receives requests, checks the login and the role, sends DTOs | decides a business rule, or reads a table |
+| 2. Business Logic | `CertVerify.Application`, `CertVerify.Domain`, `CertVerify.Verification` | Checks fields, applies the rules (for example: nobody approves their own draft), signs, maps models to DTOs | knows about HTTP, SQL or EF Core |
+| 3. Data Access | `CertVerify.Infrastructure` | Reads and writes PostgreSQL through EF Core. Also email, PDF and QR | decides who may do what with a certificate |
+
+Two more projects are outside the three tiers: `CertVerify.Worker` starts the nightly ledger check (it uses tiers 2 and 3), and `CertVerify.WebDefaults` holds the security headers.
+
+When it runs, the parts are separate too: the portals, the API and PostgreSQL are different containers, and only the API and the worker can reach the database ([12](12_Deployment.md)).
+
+**One request through all tiers: an Issuer creates a draft.**
+
+```mermaid
+sequenceDiagram
+    actor I as Issuer
+    participant P as AdminPortal
+    participant E as Api: CertificateEndpoints
+    participant H as Application: CreateDraftHandler
+    participant R as Infrastructure: CertificateRepository
+    participant D as PostgreSQL
+
+    Note over P,E: Tier 1: Presentation
+    Note over H: Tier 2: Business Logic
+    Note over R: Tier 3: Data Access
+    I->>P: Fills in the form
+    P->>E: POST /api/v1/certificates (DTO: DraftFields)
+    E->>E: Is this an Issuer?
+    E->>H: HandleAsync(DraftFields)
+    H->>H: Check the fields
+    H->>R: Is this roll number used? (ICertificateRepository)
+    R->>D: SELECT
+    H->>H: AutoMapper: DTO to model Certificate
+    H->>R: Add(Certificate), save with the audit entry
+    R->>D: INSERT
+    H-->>E: DraftResult
+    E-->>P: 201 Created (DTO: StatusResponse)
+    P-->>I: Shows the draft
+```
+
+**Where to find it in the code:**
+
+| Step | File |
+|---|---|
+| Endpoint and role check | `src/CertVerify.Api/Certificates/CertificateEndpoints.cs` |
+| Use case | `src/CertVerify.Application/Certificates/CreateDraftHandler.cs` |
+| Field rules | `src/CertVerify.Application/Certificates/DraftFieldsValidator.cs` |
+| DTO and model mapping | `src/CertVerify.Application/Mapping/CertificateProfile.cs` |
+| Model | `src/CertVerify.Domain/Certificates/Certificate.cs` |
+| Interface (tier 2) | `src/CertVerify.Application/Certificates/ICertificateRepository.cs` |
+| Its implementation (tier 3) | `src/CertVerify.Infrastructure/Certificates/CertificateRepository.cs` |
+
+**3-Tier and Clean Architecture together.** In a classic 3-Tier project the Business Logic project references the Data Access project. Here the calls go the same way, but the project reference is turned around: Business Logic owns the interface, and Data Access implements it. So the rules can be tested without a database, and the database can be changed without touching the rules. That is why the arrow between Infrastructure and Application points the other way in the diagram at the start of section 4.
+
+Because of this, `CertVerify.Api` also references `CertVerify.Infrastructure`: at start-up it connects each interface to its implementation (`AddInfrastructure`), sets up the login and prepares the database. No endpoint uses Infrastructure.
+
+**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure, Verification or a portal references a project it should not.
+
 ---
 
 ## 5. Solution folder structure
@@ -390,7 +481,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 |---|---|---|---|
 | Trust mechanism | ECDSA signature + hash-chained ledger | Blockchain (Hyperledger Fabric) | The teacher asked for no blockchain. One trusted issuer (the Board) does not need consensus between many parties; a signature proves who issued it, and the hash chain proves nothing was changed. Much simpler to run. |
 | Signature algorithm | ECDSA P-256 (ES256) | RSA-2048 | A 64-byte signature instead of 256 bytes, so the QR stays small and easy to scan. Built into .NET and supported by Key Vault. |
-| Architecture style | Modular monolith, Clean Architecture | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
+| Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
 | Database | PostgreSQL | SQL Server | Free, runs well in Docker, good EF Core support, `jsonb` and `inet` types. |
 | Web UI | Blazor | React / Next.js | One language (C#) across the whole stack, matches an Advanced .NET course. |
 | Mobile | .NET MAUI | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |

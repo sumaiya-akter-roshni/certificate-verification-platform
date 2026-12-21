@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CertVerify.WebDefaults\CertVerify.WebDefaults.csproj" />
-    <ProjectReference Include="..\CertVerify.Application\CertVerify.Application.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
