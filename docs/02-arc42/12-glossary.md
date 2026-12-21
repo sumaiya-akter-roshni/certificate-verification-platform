@@ -4,6 +4,7 @@
 |------|------------|
 | ADR | Architecture Decision Record: one file per technical decision |
 | Approver | Staff member who checks and issues certificates; the "checker" |
+| Append-only table | A SQL Server ledger table: rows can be added, never changed or deleted, not even by the owner of the database |
 | arc42 | Template with 12 sections for describing an architecture |
 | BFF | Backend for frontend: a web app's own server that calls the API for the browser |
 | C4 | Model for architecture diagrams at four zoom levels |
@@ -14,7 +15,9 @@
 | GPA | Grade point average from 0.00 to 5.00 |
 | Hash chain | Entries where each one includes the hash of the one before |
 | HSC, SSC | Higher Secondary and Secondary School Certificate exams |
+| Invitation | A link that lets a new staff member set a password and an authenticator code; valid for 3 days |
 | Issuer | Staff member who enters certificate data; the "maker" |
+| JWK Set | A list of public keys in JSON Web Key form, published at `/.well-known/certificate-keys` |
 | JWS | JSON Web Signature: header, payload and signature as compact text |
 | Key ID (kid) | Name of the key that signed a certificate |
 | Ledger | Append-only table with one entry per Issued or Revoked event |

@@ -1,4 +1,4 @@
-<!-- Generated: 2026-12-21 | Files scanned: 142 | Token estimate: ~800 -->
+<!-- Last updated: 2026-12-22, commit 39b5265 -->
 
 # Backend codemap
 
@@ -6,27 +6,39 @@ ASP.NET Core minimal APIs, no controllers. Path of a call: endpoint (`Api`) -> h
 
 ## Request pipeline (`src/CertVerify.Api/Program.cs`)
 
-security headers -> exception handler -> status code pages -> HTTPS redirect -> rate limits -> authentication -> authorization -> endpoint
+security headers (`UseWebSecurity`) -> exception handler (not in Development) -> status code pages -> HTTPS redirect -> static pages -> rate limits -> authentication -> authorization -> endpoint
 
-## Routes (prefix `/api/v1`)
+`setup-database` on the command line runs the migrations, creates the first accounts and stops, without starting the server.
+
+## Routes (prefix `/api/v1` unless noted)
 
 | Route | Who | Goes to |
 |---|---|---|
+| POST `/auth/invite/accept` | invited person, 10/min per IP | `AuthService` |
 | POST `/auth/login`, `/auth/2fa`, `/auth/2fa/setup`, `/auth/2fa/enable` | anyone, 10/min per IP | `AuthService` |
-| POST `/auth/refresh`, `/auth/logout` | refresh cookie | `AuthService` |
+| POST `/auth/refresh`, `/auth/logout` | refresh cookie, same site only, 60/min per IP | `AuthService` |
 | GET `/me` | any login | `AuthService` |
 | GET `/exams`, `/institutions` | any login | `MasterDataReader` |
-| GET `/certificates`, `/certificates/{id}` | any login | `CertificateReader` |
+| POST `/exams`, POST `/institutions`, PATCH `/institutions/{id}` | Super Admin | `ManageMasterDataHandler` |
+| GET `/dashboard/summary` | any login | `GetDashboardHandler` |
+| GET `/certificates`, `/certificates/{id}`, `/certificates/{id}/history` | any login | `CertificateReader`; history: `IAuditLogReader` |
 | POST `/certificates` | Issuer | `CreateDraftHandler` |
 | PUT, DELETE `/certificates/{id}` | Issuer, own draft | `UpdateDraftHandler`, `DeleteDraftHandler` |
 | POST `/certificates/{id}/submit` | Issuer | `SubmitDraftHandler` |
 | POST `/certificates/{id}/approve`, `/reject` | Approver, not own | `ApproveCertificateHandler`, `RejectCertificateHandler` |
+| POST `/certificates/{id}/revoke` | Approver | `RevokeCertificateHandler` |
 | GET `/certificates/{id}/qr.png`, `/certificate.pdf` | Issuer, Approver | `GetCertificateDocumentHandler` |
-| GET `/ledger/health` | Auditor | `LedgerChecks` |
+| GET `/audit-logs`, `/audit-logs.csv` | Auditor | `IAuditLogReader` |
+| GET `/ledger/health` | Auditor | `ILedgerChecks` |
 | POST `/ledger/check` | Super Admin | `CheckLedgerHandler` |
-| GET `/public/verify/{token}`, GET `/public/verify?certificateNo=`, POST `/public/verify/search`, POST `/public/verify/qr` | anyone, 30/min per IP | `VerifyCertificateHandler` |
+| GET `/users`, POST `/users`, PATCH `/users/{id}`, POST `/users/{id}/invite` | Super Admin | `ManageStaffHandler` (`IStaffAccounts`) |
+| GET `/public/verify/{token}`, POST `/public/verify/number`, POST `/public/verify/search`, POST `/public/verify/qr` | anyone, 30/min per IP | `VerifyCertificateHandler` |
+| GET `/public/ledger/head`, GET `/public/ledger/entries/{sequence}` | anyone, 30/min per IP | `LedgerEndpoints` (last healthy entry, one entry's hash) |
+| GET `/.well-known/certificate-keys` (no prefix) | anyone, 30/min per IP | `IPublicKeys` (JWK Set) |
+| GET `/health` (no prefix) | anyone | health checks, including the database |
 
-Super Admin passes every role check. `/health` (no prefix) does not test the database. `/swagger` exists in Development only.
+Super Admin passes every role check. `/swagger` and `/openapi` exist in Development only. The
+rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 60/min, all together 600/min.
 
 ## Interfaces and classes
 
@@ -36,18 +48,23 @@ Super Admin passes every role check. `/health` (no prefix) does not test the dat
 | `ILedgerWriter`, `ILedgerChecks`, `ILedgerAlert` | `Ledger/` |
 | `ISigningService`, `IPublicKeys` | `Signing/` |
 | `IAuthService` | `Identity/AuthService.cs` |
-| `IAuditLog` | `Auditing/AuditLogWriter.cs` (its `WriteAsync` saves the whole change) |
+| `IStaffAccounts` | `Identity/StaffAccounts.cs` |
+| `IAuditLog`, `IAuditLogReader` | `Auditing/AuditLogWriter.cs`, `Auditing/AuditLogReader.cs` |
+| `IMasterDataReader`, `IMasterDataRepository` | `MasterData/` |
+| `IDashboardReader` | `Dashboard/DashboardReader.cs` |
 | `IUnitOfWork` | `Persistence/EfUnitOfWork.cs` |
-| `IQrCodeImages`, `ICertificatePdf` | `Documents/` |
-| `IEmailSender`, `IMasterDataReader`, `IVerificationLog` | `Email/`, `MasterData/`, `PublicVerify/` |
-| `ICurrentUser` | `Api/Services/HttpCurrentUser.cs`, `Worker/SystemUser.cs` |
+| `ICertificatePdf`, `IQrCodeImages` | `Documents/` |
+| `IEmailSender` | `Email/SmtpEmailSender.cs` (only the ledger alert uses it) |
+| `IVerificationLog` | `PublicVerify/VerificationLogWriter.cs` |
+| `ICurrentUser` | `Api/Services/HttpCurrentUser.cs` (the nightly check runs with no user) |
 
 ## Key files
 
-- `src/CertVerify.Infrastructure/Identity/AuthService.cs` (login, 2FA, refresh, 286 lines)
-- `src/CertVerify.Application/PublicVerify/VerifyCertificateHandler.cs` (232 lines)
-- `src/CertVerify.Api/Certificates/CertificateEndpoints.cs` (223 lines)
-- `src/CertVerify.Verification/CertificateJws.cs` (signature format, 117 lines)
-- `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs` (86 lines)
+- `src/CertVerify.Infrastructure/Identity/AuthService.cs` (login, 2FA, lockout, refresh)
+- `src/CertVerify.Application/PublicVerify/VerifyCertificateHandler.cs` (the verification order)
+- `src/CertVerify.Api/Certificates/CertificateEndpoints.cs` (drafts, approval, revocation, documents)
+- `src/CertVerify.Api/Setup/ApiAuthentication.cs` (role policies; roles read from the database per request)
+- `src/CertVerify.Verification/CertificateJws.cs` (signature format)
+- `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs` (the chain check)
 
-Request and response details: [document 05](../05_API_Design.md). It also describes endpoints that are not built yet; the table above has only those that exist.
+Request and response details: [document 05](../05_API_Design.md). It may describe endpoints that are not built yet; the table above has only those that exist.

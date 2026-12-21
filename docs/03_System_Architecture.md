@@ -3,20 +3,22 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 03 — System architecture
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md)
-**Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline).
-**Status:** this is the full design. *(planned)* marks technology that is not in the code yet. Which features are built is in [16](16_Proposal_Traceability.md). A move to Next.js and SQL Server is proposed in [15](15_Three_Tier_Architecture_Plan.md).
+**Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline). It shows the same diagrams as this file.
+**Status:** this describes the system as it is built on 22 December 2026. *(planned)* marks technology or features that are not in the code yet. Which features are built is in [16](16_Proposal_Traceability.md). The hosting plan (MonsterASP.NET for the API and database, Vercel for the pages) is in [15](15_Three_Tier_Architecture_Plan.md). It is decided, but **not done**.
 
 ---
 
 ## 1. Summary
 
-The platform is a **modular monolith**: one ASP.NET Core Web API holds all the business logic, and three apps use it: the admin portal, the public verification portal and the mobile app *(planned)*. A separate worker runs the nightly ledger check.
+The platform is a **modular monolith**: one ASP.NET Core Web API holds all the business logic. It also sends the web pages, which are built with Next.js into static files. Two kinds of page use the API: the **staff pages** (on the admin address) and the **public pages** (on the public address). The mobile app is *(planned)*.
+
+There is **no separate worker program**. The nightly ledger check runs inside the API, as a background service of the same process ([section 6.5](#65-daily-background-jobs)).
 
 There is **no blockchain**. Trust comes from three things:
 
 1. **Digital signature:** every issued certificate is signed with the Board's ECDSA P-256 private key. Anyone holding the public key can check that the data was not changed.
-2. **Signed QR code:** the QR holds the public data and the signature, so the mobile app can verify a certificate even without internet.
-3. **Hash-chained ledger:** every issue and revoke event is chained by SHA-256 hashes. Changing an old record breaks the chain, and a daily job detects it.
+2. **Signed QR code:** the QR holds the public data and the signature, so the verifier's app (planned) can check a certificate even without internet.
+3. **Hash-chained ledger:** every issue and revoke event is chained by SHA-256 hashes. Changing an old record breaks the chain, and the nightly check detects it.
 
 Why a modular monolith and not microservices: the team is small, there is one database, and the load (a few thousand verifications a day) fits on one server. Microservices would add network calls, separate deployments and distributed transactions with no benefit here. The code is still split into clean layers, so a part can be moved out later if needed.
 
@@ -36,22 +38,22 @@ flowchart LR
     system(["Certificate Verification Platform"])
 
     kv[("Azure Key Vault (planned)<br/>private signing key")]
-    email["Email service<br/>(SMTP)"]
+    email["Mail server (SMTP)<br/>ledger alarm only"]
 
-    issuer -- "creates drafts, bulk upload" --> system
+    issuer -- "creates and submits drafts" --> system
     approver -- "approves, rejects, revokes" --> system
-    admin -- "users, keys, settings" --> system
+    admin -- "users, institutes, exams, ledger check" --> system
     auditor -- "reads logs and ledger" --> system
     verifier -- "scans QR or searches" --> system
     holder -- "shares QR / link" --> verifier
 
-    system -- "signs hashes" --> kv
+    system -. "signs hashes (planned)" .-> kv
     system -- "ledger alarm" --> email
 ```
 
 - Staff (Issuer, Approver, Super Admin, Auditor) log in. Verifiers never log in.
 - The certificate holder does not use the system directly. They show the paper certificate or share the QR/link with a verifier.
-- Planned: the private signing key stays in Key Vault. The API sends a hash and gets a signature back. Today the API itself holds the key and reads it from a secret setting (`LocalSigningService`).
+- Today the private signing key is **not** in a key vault. The API reads it from the secret setting `Signing:PrivateKeyPem` (`LocalSigningKey`). The key vault is *(planned)*.
 
 ---
 
@@ -60,55 +62,50 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph clients["Clients"]
-        browser["Browser<br/>staff and public"]
-        mobile["Mobile Verifier App<br/>.NET MAUI + ZXing (planned)"]
+        browser["Browser<br/>staff and public pages"]
+        mobile["Mobile Verifier App<br/>.NET MAUI (planned)"]
     end
 
-    nginx["Nginx<br/>HTTPS, reverse proxy"]
+    nginx["Nginx<br/>HTTPS, two addresses"]
 
     subgraph server["Server (Docker)"]
-        portal["Public site and admin portal<br/>Next.js static files"]
-        api["Web API<br/>ASP.NET Core 10<br/>REST + JWT"]
-        worker["Worker<br/>nightly ledger check"]
+        api["Web API<br/>ASP.NET Core 10<br/>REST, JWT, nightly ledger check"]
+        pages["Next.js pages<br/>static files the API sends"]
     end
 
-    subgraph data["Data"]
-        pg[("SQL Server 2025<br/>certificates, ledger, logs")]
-        redis[("Redis (planned)<br/>shared counters, cache")]
-        minio[("MinIO / Blob (planned)<br/>uploaded files")]
-    end
+    db[("SQL Server 2025<br/>certificates, ledger, logs")]
 
-    kv[("Key Vault (planned)<br/>private key")]
-    seq["Seq (planned)<br/>logs and alerts"]
+    subgraph planned["Planned, not in the code yet"]
+        redis[("Redis")]
+        minio[("MinIO / Blob")]
+        kv[("Key Vault")]
+        seq["Seq"]
+    end
 
     browser --> nginx
     mobile -.-> nginx
-    nginx -- "public address: pages, public endpoints" --> api
-    nginx -- "admin address: staff pages, staff endpoints" --> api
-    api -- "sends the files" --- portal
-    api --> pg
+    nginx -- "public address: pages and /api/v1/public" --> api
+    nginx -- "admin address: staff pages and staff API" --> api
+    api -- "sends the files" --- pages
+    api --> db
     api -.-> redis
     api -.-> minio
     api -.-> kv
-    worker --> pg
-    worker -.-> minio
-    api -. "logs" .-> seq
-    worker -. "logs" .-> seq
+    api -.-> seq
 ```
 
 | Container | Technology | What it does |
 |---|---|---|
-| Admin Portal | Next.js, built to static files that the API sends | Staff screens: login, dashboard, drafts, approval queue. Planned: bulk upload, revoke, users, audit logs. Served on a separate address (for example `admin.verify.example`) so it can be restricted. |
-| Public site | Next.js, built to static files that the API sends | Landing page, verify by number or roll, QR link result page. Planned: QR image upload. No login, fast first load. |
-| Mobile Verifier App *(planned)* | .NET MAUI, ZXing.Net.Maui | Scans the QR, verifies the signature offline, checks revocation when online. |
-| Nginx | Nginx | HTTPS termination, routes requests, request size limit. (The apps add the security headers themselves, [09](09_Security_Checklist.md).) |
-| Web API | ASP.NET Core 10 | All business rules. Only the API and the worker talk to the database. |
-| Worker | .NET Worker Service | Nightly ledger check. Planned: bulk import, daily Merkle root, cleanup. Runs apart so heavy jobs do not slow down verification. |
-| Database | SQL Server 2025 | All tables from the ERD. |
-| Redis *(planned)* | Redis | Shared request counters and a cache. Today the API counts requests in its own memory (30 a minute per IP on public endpoints). |
-| MinIO / Blob *(planned)* | MinIO in development, Azure Blob in production | Uploaded Excel/CSV files. The PDF and QR code are made on request and not stored. |
-| Key Vault *(planned)* | Azure Key Vault | Holds the private key. Signing happens inside it. |
-| Seq *(planned)* | Seq + Serilog | Central structured logs, error alerts. Today every part logs to the console. |
+| Staff pages | Next.js, built to static files that the API sends | Staff screens: login, dashboard, certificates and drafts, approval queue, master data, staff accounts, audit log. They are served on the admin address. |
+| Public pages | Next.js, built to static files that the API sends | Landing page, verify by number, roll or QR link (`/v/<token>`). No login. QR image upload is *(planned)*. |
+| Mobile Verifier App *(planned)* | .NET MAUI, ZXing.Net.Maui | Scans the QR, verifies the signature offline, checks revocation when online. Not in the repository yet. |
+| Nginx | Nginx 1.28 | HTTPS (TLS 1.2 and 1.3), two addresses, the request body limit of the admin address (11 MB), and the rule that the admin address is the only one for staff pages ([09](09_Security_Checklist.md)). |
+| Web API | ASP.NET Core 10 | All business rules, the staff and public endpoints ([05](05_API_Design.md)), the login, the nightly ledger check, and the static pages. Only the API reaches the database. |
+| Database | SQL Server 2025 (Express, in Docker) | All tables of the ERD ([02](02_Database_Design_ERD.md)). |
+| Redis *(planned)* | Redis | Shared request counters and a cache. Today the API counts requests in its own memory. |
+| MinIO / Blob *(planned)* | MinIO in development, Azure Blob later | Uploaded Excel or CSV files. The PDF and QR code are made on request and not stored. |
+| Key Vault *(planned)* | Azure Key Vault | Would hold the private key and do the signing. Today the key is a setting. |
+| Seq *(planned)* | Seq + Serilog | Central structured logs and alerts. Today every part logs to the console. |
 
 ---
 
@@ -116,10 +113,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    api["<b>Api</b><br/>endpoints, auth, rate limit,<br/>error handling, Swagger"]
-    infra["<b>Infrastructure</b><br/>EF Core, SQL Server, login,<br/>signing key, QR, PDF, email"]
+    api["<b>Api</b><br/>endpoints, login, rate limit,<br/>error handling, Swagger in development"]
+    infra["<b>Infrastructure</b><br/>EF Core, SQL Server, login (Identity),<br/>local signing key, QR, PDF, email"]
     app["<b>Application</b><br/>use cases (one handler each),<br/>validation, interfaces"]
-    domain["<b>Domain</b><br/>Certificate entity, status rules,<br/>maker-checker rule, enums"]
+    domain["<b>Domain</b><br/>Certificate entity, status rules,<br/>maker-checker rule, ledger chain"]
     verif["<b>Verification</b> (shared library)<br/>canonical JSON, SHA-256,<br/>signature check, QR payload"]
 
     api --> app
@@ -134,14 +131,14 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 
 | Layer | Contains | Depends on |
 |---|---|---|
-| Domain | `Certificate`, `Revocation`, `LedgerEntry`, enums, and the rules that never change: a draft can be submitted only by its creator, the approver cannot be the creator, an issued certificate cannot be edited. | Nothing |
-| Application | One class per use case: `CreateDraftHandler`, `SubmitDraftHandler`, `ApproveCertificateHandler`, `RejectCertificateHandler`, `VerifyCertificateHandler`, `CheckLedgerHandler`, and so on. Interfaces such as `ISigningService`, `ICertificateRepository`, `ILedgerWriter`. FluentValidation validators. The DTOs and the AutoMapper profiles that turn models into DTOs (`Mapping/`). | Domain, Verification |
-| Infrastructure | The real implementations of those interfaces: EF Core `DbContext` and migrations, staff login (ASP.NET Core Identity), `LocalSigningService`, QRCoder, QuestPDF, email. | Application |
-| Api | HTTP endpoints, their request and response DTOs and AutoMapper profile, JWT setup, role policies, rate limiter, global error handler (ProblemDetails), Swagger. | Application, Infrastructure |
+| Domain | `Certificate`, `Revocation`, `LedgerEntry`, `LedgerChain` (the hash rule), enums, and the rules that never change: the approver cannot be the creator, an issued certificate cannot be edited. | Nothing |
+| Application | One class per use case: `CreateDraftHandler`, `SubmitDraftHandler`, `ApproveCertificateHandler`, `RejectCertificateHandler`, `RevokeCertificateHandler`, `VerifyCertificateHandler`, `CheckLedgerHandler`, and so on. Interfaces such as `ISigningService`, `ICertificateRepository`, `ILedgerWriter`. FluentValidation validators. The DTOs and the AutoMapper profiles (`Mapping/`). | Domain, Verification |
+| Infrastructure | The real implementations of those interfaces: the EF Core `DbContext` and migrations, staff login (ASP.NET Core Identity and JWT), the local signing key, QuestPDF and QR images, email. | Application |
+| Api | HTTP endpoints, their request and response DTOs, the AutoMapper profile for them, JWT setup, role policies, the rate limiter, the error format (Problem Details), the nightly check (`Ledger/DailyLedgerCheck.cs`), and the static pages (`Site/StaticSite.cs`). | Application, Infrastructure |
 | Verification | The code that builds the canonical JSON, hashes it and checks a signature. | Nothing |
-| WebDefaults | Security headers, HSTS and proxy settings of the API and the pages it sends. | Nothing |
+| WebDefaults | Security headers, HSTS, the Content Security Policy and the proxy settings of the API and the pages it sends. | Nothing |
 
-**DTO mapping:** the API never sends a model. AutoMapper builds the DTOs from the profiles in `CertVerify.Application/Mapping` and `CertVerify.Api/Mapping`; database reads use `ProjectTo`, so the SQL reads only the columns the DTO needs. Two things are still written by hand on purpose: the signed payload and the public certificate read back from it, because every signed field must be chosen one by one.
+**DTO mapping:** the API never sends a model. AutoMapper builds the DTOs from the profiles in `CertVerify.Application/Mapping` and `CertVerify.Api/Mapping`. Two things are written by hand on purpose: the signed payload, and the public certificate that is read back from it, because every signed field must be chosen one by one.
 
 **Why a separate Verification library:** the API and the mobile app must build the canonical JSON in exactly the same way, or the hashes will differ and real certificates will show as Tampered. Putting this code in one shared library, used by both, removes that risk.
 
@@ -185,9 +182,9 @@ flowchart TB
 | 2. Business Logic | `CertVerify.Application`, `CertVerify.Domain`, `CertVerify.Verification` | Checks fields, applies the rules (for example: nobody approves their own draft), signs, maps models to DTOs | knows about HTTP, SQL or EF Core |
 | 3. Data Access | `CertVerify.Infrastructure` | Reads and writes SQL Server through EF Core. Also email, PDF and QR | decides who may do what with a certificate |
 
-Two more projects are outside the three tiers: `CertVerify.Worker` starts the nightly ledger check (it uses tiers 2 and 3), and `CertVerify.WebDefaults` holds the security headers.
+Two projects are outside the three tiers: `CertVerify.WebDefaults` holds the security headers, and `CertVerify.Api` also starts the nightly ledger check (it uses tiers 2 and 3).
 
-When it runs, the parts are separate too: the pages run in the browser, the API and SQL Server in different containers, and only the API and the worker can reach the database ([12](12_Deployment.md)).
+When it runs, the parts are separate too: the pages run in the browser, the API and SQL Server run in different containers, and only the API reaches the database. The one-time set-up containers also reach it ([12](12_Deployment.md)).
 
 **One request through all tiers: an Issuer creates a draft.**
 
@@ -230,11 +227,11 @@ sequenceDiagram
 | Interface (tier 2) | `src/CertVerify.Application/Certificates/ICertificateRepository.cs` |
 | Its implementation (tier 3) | `src/CertVerify.Infrastructure/Certificates/CertificateRepository.cs` |
 
-**3-Tier and Clean Architecture together.** In a classic 3-Tier project the Business Logic project references the Data Access project. Here the calls go the same way, but the project reference is turned around: Business Logic owns the interface, and Data Access implements it. So the rules can be tested without a database, and the database can be changed without touching the rules. That is why the arrow between Infrastructure and Application points the other way in the diagram at the start of section 4.
+**3-Tier and Clean Architecture together.** In a classic 3-Tier project the Business Logic project references the Data Access project. Here the calls go the same way, but the project reference is turned around: Business Logic owns the interface, and Data Access implements it. So the rules can be tested without a database, and the database can be changed without touching the rules.
 
 Because of this, `CertVerify.Api` also references `CertVerify.Infrastructure`: at start-up it connects each interface to its implementation (`AddInfrastructure`), sets up the login and prepares the database. No endpoint uses Infrastructure.
 
-**The tiers are checked by tests.** `LayerDependencyTests` fails if Domain, Application, Infrastructure or Verification references a project it should not, and `EndpointLayerTests` fails if an endpoint uses Infrastructure.
+**The tiers are checked by tests.** `LayerDependencyTests` (in the Application, Domain and Verification test projects) fail if a project references another one it should not. `EndpointLayerTests` (in `CertVerify.Domain.Tests`) fails if an endpoint file uses the Infrastructure project or Entity Framework directly.
 
 ---
 
@@ -247,28 +244,30 @@ certificate-verification-platform/
 │   ├── CertVerify.Domain/
 │   ├── CertVerify.Application/
 │   ├── CertVerify.Infrastructure/
-│   ├── CertVerify.Verification/           shared with the mobile app
-│   ├── CertVerify.Api/
-│   ├── CertVerify.Worker/
+│   ├── CertVerify.Verification/           shared with the mobile app (planned)
+│   ├── CertVerify.Api/                    the API, and the nightly ledger check
 │   └── CertVerify.WebDefaults/            security headers and proxy settings
-├── web/                                   Next.js, public site and staff pages
+├── web/                                   Next.js: public pages and staff pages
 ├── tests/
-│   ├── CertVerify.Domain.Tests/           ledger rules
+│   ├── CertVerify.Domain.Tests/           ledger rules, endpoint layer rule
 │   ├── CertVerify.Application.Tests/      input rules, mapping
 │   ├── CertVerify.Verification.Tests/     exact signed bytes, signatures
 │   ├── CertVerify.Infrastructure.Tests/   database rules (real SQL Server)
-│   └── CertVerify.Api.IntegrationTests/   WebApplicationFactory + Testcontainers (real SQL Server)
+│   └── CertVerify.Api.IntegrationTests/   the real API on a real database (Testcontainers)
 ├── deploy/
-│   ├── docker-compose.yml
-│   ├── setup.yml                          makes the secrets, once
+│   ├── docker-compose.yml                 the whole platform
+│   ├── docker-compose.postman.yml         extra port for Postman, on this computer only
+│   ├── setup.yml and setup.sh             makes the secrets and the HTTPS certificate, once
+│   ├── Dockerfile                         builds the pages, then the API
 │   ├── database/                          backup, restore, database user
-│   └── nginx/
-├── postman/                               API collection
+│   └── nginx/                             the two HTTPS addresses
+├── postman/                               API collection and environment
+├── .github/workflows/checks.yml           the checks that run on each pull request
 ├── CertVerify.sln
 └── README.md
 ```
 
-Planned: `src/CertVerify.Mobile/` (.NET MAUI) and `.github/workflows/` ([issue #30](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/30)).
+Planned: `src/CertVerify.Mobile/` (.NET MAUI).
 
 ---
 
@@ -281,10 +280,9 @@ sequenceDiagram
     autonumber
     actor I as Issuer
     actor A as Approver
-    participant UI as Admin Portal
+    participant UI as Staff pages
     participant API as Web API
     participant DB as SQL Server
-    participant KV as Signing service
 
     I->>UI: Fill certificate form
     UI->>API: POST /api/v1/certificates
@@ -297,32 +295,31 @@ sequenceDiagram
     A->>UI: Open approval queue, check data
     UI->>API: POST /api/v1/certificates/{id}/approve
     API->>DB: BEGIN transaction, lock the certificate
-    API->>API: Approver != creator? Status is Pending?
-    API->>DB: Next number from counter (row lock)
+    API->>API: Approver != creator? Status is PendingApproval?
+    API->>DB: Next number from the year's counter (row lock)
     API->>API: Build canonical JSON, SHA-256 hash
-    API->>KV: Sign hash (ES256)
-    KV-->>API: Signature
+    API->>API: Sign with the local ECDSA P-256 key (ES256)
     API->>DB: Save number, hash, signature, key ID, token, Status = Issued
-    API->>DB: Append ledger entry (hash chain)
+    API->>DB: Append ledger entry (one at a time, application lock)
     API->>DB: Write audit log
     API->>DB: COMMIT
     API-->>UI: Issued, certificate number
 ```
 
-If any step fails (for example the signing key is not available), the whole transaction is rolled back and the certificate stays Pending. Nothing is half-issued.
+If any step fails (for example the signing key is not available, or the ledger is busy), the whole transaction is rolled back and the certificate stays `PendingApproval`. Nothing is half-issued.
 
-### 6.2 Verify online (web portal or QR link)
+### 6.2 Verify online (public pages or QR link)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor V as Verifier
-    participant P as Public site
+    participant P as Public pages
     participant API as Web API
     participant DB as SQL Server
 
     V->>P: Scan QR (opens link) or enter number
-    P->>API: POST /api/v1/public/verify/qr (the whole link)<br/>or GET ?certificateNo={number}
+    P->>API: POST /api/v1/public/verify/qr (the whole link)<br/>or /verify/number, /verify/search, GET /verify/{token}
     API->>API: Rate limit check (30 per minute per IP)
     API->>DB: Find certificate and its ledger entries
     alt Not found or not issued
@@ -339,7 +336,7 @@ sequenceDiagram
             API-->>P: Authentic (public fields only)
         end
     end
-    API->>DB: Write verification log (IP hash, result)
+    API->>DB: Write verification log (keyed hash of the IP, result)
     P-->>V: Show result
 ```
 
@@ -351,7 +348,7 @@ The check order is always **Invalid → Tampered → Revoked → Authentic** (SR
 sequenceDiagram
     autonumber
     actor V as Verifier
-    participant M as Mobile App
+    participant M as Mobile App (planned)
     participant API as Web API
 
     Note over M: On first start (and daily when online)<br/>the app downloads the public keys
@@ -366,52 +363,56 @@ sequenceDiagram
     else Signature valid and phone is offline
         M-->>V: Authentic (offline). Revocation not checked.
     else Signature valid and phone is online
-        M->>API: GET /api/v1/public/certificates/{number}/status
-        API-->>M: Issued or Revoked
+        M->>API: POST /api/v1/public/verify/qr (channel: mobile)
+        API-->>M: Authentic or Revoked
         M-->>V: Authentic or Revoked
     end
 ```
 
-The app always tells the user when the result is offline, so they know revocation was not checked.
+The app must always tell the user when a result is offline, so they know revocation was not checked. The app is not in the repository yet; the public key list and the online check it uses are built.
 
-### 6.4 Bulk upload (planned)
+### 6.4 Bulk upload (planned, not built)
+
+The first design had a bulk import of Excel or CSV files: validation in a background job, a preview, then import as drafts. None of it is in the code. The flow is kept here for the next version.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor I as Issuer
-    participant UI as Admin Portal
+    participant UI as Staff pages
     participant API as Web API
-    participant S as MinIO
-    participant W as Worker
+    participant S as File storage (planned)
+    participant J as Background job (planned)
     participant DB as SQL Server
 
     I->>UI: Upload .xlsx / .csv (max 10 MB)
-    UI->>API: POST /api/v1/bulk-uploads
+    UI->>API: POST /api/v1/bulk-uploads (planned)
     API->>API: Check size, extension, file signature
     API->>S: Store file
     API->>DB: BulkUpload (Validating)
-    API->>W: Queue validation job
-    W->>S: Read file
-    W->>DB: Check every row, duplicates, save row errors
-    W->>DB: BulkUpload (Previewed)
+    API->>J: Queue validation job
+    J->>S: Read file
+    J->>DB: Check every row, duplicates, save row errors
+    J->>DB: BulkUpload (Previewed)
     UI->>API: Poll status, show preview
     I->>UI: Confirm import of valid rows
-    UI->>API: POST /api/v1/bulk-uploads/{id}/import
-    API->>W: Queue import job
-    W->>DB: Insert valid rows as Drafts, one transaction per 500 rows
-    W->>DB: BulkUpload (Completed, counts)
+    UI->>API: POST /api/v1/bulk-uploads/{id}/import (planned)
+    API->>J: Queue import job
+    J->>DB: Insert valid rows as Drafts, one transaction per 500 rows
+    J->>DB: BulkUpload (Completed, counts)
 ```
 
-Bulk upload only creates **drafts**. They still go through submit and approval like any other certificate, so the maker–checker rule is never skipped.
+Bulk upload would only create **drafts**. They still go through submit and approval like any other certificate, so the maker–checker rule is never skipped.
 
 ### 6.5 Daily background jobs
 
 | Job | When | What it does |
 |---|---|---|
-| Ledger integrity check | Every night, 02:00 | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, and looks for missing entries. It also compares the chain with the last healthy check. If anything does not match, it emails every active Super Admin, writes a critical log, and the dashboard turns red. A plain .NET background service runs it; if the worker was off at 02:00, it runs at the next start. |
+| Ledger integrity check | Every night at **02:00 Bangladesh time** | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, looks for missing entries, and compares the chain with the last healthy check. The result is saved and shown on the dashboard. If anything does not match, it sends an email to every active Super Admin (if the mail server is set) and writes a critical log line. |
 | Merkle root *(planned)* | Every night, 02:30 | Builds a Merkle root of that day's ledger entries, saves it and publishes it on a public page. |
 | Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and old uploaded files that were never imported. |
+
+The nightly check is `CertVerify.Api/Ledger/DailyLedgerCheck.cs`, a plain .NET background service (`BackgroundService`) in the API process. It looks at the clock about every 30 minutes at most. If the last 02:00 was missed, for example because the API was off, it runs at the next start. If the check fails, it tries again after 5 minutes. The setting `Ledger:CheckEveryNight` (default `true`) turns the job off. Hosting reasons for this design are in [ADR 0011](adr/0011-host-demo-on-monsterasp.md).
 
 ---
 
@@ -425,35 +426,34 @@ flowchart TB
 
     subgraph host["Linux server / VM (Docker Compose)"]
         nginx["nginx<br/>:443"]
-        api["api<br/>and the web pages"]
-        worker["worker"]
-        pg[("SQL Server<br/>volume")]
-        redis[("redis")]
-        minio[("minio<br/>volume")]
-        seq["seq"]
+        api["api<br/>the API, the pages and the nightly check"]
+        db[("SQL Server<br/>volume sqlserver")]
     end
 
-    kv[("Azure Key Vault")]
-    backup[("Nightly DB backup<br/>off-site")]
+    kv[("Azure Key Vault (planned)")]
+    backup[("Backup folder<br/>copy it off the server")]
 
     internet --> nginx
-    nginx -- "verify.example (pages, /api/v1/public)" --> api
-    nginx -- "admin.verify.example (staff pages, staff API)" --> api
-    api --> pg
-    api -.-> redis
-    api -.-> minio
+    nginx -- "public address: pages, /api/v1/public" --> api
+    nginx -- "admin address: staff pages, staff API" --> api
+    api --> db
     api -.-> kv
-    worker --> pg
-    worker -.-> minio
-    pg -. "backup.sh" .-> backup
+    db -. "backup.sh" .-> backup
 ```
 
 | Environment | How it runs |
 |---|---|
-| Development | SQL Server runs in Docker. The API and the worker run from Visual Studio or `dotnet run`, the pages with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key. |
-| Demo / production | Every part is a Docker image, built on the server by Docker Compose. The same `docker-compose.yml` runs on one Linux VM. Only Nginx is open to the internet (ports 80 and 443). SQL Server is reachable only inside the Docker network. |
+| Development | SQL Server runs in Docker. The API runs from Visual Studio or `dotnet run`; the pages run with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key, stored in the user's local application data folder. |
+| Demo / production set-up on one machine | Every part is a Docker image, built on the machine by Docker Compose. The same `docker-compose.yml` runs on one Linux server. Only Nginx is open to the internet (ports 80 and 443). SQL Server is reachable only inside the Docker network. |
+| Hosting on MonsterASP.NET and Vercel | Decided, **not done**. See [15](15_Three_Tier_Architecture_Plan.md). |
 
-**CI (GitHub Actions)**, in `.github/workflows/checks.yml`, runs on every pull request: known security problems in packages → build → all tests (Testcontainers) → coverage check (80% minimum) → build and browser tests of `web/` → search for secrets. Deploying is still done by hand.
+**CI (GitHub Actions)**, in `.github/workflows/checks.yml`, runs on every pull request and on every push to `main`:
+
+- the API job: a check for packages with known security problems, a Release build, all .NET tests (the database tests start their own SQL Server with Testcontainers), and a check that at least 80 % of the lines are tested;
+- the website job: `npm audit` (high level), the build, the type check, and the browser tests (Playwright);
+- the secrets job: gitleaks scans the repository.
+
+Deploying is still done by hand.
 
 The test levels (unit, integration, contract test vectors, end-to-end, tamper tests) are described in [06_Development_Workflow.md](06_Development_Workflow.md) section 6. The endpoints and the exact signed QR format are in [05_API_Design.md](05_API_Design.md).
 
@@ -464,16 +464,16 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Threat | Protection |
 |---|---|
 | Fake certificate made from scratch | It has no valid signature. Only the Board's private key can sign, and only the approve flow uses it. |
-| Someone edits a certificate in the database | The API re-checks the signature on every verification, so a changed name or GPA is Tampered. A changed status is found by the nightly check. |
-| Someone edits or deletes ledger history | The app's database user cannot `UPDATE` or `DELETE` ledger rows. The nightly check detects any broken hash. |
-| One staff member issues a fake certificate alone | Maker–checker: two different people must act, checked in code and in the database. |
-| Stolen staff password | 2FA, account lockout after 5 failed logins, 15-minute JWT, refresh tokens stored as hashes. |
-| Private key theft | Today the key is a secret setting of the API, so whoever controls that server can copy it. Planned: a key vault, which never gives the key out, and changing the key ([issue #25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)). Old certificates keep verifying with their old key ID. |
-| Bots scraping or guessing certificate numbers | Rate limit of 30 requests/min/IP, random verification tokens, only public fields returned. |
-| Malicious upload file *(planned)* | Size limit, extension and file-signature check, files parsed in the worker, never executed. |
-| Leaking personal data | Date of birth and parents' names never leave the admin side. Verification logs store a hash of the IP, not the IP. |
+| Someone edits a certificate in the database | The API re-checks the signature on every verification, so a changed name or GPA is Tampered. A changed status is found by the nightly check. The database also refuses changes to an issued certificate (trigger R5). |
+| Someone edits or deletes ledger history | The app's database user cannot `UPDATE` or `DELETE` the ledger tables (append-only, rule R6). The nightly check detects any broken hash. |
+| One staff member issues a fake certificate alone | Maker–checker: two different people must act, checked in code and in the database (rule R2). |
+| Stolen staff password | 2FA, account lockout after 5 failed logins for 15 minutes, a 15-minute access token, refresh tokens stored only as hashes, and each 2FA code works once. |
+| Private key theft | Today the key is a secret setting of the API, so whoever controls that server can copy it. Planned: a key vault, which never gives the key out, and changing the key ([issue #25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)). Old certificates keep verifying while their key's fingerprint is in the settings (`Signing:TrustedFingerprints`). |
+| Bots scraping or guessing certificate numbers | Rate limit of 30 public requests a minute per IP, random 12-character verification tokens, only public fields returned. |
+| Malicious upload file *(planned)* | Size limit, extension and file-signature check, files parsed in a background job, never executed. |
+| Leaking personal data | Verification logs store a keyed hash of the IP, not the IP. Public answers never include parents' names, date of birth or the registration number. The staff endpoint for a full record is open to every signed-in staff member, not only the Issuer and Approver; see the note in [05](05_API_Design.md), section 2.4. |
 | Secrets in source code | Connection strings and keys come from environment variables or user secrets, never from the repository. |
-| Common web attacks | HTTPS only, HSTS, security headers, CORS off (the pages and the API have the same address), EF Core parameterized queries (no SQL injection), React output encoding and a strict content policy (no XSS), refresh and logout refused for other sites. |
+| Common web attacks | HTTPS only, HSTS (not in development or on `localhost`), security headers and a strict content policy on every answer, no CORS (the pages and the API have the same address), EF Core and parameters in every query (no SQL injection), no unescaped HTML in the pages, and refresh and logout refused for other sites. |
 
 ---
 
@@ -485,7 +485,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Signature algorithm | ECDSA P-256 (ES256) | RSA-2048 | A 64-byte signature instead of 256 bytes, so the QR stays small and easy to scan. Built into .NET and supported by Key Vault. |
 | Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
 | Database | SQL Server 2025 | PostgreSQL | Append-only ledger tables that refuse changes even from the owner, and free hosting. The first version used PostgreSQL: [ADR 0009](adr/0009-use-sql-server.md). |
-| Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
-| Mobile | .NET MAUI | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
-| Background jobs | Plain `BackgroundService` | Hangfire | One daily job does not need a job queue. Look at it again for bulk import. |
+| Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). The first version used Blazor. |
+| Mobile | .NET MAUI *(planned)* | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
+| Background jobs | Plain `BackgroundService` inside the API | Hangfire, or a separate worker program | One daily job does not need a job queue or a second program. The API is the only program that runs. Look at it again for bulk import: [ADR 0008](adr/0008-plain-background-service.md). |
 | QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |

@@ -1,7 +1,7 @@
 # ADR-0012: Publish the end of the ledger every night, outside the database
 
 **Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
-**Status:** accepted
+**Status:** accepted and built: `.github/workflows/ledger-copy.yml`. It starts when the site is online and the variable `API_URL` is set
 **Deciders:** project team
 
 ## Context

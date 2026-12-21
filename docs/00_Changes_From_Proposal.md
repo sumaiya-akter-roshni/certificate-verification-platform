@@ -17,7 +17,7 @@ The goal of the project is unchanged: the Board issues certificates that cannot 
 | Web portal | Next.js + Tailwind CSS | Next.js + Tailwind CSS, built to static files that the API sends | As proposed. Built in Blazor first, then moved: [ADR 0010](adr/0010-use-nextjs-static-files.md). |
 | Mobile app | React Native / Flutter, "to be finalized" | **.NET MAUI** + ZXing.Net.Maui (not built yet) | Shares the C# verification library with the API, so offline and online checks use the same code. |
 | Database | PostgreSQL | **SQL Server 2025**, via EF Core 10 | Append-only ledger tables, and free hosting for .NET. Built on PostgreSQL first, then moved: [ADR 0009](adr/0009-use-sql-server.md). |
-| Offline verification | Not possible (needs the blockchain network) | **Possible**: the QR carries a signed payload the app checks with the Board's public key | Verifiers in places with poor internet. |
+| Offline verification | Not possible (needs the blockchain network) | **Possible**: the QR carries a signed payload the app checks with the Board's public key. The app is not built yet | Verifiers in places with poor internet. |
 | Approval | One issuer action | **Maker–checker**: one staff member creates, another approves | Stops a single insider from issuing a fake certificate. |
 | Key management | Fabric identities (MSP / CA) | Planned: **Azure Key Vault** holds the private key; key rotation with key IDs. Today the API reads the key from a secret setting | In a vault, the private key can never be copied out. |
 
@@ -32,7 +32,7 @@ The goal of the project is unchanged: the Board issues certificates that cannot 
 | Proof that a certificate is genuine | Record exists on the ledger | Board's digital signature verifies with its public key |
 | Proof that nothing was changed later | Ledger is replicated on many nodes | Hash chain breaks if any old row changes; nightly check; daily root published publicly (not built yet) |
 | Works offline in the app | No | Yes |
-| Servers to run | 6–7 blockchain nodes + CA + API + DB | 1 API + 1 DB (+ worker) |
+| Servers to run | 6–7 blockchain nodes + CA + API + DB | 1 API + 1 DB (the nightly check runs inside the API) |
 | Skills needed | Go/Node chaincode, Fabric operations | C# and SQL only |
 
 A blockchain solves the problem of **many parties who do not trust each other** writing to one shared record. Here only one party, the Board, writes. What verifiers need is proof that **the Board** issued the certificate and that **nobody changed it** afterwards. A digital signature proves the first, and the hash chain with a published daily root proves the second. The same guarantees with far less to build and run.
@@ -57,7 +57,7 @@ The proposal had three statements that did not agree with each other. The SRS se
 
 - The four verification results: **Authentic, Revoked, Invalid, Tampered**.
 - The users: Board staff (issue, approve, revoke, audit) and public verifiers.
-- Single and bulk (Excel/CSV) certificate issuing.
+- Single certificate issuing (built). Bulk issuing from Excel or CSV files is planned and not built yet.
 - Revocation that cannot be undone, and a full audit trail.
 
 ---
@@ -77,6 +77,11 @@ The proposal had three statements that did not agree with each other. The SRS se
 
 ---
 
-## 6. Decided next change
+## 6. Decided on 22 December 2026, and built
 
-This document describes the system as it is built today. On 22 December 2026 two more changes were decided. The websites go back to **Next.js**, as in the original proposal: the public site is done, the staff site follows. The database moves to **SQL Server**, which is not built yet. How it will work: [document 15](15_Three_Tier_Architecture_Plan.md). The steps: [plan.md](../plan.md).
+Two changes were decided on 22 December 2026, and both are in the code now:
+
+- The web pages are **Next.js**, as in the original proposal. The public pages and the staff pages are built to static files, and the API sends them.
+- The database is **SQL Server 2025**, through EF Core 10.
+
+The hosting plan is **decided, but not done**: the API and the database on MonsterASP.NET, and the pages on Vercel. [Document 15](15_Three_Tier_Architecture_Plan.md) describes it. The steps are in [plan.md](../plan.md).

@@ -11,7 +11,7 @@
 | Question | Answer |
 |---|---|
 | What is saved? | The whole SQL Server database: certificates, ledger, staff accounts, public signing keys, logs. |
-| How often? | Every night at 03:00 Dhaka time. At most one day of work can be lost. |
+| How often? | Every night at 03:00 Dhaka time, once the cron line of section 2 is added on the server. Until then, backups are made by hand. At most one day of work can be lost. |
 | How long is it kept? | 30 days. Old files are deleted only after a new backup is good. |
 | How do we know it works? | The script reads each new file once. The automated tests restore a backup on an empty server (section 5). |
 | Scripts | `deploy/database/backup.sh` and `deploy/database/restore.sh` |
@@ -36,7 +36,7 @@ docker compose -f deploy/docker-compose.yml run --rm backup
 
 It ends with `Backup saved: ...`. Each backup is two files in `deploy/backups`, `certverify_<date>.bak` and its checksum `.sha256`. Always keep them together. The time in the name is UTC.
 
-**Every night:** add this line with `sudo crontab -e` (one line; change `/opt/certverify` to the project folder). 21:00 UTC is 03:00 in Dhaka; the server's clock must be on UTC.
+**Every night (not set up on the server yet):** add this line with `sudo crontab -e` (one line; change `/opt/certverify` to the project folder). 21:00 UTC is 03:00 in Dhaka; the server's clock must be on UTC.
 
 ```text
 0 21 * * * docker compose -f /opt/certverify/deploy/docker-compose.yml run --rm backup >> /var/log/certverify-backup.log 2>&1
@@ -57,10 +57,10 @@ It ends with `Backup saved: ...`. Each backup is two files in `deploy/backups`, 
 
 The script always restores into a **new** database. It cannot overwrite the one in use.
 
-**1. Stop the API and the worker**, so nobody issues a certificate meanwhile:
+**1. Stop the API**, so nobody signs in or issues a certificate meanwhile:
 
 ```bash
-docker compose -f deploy/docker-compose.yml stop api worker
+docker compose -f deploy/docker-compose.yml stop api
 ```
 
 **2. Restore:**
@@ -88,7 +88,7 @@ docker compose -f deploy/docker-compose.yml run --rm database-user
 
 On a new server there is no old database: leave out the first three `ALTER` statements.
 
-**5. Start the API and the worker.** Sign in as Super Admin and press **Check now** on the dashboard; the ledger must be healthy. Then open the QR link of one certificate; it must be **Authentic**.
+**5. Start the API again.** Sign in as Super Admin and press **Check now** on the dashboard; the ledger must be healthy. Then open the QR link of one certificate; it must be **Authentic**.
 
 **6. Issue the lost certificates again.** A certificate issued after the backup is not in the database, so it now shows as Invalid. A certificate revoked after the backup shows as Authentic again: **revoke it again first.** If the old database still opens, compare with it; otherwise use the staff's own papers from after the backup time.
 

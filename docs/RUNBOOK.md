@@ -15,9 +15,9 @@ Look at these every morning:
 
 | Check | How | Good answer |
 |---|---|---|
-| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `worker` and `nginx` are up; `database-setup` and `database-user` show `Exited (0)` |
+| All parts run | `docker compose -f deploy/docker-compose.yml ps -a` | `db` and `api` are healthy; `nginx` is up; `database-setup` and `database-user` show `Exited (0)` |
 | Public check | Open the QR link of a certificate you know | **Authentic** |
-| Ledger | Dashboard of the admin portal, as Auditor or Super Admin | "Ledger healthy", checked last night after 02:00 |
+| Ledger | Dashboard of the staff pages, signed in as Auditor or Super Admin | "Ledger healthy", checked last night after 02:00 |
 | Backup | Newest file in the backup folder | Made last night |
 
 <!-- /AUTO-GENERATED -->
@@ -29,7 +29,7 @@ The API also answers `GET /health` with `Healthy`. Docker asks it every 10 secon
 | Alarm | Sent to |
 |---|---|
 | The ledger is broken | An email to every active Super Admin, if `Email:Host` is set. The log says `LEDGER BROKEN at entry` |
-| The nightly check is late | Only a warning on the dashboard |
+| The nightly check did not run | No email. The dashboard shows the time of the last check, so look at it every morning |
 
 Nothing else raises an alarm: not a stopped part, not a full disk, not a missing backup. That is why section 1 is a daily task.
 
@@ -70,13 +70,15 @@ Nothing else raises an alarm: not a stopped part, not a full disk, not a missing
 Treat this as a possible attack, not as a program error.
 
 1. **Repair nothing.** Do not change or delete rows, and do not restore over the database.
-2. Stop staff work, so nothing new is issued. The public check keeps working:
+2. Stop staff work, so nothing new is issued. Today there is no switch for staff work alone, and the platform has no service called `admin`. Stopping `api` stops the public check too:
 
    ```bash
-   docker compose -f deploy/docker-compose.yml stop admin
+   docker compose -f deploy/docker-compose.yml stop api
    ```
 
-3. Save the evidence on another machine: a new backup, the last backup from before the alarm, and the logs (`logs api worker db`). Backups older than 30 days are deleted, so do this first.
+   Ask the developers for a switch that stops only staff work.
+
+3. Save the evidence on another machine: a new backup, the last backup from before the alarm, and the logs (`logs api db`). Backups older than 30 days are deleted, so do this first.
 4. Read what the check found:
 
    | Text in the email | Meaning |
@@ -123,15 +125,17 @@ Problems at the first start are in [document 12, section 6](12_Deployment.md#6-i
 | Login says the account is locked | 5 wrong passwords or codes | Wait 15 minutes |
 | Many people see `Too many attempts` | The API sees one address for all visitors | Check `ReverseProxy:KnownNetworks` |
 | Older certificates show Tampered after the key was changed, and the API log says `Signing key ... is in the database but not trusted` | The older key is not named in the settings | Section 6, "After a key change". If nobody knows that key, someone added it to the database: go to section 5 |
-| Download of a certificate PDF fails | A name has letters that are neither English nor Bangla, for example Arabic | The QR image still works. Write the name in English or Bangla |
-| A staff member lost the phone with the codes | There is no page to reset it yet | A developer must reset it in the database |
+| A name in the certificate PDF does not show | The PDF uses only the English and Bangla fonts, so other letters may not show | Check the name. Write it in English or Bangla. (Not tested with other letters.) |
+| A staff member lost the phone with the codes | The Super Admin gives a new invitation (`POST /api/v1/users/{id}/invite`). It ends the person's sessions and clears their 2FA | Give the new invitation link by hand. No developer is needed |
 | `The ledger alert email could not be sent` | Wrong mail settings | Check the `Email:*` settings, then press **Check now** |
 
 ---
 
 ## 8. Planned: MonsterASP.NET
 
-[Document 15](15_Three_Tier_Architecture_Plan.md) plans one website on MonsterASP.NET's free plan . It is not done yet. For the operator, two things change:
+Not live. Nothing in this section has been done.
+
+[Document 15](15_Three_Tier_Architecture_Plan.md) plans one website on MonsterASP.NET's free plan. It is not done yet. For the operator, two things change:
 
 - **The nightly check.** The site sleeps after 3 hours without visitors, and the free plan has no scheduled tasks. The API runs the check itself when it is awake, so a scheduled GitHub Action opens the site once a night.
 - **Backups.** The free plan makes none. Export the database by hand, before every update and at least once a week.

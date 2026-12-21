@@ -7,7 +7,7 @@ url=${1%/} file=$2
 
 fail() { echo "::error::$1"; exit 1; }
 # The answer on the first line, its status on the second.
-get() { curl -sS --max-time 60 -w '\n%{http_code}' "$url/api/v1/public/ledger/$1"; }
+get() { curl -sS --max-time 60 -w '\n%{http_code}\n' "$url/api/v1/public/ledger/$1"; }
 
 # The free host sleeps. The first request wakes it.
 curl -fsS --retry 10 --retry-delay 15 --retry-all-errors --max-time 60 -o /dev/null "$url/health" || fail "The API does not answer."

@@ -11,30 +11,26 @@ flowchart TB
     browser(["<b>Browser</b><br/>Verifier or Board staff"])
     subgraph host ["One machine [Deployment node: Docker Compose]"]
         nginxC["<b>Nginx</b><br/>[Reverse proxy, HTTPS]<br/>ports 80 and 443"]
-        subgraph webnet ["Network: web"]
-            adminC["<b>Admin Portal</b><br/>[Container: Blazor]"]
-            apiC["<b>Web API</b><br/>[Container: ASP.NET Core 10]<br/>holds the files of the Public Site,<br/>also in network data"]
-        end
+        apiC["<b>Web API</b><br/>[Container: ASP.NET Core 10]<br/>holds the page files and runs the nightly check<br/>in networks web and data"]
         subgraph datanet ["Network: data"]
-            workerC["<b>Worker</b><br/>[Container: .NET 10 Worker Service]"]
             setupC["<b>database-setup</b><br/>[Runs once, then stops]"]
-            dbC[("<b>Database</b><br/>[Container: PostgreSQL 16]")]
+            userC["<b>database-user</b><br/>[Runs once, then stops]"]
+            dbC[("<b>Database</b><br/>[Container: SQL Server 2025]")]
+            backupC["<b>backup</b><br/>[Only on request]"]
         end
     end
     browser -->|"Opens the public or admin host<br/>[HTTPS]"| nginxC
-    nginxC -->|"Admin host<br/>[HTTP]"| adminC
-    nginxC -->|"Public host: pages and /api/v1/public/<br/>[HTTP]"| apiC
-    adminC -->|"Staff actions<br/>[HTTP]"| apiC
-    apiC -->|"Reads and writes<br/>[TCP]"| dbC
-    workerC -->|"Checks the ledger<br/>[TCP]"| dbC
+    nginxC -->|"Both hosts, the public host gets the pages and /api/v1/public/<br/>[HTTP]"| apiC
+    apiC -->|"Reads and writes as the application user<br/>[TCP]"| dbC
     setupC -->|"Updates tables as owner<br/>[TCP]"| dbC
+    userC -->|"Makes the limited application login<br/>[TCP]"| dbC
+    backupC -->|"Saves the database<br/>[TCP]"| dbC
 
     classDef c4person fill:#08427b,stroke:#052e56,color:#ffffff
     classDef c4container fill:#438dd5,stroke:#2e6295,color:#ffffff
     class browser c4person
-    class nginxC,adminC,apiC,workerC,setupC,dbC c4container
+    class nginxC,apiC,setupC,userC,dbC,backupC c4container
     style host fill:none,stroke:#444444
-    style webnet fill:none,stroke:#444444,stroke-dasharray:5 5
     style datanet fill:none,stroke:#444444,stroke-dasharray:5 5
 ```
 
@@ -43,25 +39,17 @@ flowchart TB
 ```mermaid
 flowchart TB
     subgraph machine ["Developer machine [Deployment node: .NET 10 SDK, Node.js 24]"]
-        adminI["<b>Admin Portal</b><br/>[Container: Blazor]<br/>localhost:7039"]
-        publicI["<b>Public Site</b><br/>[Container: Next.js, npm run dev]<br/>localhost:7171"]
+        publicI["<b>Staff and Public Site</b><br/>[Container: Next.js, npm run dev]<br/>localhost:7171"]
         apiI["<b>Web API</b><br/>[Container: ASP.NET Core 10]<br/>localhost:7071, or 5283 without HTTPS"]
-        workerI["<b>Worker</b><br/>[Container: .NET 10 Worker Service]"]
         subgraph docker ["Docker [Deployment node: container runtime]"]
-            dbI[("<b>Database</b><br/>[Container: PostgreSQL 16]<br/>port 5432")]
+            dbI[("<b>Database</b><br/>[Container: SQL Server 2025]")]
         end
     end
-    adminI -->|"Calls Api:BaseUrl<br/>[HTTPS]"| apiI
     publicI -->|"Passes on /api<br/>[HTTP, port 5283]"| apiI
     apiI -->|"Connects with ConnectionStrings:CertVerify<br/>[TCP]"| dbI
-    workerI -->|"Connects with ConnectionStrings:CertVerify<br/>[TCP]"| dbI
 
-    classDef c4person fill:#08427b,stroke:#052e56,color:#ffffff
-    classDef c4system fill:#1168bd,stroke:#0b4884,color:#ffffff
     classDef c4container fill:#438dd5,stroke:#2e6295,color:#ffffff
-    classDef c4component fill:#85bbf0,stroke:#5d82a8,color:#000000
-    classDef c4external fill:#999999,stroke:#6b6b6b,color:#ffffff
-    class adminI,publicI,apiI,workerI,dbI c4container
+    class publicI,apiI,dbI c4container
     style machine fill:none,stroke:#444444
     style docker fill:none,stroke:#444444
 ```
@@ -72,17 +60,22 @@ flowchart TB
 |---------|------|------------|----------------|
 | One machine | Deployment node | Docker Compose | Runs every part; a laptop or a server |
 | Nginx | Reverse proxy | Nginx 1.28 | HTTPS, one host per site, sets the visitor's IP; the only part with open ports |
+| Web API | Container | ASP.NET Core 10 image | Rules, pages and the nightly ledger check. Joins the `web` and `data` networks |
 | database-setup | One-time container | Web API image | Updates the tables and creates the first accounts |
-| Developer machine | Deployment node | .NET 10 SDK, Node.js 24 | Runs three .NET processes with `dotnet run` and the pages with `npm run dev` |
-| Docker | Deployment node | Container runtime | Runs PostgreSQL; also used by the tests |
+| database-user | One-time container | SQL Server image | Makes the limited login the API uses |
+| backup | On request | SQL Server image | Saves the database to a file, with a check |
+| Developer machine | Deployment node | .NET 10 SDK, Node.js 24 | Runs the API with `dotnet run` and the pages with `npm run dev` |
+| Docker | Deployment node | Container runtime | Runs SQL Server; also used by the tests |
 
 ## Relationships
 
 | From | To | Description | Protocol / technology |
 |------|----|-------------|-----------------------|
-| Browser | Nginx | Both sites | HTTPS |
-| Nginx | Admin Portal, Web API | By host name; of the API only the public pages and `/api/v1/public/` | HTTP inside the Docker network |
-| Admin Portal | Web API | Base address from `Api:BaseUrl` | HTTPS on a developer machine, HTTP inside the Docker network |
-| Web API, Worker | Database | Connection string from user-secrets or the environment | PostgreSQL protocol |
+| Browser | Nginx | Both hosts | HTTPS |
+| Nginx | Web API | By host name; the public host gets the pages and `/api/v1/public/` only | HTTP inside the Docker network |
+| Web API | Database | Connection string from user-secrets or the environment | SQL Server protocol (TCP) |
+| Staff and Public Site | Web API | Base address by the `/api` rewrite of `npm run dev` | HTTP on a developer machine |
 
-**Evidence:** `deploy/docker-compose.yml`, `deploy/nginx/default.conf.template`, `README.md`, `src/CertVerify.Api/Properties/launchSettings.json`, `src/CertVerify.AdminPortal/appsettings.Development.json`
+Hosting on Vercel is prepared in `web/vercel.json` and is **not deployed**. It would send `/api` to the API.
+
+**Evidence:** `deploy/docker-compose.yml`, `deploy/nginx/default.conf.template`, `README.md`, `src/CertVerify.Api/Properties/launchSettings.json`, `web/next.config.ts`, `web/package.json`

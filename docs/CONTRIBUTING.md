@@ -46,8 +46,7 @@ Then follow [Run locally for development](../README.md#run-locally-for-developme
 | `dotnet list CertVerify.sln package --vulnerable --include-transitive` | Lists packages with known security problems |
 | `dotnet run --project src/CertVerify.Api --launch-profile https` | API, https://localhost:7071 (`/swagger`) |
 | `npm run dev` in `web/`, once after `npm ci` | Public website, http://localhost:7171, and staff website, http://localhost:7171/staff/. Start the API with `--launch-profile http` |
-| `npm run build`, then `npm test` in `web/` | Browser tests of both websites. Needs Chrome |
-| `dotnet run --project src/CertVerify.Worker` | Nightly ledger check |
+| `npm run build`, then `npm test` in `web/` | Browser tests of all pages, in Chrome. With `ALL_BROWSERS=1` in Chromium, Firefox and WebKit, after `npx playwright install` |
 | `docker compose -f deploy/docker-compose.yml up -d --build` | The whole platform in Docker: [12_Deployment.md](12_Deployment.md) |
 
 Database changes, from the project folder:
@@ -83,19 +82,21 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | `Jwt:AccessTokenMinutes` | no | 15 | Life of an access token |
 | `Jwt:RefreshTokenDays` | no | 7 | Life of a session without a new login |
 | `Jwt:StepTokenMinutes` | no | 5 | Time between the password and the code |
-| `Signing:PrivateKeyPem` | outside Development, **secret** | Development makes its own key | The Board's ECDSA P-256 key |
-| `Signing:Kid` | no | made from the key | Name of that key |
+| `Signing:PrivateKeyPem` | outside Development, **secret** | Development makes its own key, in the user's local application data folder | The Board's ECDSA P-256 key |
+| `Signing:Kid` | no | `deb-local-` and 8 hex characters from the public key | Name of that key (the Compose file sets `deb-YYYY-MM`) |
 | `Signing:TrustedFingerprints` | after a key change | empty: only the API's own key is trusted | SHA-256 fingerprints of the Board's older keys, separated by commas ([runbook, section 6](RUNBOOK.md#6-the-signing-key-may-be-in-the-wrong-hands)) |
 | `Verification:PublicBaseUrl` | when deployed | `https://verify.example` | Start of every QR link |
 | `Verification:IpHashKey` | no, **secret** | none: no IP hash is stored | Key for hashing visitors' addresses |
 | `Email:Host` | no | empty: email is off | Mail server for the ledger alarm |
-| `Email:Port`, `Email:RequireTls`, `Email:From` | no | 587, `true`, `no-reply@verify.example` | Mail settings |
+| `Email:Port`, `Email:RequireTls`, `Email:From` | no | 587, `true`, a placeholder sender address | Mail settings |
 | `Email:Username`, `Email:Password` | no, **secret** | none | Mail login |
 | `Seed:AdminEmail`, `Seed:AdminPassword` | first start, **secret** | none | First Super Admin |
 | `Seed:DemoPassword` | no, **secret** | none | Also makes a demo Issuer, Approver and Auditor |
 | `RateLimits:LoginPerMinute` | no | 10 | Login requests per address |
 | `RateLimits:PublicPerMinute` | no | 30 | Public checks per address |
+| `RateLimits:SessionPerMinute` | no | 60 | Refresh and logout requests per address |
 | `RateLimits:TotalPerMinute` | no | 600 | All requests per address |
+| `Ledger:CheckEveryNight` | no | true | Run the nightly ledger check inside the API |
 | `ReverseProxy:KnownNetworks` | behind a proxy on another machine | only this machine | Networks whose `X-Forwarded-For` is believed |
 | `AUTOMAPPER_LICENSE_KEY` (environment only) | no | a warning in the log | Licence key of AutoMapper |
 
@@ -103,8 +104,7 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 
 | Part | Setting |
 |---|---|
-| Worker | `ConnectionStrings:CertVerify`, `Email:*` |
-| Both websites | `Api:BaseUrl` (needed; `https://localhost:7071/` in Development), `ReverseProxy:KnownNetworks` |
+| Pages (`web/`) | `API_URL` (environment variable, default `http://localhost:5283`): the address of the API that the pages call |
 
 <!-- /AUTO-GENERATED -->
 
@@ -172,7 +172,7 @@ People check the rest:
 
 ## 8. Before you open a pull request
 
-- [ ] `dotnet build` and `dotnet test` pass on your computer. There is no automatic build yet, so nothing else checks this.
+- [ ] `dotnet build` and `dotnet test` pass on your computer. The CI workflow (`.github/workflows/checks.yml`) builds and tests the pull request too, so run them first.
 - [ ] Endpoint changed: document 05 and `postman/` are updated.
 - [ ] Table changed: migration and document 02 are included.
 - [ ] No password, key or connection string in the changes.

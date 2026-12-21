@@ -1,7 +1,7 @@
 # ADR-0010: Next.js, built to static files that the API serves
 
 **Date:** 2026-12-21, accepted 2026-12-22
-**Status:** accepted and built. All pages are in `web/`; the Blazor projects are deleted
+**Status:** accepted and built. All pages are in `web/`; the Blazor projects are deleted. For the demo, Vercel sends the files ([ADR-0014](0014-pages-on-vercel.md))
 **Replaces:** [ADR-0005](0005-use-blazor.md)
 **Deciders:** project team. The [assignment](../17_Assignment_Requirements.md) allows any frontend framework, so TypeScript is fine.
 

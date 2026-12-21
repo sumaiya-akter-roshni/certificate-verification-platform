@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 17 — What the teacher asks for, and where to find it
-**Checked on:** 22 December 2026, with SQL Server, revocation and the audit log
+**Checked on:** 22 December 2026, with the code of pull request #65
 
 ---
 
@@ -10,29 +10,31 @@
 
 | # | The assignment says | State | Proof |
 |---|---|---|---|
-| A1 | Should be a Web API application | **Met** | 29 endpoints in `src/CertVerify.Api` (section 2) |
+| A1 | Should be a Web API application | **Met** | 41 endpoints in `src/CertVerify.Api` (section 2) |
 | A2 | Should have authentication and authorization | **Met** | Password, 2FA, JWT and four roles (section 3) |
 | A3 | Should have proper DTO and mapper | **Met** | Request and response DTOs, 4 AutoMapper profiles (section 4) |
 | A4 | 3-tier architecture is a must | **Met** | Tiers in separate projects, checked by tests (section 5) |
 | R1 | Each user must have at least 2 models | **Partly** | 16 models exist. One of three people still has to build the feature of theirs (section 6) |
-| R2 | A complete Postman collection | **Met** | 45 requests for all 29 endpoints. Run on 22 December 2026: 80 checks, 0 failed (section 7) |
+| R2 | A complete Postman collection | **Met** | 65 requests for all 41 endpoints. Run on 22 December 2026: 114 checks, 0 failed (section 7) |
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
 
-All 355 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 39 browser tests of the pages. On Windows two of the browser tests sometimes fail and pass when they run again. What is left, and who does it, is in [plan.md](../plan.md).
+All 425 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 65 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 
 ## 2. Web API
 
-`src/CertVerify.Api` is an ASP.NET Core 10 Web API. It answers with JSON. It also sends the files of the public website, which then calls the API like any other client.
+`src/CertVerify.Api` is an ASP.NET Core 10 Web API. It answers with JSON. The pages are only clients: they call the API like Postman does.
 
 | Group | Endpoints | What it does |
 |---|---|---|
-| `/api/v1/auth` and `/api/v1/me` | 7 | Login, 2FA, refresh, logout, who am I |
-| `/api/v1/certificates` | 12 | Create, read, edit, delete, submit, approve, reject, revoke, history, QR, PDF |
-| `/api/v1/exams`, `/api/v1/institutions` | 2 | Lists for the forms |
-| `/api/v1/public` | 4 | Verify without login |
+| `/api/v1/auth` and `/api/v1/me` | 8 | Login, 2FA, invitation, refresh, logout, who am I |
+| `/api/v1/users` | 4 | Staff accounts: list, invite, change, invite again |
+| `/api/v1/certificates` | 12 | Create, search, read, edit, delete, submit, approve, reject, revoke, history, QR, PDF |
+| `/api/v1/exams`, `/api/v1/institutions` | 5 | Lists for the forms; add an exam year or an institute, close an institute |
+| `/api/v1/dashboard` | 1 | Counts and the newest certificates and checks |
+| `/api/v1/public`, `/.well-known` | 7 | Verify without login, the end of the ledger, the public keys |
 | `/api/v1/ledger` | 2 | Check that no record was changed |
 | `/api/v1/audit-logs`, `/api/v1/audit-logs.csv` | 2 | Read and export who did what |
 
@@ -55,6 +57,7 @@ In development, Swagger shows all of them at `/swagger`. Every endpoint is expla
 | Read and export the audit log | No | No | Yes | Yes | No |
 | Read certificates | Yes | Yes | Yes | Yes | No |
 | Download QR and PDF | Yes | Yes | No | Yes | No |
+| Manage staff accounts, exams and institutes | No | No | No | Yes | No |
 | Read the last ledger check | No | No | Yes | Yes | No |
 | Start a ledger check | No | No | No | Yes | No |
 | Verify a certificate | Yes | Yes | Yes | Yes | Yes |
@@ -78,6 +81,7 @@ The mapper is **AutoMapper**. A profile says which model becomes which DTO:
 | `src/CertVerify.Application/Mapping/CertificateProfile.cs` | `DraftFields` (request) | `Certificate` (model) |
 | | `Certificate` | `CertificateDetails`, `CertificateSummary` |
 | `src/CertVerify.Application/Mapping/MasterDataProfile.cs` | `Exam`, `Institution` | `ExamItem`, `InstitutionItem` |
+| `src/CertVerify.Application/Mapping/AuditLogProfile.cs` | `AuditLog` | The rows of the audit log and of the history |
 | `src/CertVerify.Api/Mapping/ApiProfile.cs` | `ExamItem`, `LedgerCheck`, login and verify results | `ExamResponse`, `LedgerHealthResponse`, `MeResponse`, `VerifyResponse` and others |
 
 **Two exceptions, on purpose:** the signed data and the public certificate that is read back from it are written by hand. Every signed field must be chosen one by one.
@@ -130,19 +134,19 @@ We read "each user" as **each member of the team**.
 | Person (GitHub) | Models | What they build | State |
 |---|---|---|---|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | **Built** |
-| `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built**: 4 endpoints, tests and Postman requests |
+| `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built**: 4 endpoints, staff pages, tests and Postman requests |
 | `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Open.** The tables exist. No endpoint yet: [plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14) |
 
 **This is the one required point that is not finished.** A model counts for a person when they built it: endpoint, handler, DTO, mapper, data access, tests and Postman requests, committed from their own account.
 
-If the teacher means each **login role** instead, three of the four roles already work with two or more models. The Super Admin gets the second one, the staff accounts, in step 11 of the plan:
+If the teacher means each **login role** instead, every role already works with two or more models:
 
 | Role | Models it works with |
 |---|---|
-| Super Admin | `LedgerCheck`; `ApplicationUser` planned. A Super Admin may also do what the other roles do |
+| Super Admin | `ApplicationUser`, `Exam`, `Institution`, `LedgerCheck`. A Super Admin may also do what the other roles do |
 | Issuer | `Certificate`, `Exam`, `Institution` |
-| Approver | `Certificate`, `LedgerEntry` |
-| Auditor | `LedgerCheck`, `Certificate` |
+| Approver | `Certificate`, `Revocation`, `LedgerEntry` |
+| Auditor | `AuditLog`, `LedgerCheck`, `Certificate` |
 
 <details>
 <summary>All 16 models</summary>
@@ -159,10 +163,10 @@ Files: `postman/CertVerify.postman_collection.json` and `postman/CertVerify.post
 
 | Checked on 22 December 2026 | Result |
 |---|---|
-| Endpoints in the API / in the collection | 29 / 29 |
-| Requests in the collection | 45, in 8 folders |
-| Requests sent, with the automatic logins | 57 |
-| Checks passed / failed | **80 / 0** |
+| Endpoints in the API / in the collection | 41 / 41 |
+| Requests in the collection | 65, in 10 folders |
+| Requests sent, with the automatic logins | 75 |
+| Checks passed / failed | **114 / 0** |
 
 The run used a new, empty database and the command line runner `newman`. A test, `PostmanCollectionTests`, fails when an endpoint is missing in the collection. So every new feature must add its requests.
 
@@ -176,8 +180,8 @@ The run used a new, empty database and the command line runner `newman`. A test,
 
 | Site | Framework | Folder | State |
 |---|---|---|---|
-| Public: check a certificate, open a QR link | Next.js, TypeScript, Tailwind CSS | `web/` | Built. Calls `/api/v1/public` from the browser |
-| Staff: login, drafts, approval, ledger | Next.js, TypeScript, Tailwind CSS | `web/` | Built. No page yet for revoke and the audit log: use Postman |
+| Public: home page, check a certificate, open a QR link | Next.js, TypeScript, Tailwind CSS | `web/` | Built. Calls `/api/v1/public` from the browser |
+| Staff: login, drafts, approval, revoke, search, audit log, accounts, exams and institutes, ledger | Next.js, TypeScript, Tailwind CSS | `web/` | Built. No page for bulk upload, because its API is not built |
 
 The assignment allows any frontend framework, so TypeScript is fine. The older rule in [document 01](01_SRS_and_User_Stories.md), section 2.4, ".NET 10 and C#", still holds for the API.
 
@@ -187,7 +191,7 @@ The assignment allows any frontend framework, so TypeScript is fine. The older r
 
 About ten minutes, in this order:
 
-1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 29 endpoints."
+1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 41 endpoints."
 2. **Login:** send the wrong password (`401`), then the right one and the code. "Two steps, then a token."
 3. **Roles:** send a request with the wrong role (`403`).
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."

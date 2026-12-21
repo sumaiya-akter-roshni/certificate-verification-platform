@@ -60,9 +60,8 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run build
       - run: npm run typecheck
-      - run: npx playwright install --with-deps firefox webkit # Chrome is on the runner
-      - run: npm test
-        env: { ALL_BROWSERS: 1 }
+      # The image holds the three browsers. Its version must be the one of @playwright/test in package-lock.json.
+      - run: docker run --rm --ipc=host -v "$PWD:/web" -w /web -e CI -e ALL_BROWSERS=1 mcr.microsoft.com/playwright:v1.66.1-noble npm test
 
   secrets:
     name: No secrets

@@ -87,7 +87,7 @@ Rules that the code enforces:
 - **One code, one use.** A 2FA code works once. The last used time step is stored, and a second try with the same code gets `used-code`.
 - **A step token ends with the password.** A login or invitation token stops working as soon as the password is set, changed or removed.
 - **Every failure counts.** Wrong passwords and wrong codes that arrive at the same moment are all counted.
-- **The login does not show which emails exist.** An unknown email and a wrong password get the same answer.
+- **An unknown email and a wrong password get the same answer.** One exception: after 5 failures the answer `423` shows that the account exists. This is accepted for the demo (risk R-22 in [arc42 §11](02-arc42/11-risks-and-technical-debt.md)).
 
 ### 2.2 Staff accounts (`/api/v1/users`) — SA only
 
@@ -423,4 +423,4 @@ These were in the first design. They are **not in the code**: no route exists, s
 | Published daily Merkle roots | `GET /public/ledger/roots` | *(planned)*. Not built. The ledger head and entry endpoints are built. |
 | Audit log filter by user id | `?userId=` | Not built. The filter is `user`, a name or email. |
 
-The bulk upload also needs the file size limit of 10 MB, which is set in the nginx file of the admin address (`client_max_body_size 11m`). The API itself still allows only 1 MB of JSON.
+The admin address of Nginx already allows request bodies of up to 11 MB (`client_max_body_size 11m`), for the planned bulk upload. The API itself allows only 1 MB of JSON.

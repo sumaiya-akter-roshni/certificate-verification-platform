@@ -1,21 +1,25 @@
-<!-- Updated: 2026-12-22 -->
+<!-- Last updated: 2026-12-22, commit 39b5265 -->
 
 # Frontend codemap
 
-All pages are in one Next.js app, `web/`, built to static files that the API sends. The browser calls the API. The pages decide nothing: the API checks the login, the role and every rule.
+All pages are in one Next.js app, `web/`, built to static files (`output: "export"`) that the API sends. The browser calls the API. The pages decide nothing: the API checks the login, the role and every rule. The Blazor portals are gone.
 
 ## Staff pages (`web/app/staff/`, `web/components/staff/`)
 
 | Address | Component | Who |
 |---|---|---|
 | `/staff/login/` | `login-form.tsx`: password, then code or first 2FA set-up | anyone |
-| `/staff/` | `dashboard.tsx` with `ledger-panel.tsx` (Auditor, Super Admin) | any login |
-| `/staff/certificates/` | `certificate-list.tsx` -> `certificate-table.tsx` -> `status-badge.tsx` | any login |
+| `/staff/invite/` | `invite-form.tsx`: a new person sets a password and the 2FA code from the link they were given | anyone with the link |
+| `/staff/` | `dashboard.tsx`: counts, recent public checks, and `ledger-panel.tsx` for Auditor and Super Admin | any login |
+| `/staff/certificates/` | `certificate-list.tsx` (search, status tabs, exam and institute filters) -> `certificate-table.tsx` -> `status-badge.tsx` | any login |
 | `/staff/certificates/new/` | `new-draft.tsx` -> `draft-form.tsx` | Issuer, Super Admin |
-| `/staff/certificate/?id={id}` | `certificate-page.tsx` -> `draft-form.tsx`, `delete-draft.tsx`, `review-panel.tsx`, `student-files.tsx`, `certificate-details.tsx` | any login; buttons by role |
+| `/staff/certificate/?id={id}` | `certificate-page.tsx` -> `certificate-details.tsx`, `student-files.tsx` (QR and PDF downloads), `draft-form.tsx`, `delete-draft.tsx`, `review-panel.tsx`, `revoke-panel.tsx`, `certificate-history.tsx` | any login; buttons by role |
 | `/staff/approvals/` | `approval-queue.tsx` -> `certificate-table.tsx` | Approver, Super Admin |
+| `/staff/audit-log/` | `audit-log.tsx` (filters, paging, CSV export) | Auditor, Super Admin |
+| `/staff/accounts/` | `staff-accounts.tsx` (list, invite, roles, switch on or off, invite again) | Super Admin |
+| `/staff/master-data/` | `master-data.tsx` (exams and institutes) | Super Admin |
 
-`staff-frame.tsx` is around every staff page except the login: it loads who is signed in (`useStaff()`), and shows the menu (`lib/staff-roles.ts`) and "Sign out".
+`staff-frame.tsx` is around every staff page except the login and the invitation: it loads who is signed in (`useStaff()`), and shows the menu (`lib/staff-roles.ts`) and "Sign out". The menu shows only the pages that exist and that the person may use.
 
 ### Session (`web/lib/session.ts`)
 
@@ -33,15 +37,15 @@ sign out -> every open tab goes to the login page
 
 | Address | Page |
 |---|---|
-| `/` | `app/(public)/page.tsx` -> `components/verify-forms.tsx`: by certificate number, or by exam, roll and registration number |
-| `/v/{token}` | `app/(public)/v/page.tsx`: the link inside the QR. Checks the signed data after `#`, or the token when there is none |
+| `/` | `app/(public)/page.tsx`: what the platform is, how it works, and the forms in `components/verify-forms.tsx` (by certificate number and registration number, or by exam, roll and registration number). A "Staff sign in" link is in `components/public-frame.tsx` |
+| `/v/{token}` | `app/(public)/v/page.tsx`: the link inside the QR. Sends the whole link, with the signed data after `#`, to the API; without signed data it checks the token |
 
-Both show `components/verify-result.tsx` with one of the four answers. `lib/api.ts` makes the calls.
+Both show `components/verify-result.tsx` with one of the four answers. `lib/api.ts` makes the public calls.
 
-`src/CertVerify.Api/Site/StaticSite.cs` sends the files from `wwwroot`, one file for every `/v/{token}`, and allows each page's inline scripts by hash. Tests: `web/tests`, `StaticSiteTests`.
+`src/CertVerify.Api/Site/StaticSite.cs` sends the files from `wwwroot`, one file for every page, and allows each page's inline scripts by hash.
 
 ## State, style, tests
 
-- State: in the address, the form or the memory of the page. Nothing in browser storage.
+- State: in the address, the form or the memory of the page. The access token is only in memory; nothing is kept in browser storage.
 - Style: Tailwind CSS; colours and buttons in `app/globals.css`.
-- Tests: `web/tests` (Playwright, with made-up API answers), `StaticSiteTests`, `SessionTests`.
+- Tests: `web/tests/*.spec.ts` (Playwright, Chromium, with made-up API answers in `fake-staff-api.ts`): `public-site.spec.ts`, `staff-session.spec.ts`, `staff-pages.spec.ts`, `staff-admin.spec.ts`, `staff-audit.spec.ts`, `slow-loading.spec.ts`. Server side: `tests/CertVerify.Api.IntegrationTests/Site/StaticSiteTests.cs` and `tests/CertVerify.Api.IntegrationTests/Auth/SessionTests.cs`.

@@ -9,46 +9,47 @@
 <h1>Database Design (ERD)</h1>
 <p>Secure Digital Certificate Verification Platform. Full text: 02_Database_Design_ERD.md. Works offline.</p>
 <h2>2. Diagram</h2>
-<div class="wrap"><pre class="mermaid">
-erDiagram
+<div class="wrap"><pre class="mermaid">erDiagram
     USER ||--o{ USER_ROLE : has
-    ROLE ||--o{ USER_ROLE : &quot;given to&quot;
+    ROLE ||--o{ USER_ROLE : "given to"
     USER ||--o{ REFRESH_TOKEN : owns
+    REFRESH_TOKEN |o--o| REFRESH_TOKEN : "replaced by"
 
-    INSTITUTION ||--o{ CERTIFICATE : &quot;students of&quot;
-    EXAM ||--o{ CERTIFICATE : &quot;result of&quot;
-    USER ||--o{ CERTIFICATE : &quot;creates (maker)&quot;
-    USER |o--o{ CERTIFICATE : &quot;approves (checker)&quot;
+    INSTITUTION ||--o{ CERTIFICATE : "students of"
+    EXAM ||--o{ CERTIFICATE : "result of"
+    USER ||--o{ CERTIFICATE : "creates (maker)"
+    USER |o--o{ CERTIFICATE : "approves (checker)"
     SIGNING_KEY |o--o{ CERTIFICATE : signs
     BULK_UPLOAD |o--o{ CERTIFICATE : imports
 
-    CERTIFICATE ||--o| REVOCATION : &quot;revoked by&quot;
+    CERTIFICATE ||--o| REVOCATION : "revoked by"
     USER ||--o{ REVOCATION : performs
 
     USER ||--o{ BULK_UPLOAD : uploads
     BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW_ERROR : reports
 
-    CERTIFICATE ||--o{ LEDGER_ENTRY : &quot;events of&quot;
-    CERTIFICATE |o--o{ VERIFICATION_LOG : &quot;checked in&quot;
-    USER |o--o{ AUDIT_LOG : &quot;acts in&quot;
-    USER |o--o{ LEDGER_CHECK : &quot;asks for&quot;
+    CERTIFICATE ||--o{ LEDGER_ENTRY : "events of"
+    CERTIFICATE |o--o{ VERIFICATION_LOG : "checked in"
+    USER |o--o{ AUDIT_LOG : "acts in"
+    USER |o--o{ LEDGER_CHECK : "asks for"
 
     USER {
         uniqueidentifier Id PK
-        string Email UK
-        string PasswordHash &quot;Identity, hashed&quot;
+        string Email UK "one account per email"
+        string PasswordHash "null until the invitation is used"
         string FullName
-        bool TwoFactorEnabled
+        bit TwoFactorEnabled
+        bigint LastTwoFactorStep "last used code step"
         int AccessFailedCount
         datetimeoffset LockoutEnd
-        bool IsActive
+        bit IsActive
         datetimeoffset CreatedAt
         datetimeoffset LastLoginAt
     }
 
     ROLE {
         uniqueidentifier Id PK
-        string Name UK &quot;SuperAdmin, Issuer, Approver, Auditor&quot;
+        string Name UK "SuperAdmin, Issuer, Approver, Auditor"
     }
 
     USER_ROLE {
@@ -59,7 +60,7 @@ erDiagram
     REFRESH_TOKEN {
         uniqueidentifier Id PK
         uniqueidentifier UserId FK
-        varbinary TokenHash UK &quot;SHA-256 of token&quot;
+        varbinary TokenHash UK "SHA-256 of token"
         datetimeoffset ExpiresAt
         datetimeoffset CreatedAt
         nvarchar CreatedByIp
@@ -69,47 +70,47 @@ erDiagram
 
     INSTITUTION {
         uniqueidentifier Id PK
-        string Eiin UK &quot;Board&#x27;s institute code&quot;
+        string Eiin UK "Board's institute code"
         string Name
         string District
-        bool IsActive
+        bit IsActive
     }
 
     EXAM {
         uniqueidentifier Id PK
-        smallint Type &quot;SSC or HSC&quot;
+        smallint Type "SSC or HSC"
         smallint Year
-        string DisplayName &quot;SSC 2025&quot;
+        string DisplayName "SSC 2026"
     }
 
     CERTIFICATE {
         uniqueidentifier Id PK
-        string CertificateNo UK &quot;DEB-YYYY-NNNNNNN, set on approval&quot;
-        string VerificationToken UK &quot;random, for short link&quot;
+        string CertificateNo UK "DEB-YYYY-NNNNNNN, set on approval"
+        string VerificationToken UK "random, for short link"
         uniqueidentifier ExamId FK
         uniqueidentifier InstitutionId FK
-        string RollNo &quot;UK with ExamId&quot;
+        string RollNo "UK with ExamId"
         string RegistrationNo
         string StudentName
-        string FatherName &quot;private&quot;
-        string MotherName &quot;private&quot;
-        date DateOfBirth &quot;private&quot;
-        smallint StudentGroup &quot;Science, Humanities, Business&quot;
-        numeric Gpa &quot;0.00 to 5.00&quot;
-        smallint Status &quot;Draft, Pending, Issued, Revoked&quot;
-        string RejectionReason &quot;last rejection&quot;
-        uniqueidentifier BulkUploadId FK &quot;null if typed by hand&quot;
+        string FatherName "private"
+        string MotherName "private"
+        date DateOfBirth "private"
+        smallint StudentGroup "Science, Humanities, BusinessStudies"
+        decimal Gpa "0.00 to 5.00"
+        smallint Status "Draft, PendingApproval, Issued, Revoked"
+        string RejectionReason "last rejection"
+        uniqueidentifier BulkUploadId FK "null if typed by hand"
         uniqueidentifier CreatedById FK
         datetimeoffset CreatedAt
         datetimeoffset UpdatedAt
         datetimeoffset SubmittedAt
-        uniqueidentifier ApprovedById FK &quot;never equals CreatedById&quot;
+        uniqueidentifier ApprovedById FK "never equals CreatedById"
         datetimeoffset IssuedAt
-        varbinary PrivateSalt &quot;16 random bytes, for private digest&quot;
-        varbinary CanonicalHash &quot;SHA-256, 32 bytes&quot;
-        varbinary Signature &quot;ECDSA P-256, 64 bytes&quot;
+        varbinary PrivateSalt "16 random bytes, for private digest"
+        varbinary CanonicalHash "SHA-256, 32 bytes"
+        varbinary Signature "ECDSA P-256, 64 bytes"
         uniqueidentifier SigningKeyId FK
-        rowversion RowVersion &quot;concurrency&quot;
+        rowversion RowVersion "concurrency"
     }
 
     CERTIFICATE_NUMBER_COUNTER {
@@ -119,11 +120,11 @@ erDiagram
 
     SIGNING_KEY {
         uniqueidentifier Id PK
-        string Kid UK &quot;key ID in QR, e.g. deb-2026-01&quot;
-        string Algorithm &quot;ES256&quot;
+        string Kid UK "key ID in the QR, for example deb-2026-12"
+        string Algorithm "ES256"
         nvarchar PublicKeyPem
-        string KeyVaultKeyRef &quot;where private key lives&quot;
-        smallint Status &quot;Active, Retired, Compromised&quot;
+        string KeyVaultKeyRef "local today"
+        smallint Status "Active, Retired, Compromised"
         datetimeoffset CreatedAt
         datetimeoffset RetiredAt
     }
@@ -139,10 +140,10 @@ erDiagram
     BULK_UPLOAD {
         uniqueidentifier Id PK
         string FileName
-        string StoragePath &quot;where the file is kept&quot;
+        string StoragePath "where the file is kept"
         varbinary FileHash
         uniqueidentifier UploadedById FK
-        smallint Status &quot;Validating, Previewed, Importing, Completed, Failed&quot;
+        smallint Status "Validating, Previewed, Importing, Completed, Failed"
         int TotalRows
         int ValidRows
         int InvalidRows
@@ -160,24 +161,24 @@ erDiagram
     }
 
     LEDGER_ENTRY {
-        bigint Sequence PK &quot;1, 2, 3 ... no gaps&quot;
-        smallint EventType &quot;Issued, Revoked&quot;
+        bigint Sequence PK "1, 2, 3 ... no gaps"
+        smallint EventType "Issued, Revoked"
         uniqueidentifier CertificateId FK
         string CertificateNo
-        varbinary PayloadHash &quot;certificate or revocation&quot;
-        varbinary PreviousHash &quot;EntryHash of Sequence-1&quot;
-        varbinary EntryHash UK &quot;SHA-256 of all other columns&quot;
+        varbinary PayloadHash "certificate or revocation"
+        varbinary PreviousHash "EntryHash of Sequence-1"
+        varbinary EntryHash UK "SHA-256 of all other columns"
         datetimeoffset CreatedAt
     }
 
     LEDGER_CHECK {
         bigint Id PK
         datetimeoffset CheckedAt
-        bigint EntriesChecked &quot;good entries, from the first&quot;
-        varbinary LastEntryHash &quot;of the last good entry&quot;
-        bigint BrokenSequence &quot;null when healthy&quot;
-        smallint Problem &quot;null when healthy&quot;
-        uniqueidentifier CheckedById FK &quot;null for the nightly check&quot;
+        bigint EntriesChecked "good entries, from the first"
+        varbinary LastEntryHash "of the last good entry"
+        bigint BrokenSequence "null when healthy"
+        smallint Problem "null when healthy"
+        uniqueidentifier CheckedById FK "null for the nightly check"
     }
 
     MERKLE_ROOT {
@@ -191,22 +192,22 @@ erDiagram
 
     AUDIT_LOG {
         bigint Id PK
-        uniqueidentifier UserId FK &quot;null for failed login&quot;
-        string Action &quot;Login, Create, Submit, Approve ...&quot;
+        uniqueidentifier UserId FK "null for a failed login with an unknown email"
+        string Action "Login, Create, Submit, Approve ..."
         string EntityType
         string EntityId
-        nvarchar Details
+        nvarchar Details "JSON"
         nvarchar IpAddress
         datetimeoffset OccurredAt
     }
 
     VERIFICATION_LOG {
         bigint Id PK
-        uniqueidentifier CertificateId FK &quot;null if not found&quot;
-        smallint Channel &quot;Web, QrLink, Mobile&quot;
-        smallint Method &quot;Qr, CertificateNo, RollSearch&quot;
-        smallint Result &quot;Authentic, Revoked, Invalid, Tampered&quot;
-        varbinary IpHash &quot;keyed SHA-256, not raw IP&quot;
+        uniqueidentifier CertificateId FK "null if no certificate matched"
+        smallint Channel "Web, QrLink, Mobile"
+        smallint Method "Qr, CertificateNo, RollSearch"
+        smallint Result "Authentic, Revoked, Invalid, Tampered"
+        varbinary IpHash "keyed HMAC, null without the key"
         datetimeoffset VerifiedAt
     }
 </pre></div>

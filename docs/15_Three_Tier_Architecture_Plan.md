@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** Next.js for all pages, SQL Server, trusted keys and the ledger comparison. **Not built yet:** the rest of section 4 and the hosting. "Today" and "replaces" below mean the system before these changes.
+**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** bulk upload and the mobile app. "Before" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
@@ -11,7 +11,7 @@ This document explains **how the finished system works**. What to do, in which o
 
 ## 1. Summary
 
-The platform gets three parts: **Next.js** pages that run in the browser, one **ASP.NET Core 10 API** that holds all rules, and a **SQL Server 2025** database. The course demo runs on MonsterASP.NET's free plan.
+The platform gets three parts: **Next.js** pages that run in the browser, one **ASP.NET Core 10 API** that holds all rules, and a **SQL Server 2025** database. For the course demo, the API and the database go to MonsterASP.NET's free plan and the pages to Vercel.
 
 Most of the project stays as it is: the certificate rules, the signing code, the login and the addresses of the API. New are the pages and the database code.
 
@@ -19,7 +19,7 @@ Most of the project stays as it is: the certificate rules, the signing code, the
 flowchart TB
     subgraph t1["Tier 1: Presentation"]
         direction LR
-        web["<b>Next.js pages</b><br/>public site, and staff site (new),<br/>run in the browser"]
+        web["<b>Next.js pages</b><br/>public site and staff site,<br/>run in the browser"]
         api["<b>Api</b><br/>endpoints, login, roles,<br/>request limits"]
         web -- "HTTPS, JSON" --> api
     end
@@ -35,7 +35,7 @@ flowchart TB
         infra["<b>Infrastructure</b><br/>EF Core, ledger, signing key,<br/>PDF, QR code, email"]
     end
 
-    db[("SQL Server 2025 (new)")]
+    db[("SQL Server 2025")]
 
     t1 -- "the API calls a handler" --> t2
     t2 -- "a handler calls an interface" --> t3
@@ -47,7 +47,7 @@ flowchart TB
 1. **Next.js is allowed.** The [assignment](17_Assignment_Requirements.md) says "any frontend framework". The older rule in the [requirements](01_SRS_and_User_Stories.md) (section 2.4), ".NET 10 and C#", still holds for the API.
 2. **SQL Server and MonsterASP.NET are the project's choice.** PostgreSQL would also run there, without the work of section 6.
 3. **The free plan is only for a demo** with made-up students. Its [terms](https://www.monsterasp.net/Terms/) forbid production use and real personal data.
-4. **No more Blazor pages.** The public site in Next.js is merged ([#56]). The open pull requests [#53] and [#54] add pages to the old Blazor site, so those pages are written again in `web/`, see the [plan, section 7](../plan.md#7-open-pull-requests).
+4. **No more Blazor pages.** The public site in Next.js is merged ([#56]). The open pull requests [#53] and [#54] add pages to the old Blazor site, so their content was written again in `web/`, see the [plan, section 7](../plan.md#7-open-pull-requests).
 
 ---
 
@@ -68,25 +68,26 @@ These are the same tiers as in [document 03, section 4.1](03_System_Architecture
 | Where | What runs there |
 |---|---|
 | Browser | The pages: HTML, CSS and JavaScript made by Next.js |
-| Web server | One program, `CertVerify.Api`. It sends the page files, answers the API calls and runs the nightly ledger check |
+| Web server | One program, `CertVerify.Api`. It answers the API calls and runs the nightly ledger check. With Docker it also sends the page files |
+| Vercel (demo only) | The page files. It passes every API call on to the web server |
 | Database server | SQL Server 2025 |
 
 The browser never reaches the database. Only the web server knows the database password.
 
-### 2.3 Today and target
+### 2.3 Before and now
 
-| Part | Today | Target |
+| Part | Before | Now |
 |---|---|---|
-| Websites | One Next.js app for both, made into static files | The same |
-| API | `CertVerify.Api`. It also sends all pages | The same |
-| Rules and signing | `Application`, `Domain`, `Verification`, with a comparison with the ledger in every check | The same |
-| Database | SQL Server 2025, with append-only ledger tables | The same |
-| Nightly check | Its own program, `Worker` | Runs inside the API |
-| Outside copy of the ledger's end | None | One copy every night, in the GitHub repository |
-| Hosting | Docker Compose with Nginx | MonsterASP.NET for the demo; Docker stays for a real installation |
-| Mobile app | Planned: .NET MAUI | The same, as the last part |
+| Websites | Two Blazor programs | One Next.js app for both, made into static files |
+| API | `CertVerify.Api` | The same. With Docker it also sends all pages |
+| Rules and signing | `Application`, `Domain`, `Verification` | The same, with a comparison with the ledger in every check |
+| Database | PostgreSQL | SQL Server 2025, with append-only ledger tables |
+| Nightly check | Its own program, `Worker` | Runs inside the API (`DailyLedgerCheck`) |
+| Outside copy of the ledger's end | None | One copy every night, on the branch `ledger-copy`. It starts when the site is online |
+| Hosting | Docker Compose with Nginx | Docker stays for a real installation. The demo on MonsterASP.NET and Vercel is prepared |
+| Mobile app | Planned: .NET MAUI | Not built |
 
-The reasons for each change are in the [decision records](adr/README.md) 0009 to 0012.
+The reasons for each change are in the [decision records](adr/README.md) 0009 to 0014.
 
 ---
 
@@ -96,7 +97,7 @@ The reasons for each change are in the [decision records](adr/README.md) 0009 to
 
 | Page | Address | State |
 |---|---|---|
-| Check a certificate | `/` | **Built** |
+| Home page: check a certificate, "How it works" | `/` | **Built** |
 | Result of a QR link | `/v/{token}` | **Built** |
 | Staff login with 2FA | `/staff/login/` | **Built.** Replaced `Login.razor` of `AdminPortal` |
 | Dashboard | `/staff/` | **Built.** Replaced `Home.razor` of `AdminPortal` |
@@ -105,14 +106,15 @@ The reasons for each change are in the [decision records](adr/README.md) 0009 to
 | One certificate | `/staff/certificate/?id={id}` | **Built.** Replaced `CertificateDetail.razor` of `AdminPortal` |
 | Approval queue | `/staff/approvals/` | **Built.** Replaced `ApprovalQueue.razor` of `AdminPortal` |
 
-The new features add more, each built by the owner of the model (step 10 of the [plan](../plan.md)):
+The new features added more:
 
-| New page | Address | Feature |
+| Page | Address | State |
 |---|---|---|
-| How it works | `/how-it-works/` | Landing page texts |
-| Revoke, history | on the page of one certificate | Revocation, audit log |
-| Audit log | `/staff/audit/` | Filter and export |
-| Bulk upload | `/staff/uploads/`, `/staff/upload/?id={id}` | Upload, preview, import, batch approval |
+| Revoke, history | on the page of one certificate | **Built** |
+| Audit log with filters and export | `/staff/audit-log/` | **Built** |
+| Staff accounts, invitation | `/staff/accounts/`, `/staff/invite/` | **Built** |
+| Exams and institutes | `/staff/master-data/` | **Built** |
+| Bulk upload | `/staff/uploads/`, `/staff/upload/?id={id}` | Not built: step 6 of the [plan](../plan.md) |
 
 Static files cannot have one page for each certificate, so the certificate page reads the ID from `?id=`. The address `/v/{token}` must stay as it is, because it is printed in every QR code. The API sends the same file for every token (section 4).
 
@@ -175,19 +177,20 @@ Rules 1, 4, 5 and 6 are kept by the public pages today. Rules 2 and 3 are for th
 
 ## 4. Tiers 1 and 2: changes in the API
 
-Existing addresses and answers stay the same, so the Postman collection and most API tests stay valid. One exception: the search by certificate number may ask for a second detail ([plan](../plan.md#3-decisions), Q1).
+**All built.** Existing addresses and answers stayed the same, with one exception: the search by certificate number now also needs the registration number, because numbers can be guessed.
 
 | Change | Why | Where |
 |---|---|---|
 | Serve the page files, and one file for every `/v/{token}` | One website for everything | **Built:** `src/CertVerify.Api/Site/StaticSite.cs`. A new address that is not a page and not under `/api` must be added to its list `NotPages` |
 | Content policy for each page | A static page cannot carry a nonce. At the start, the API reads the pages and allows each inline script by its hash | **Built:** the same class, and `ContentPolicies.cs` |
-| Run the nightly check inside the API | The free plan runs only one program | Move `DailyLedgerCheck` from `src/CertVerify.Worker/` |
-| `/health` also asks the database | Today it says `Healthy` when the database is down (NFR-REL-03) | `src/CertVerify.Api/Program.cs` |
+| Run the nightly check inside the API | The free plan runs only one program | `src/CertVerify.Api/Ledger/DailyLedgerCheck.cs` |
+| `/health` also asks the database | Before, it said `Healthy` when the database was down (NFR-REL-03) | `src/CertVerify.Api/Program.cs` |
 | **Done:** compare with the ledger in every public check | The requirements ask for it (section 5.2, rule 2). Before, only the nightly check did it. An owner of the database who switched the trigger off could set a revoked certificate back to Issued, and it showed Authentic until the night | `VerifyCertificateHandler.cs`, `IssuedRecordReader.cs` |
 | **Done:** trust only keys that are named outside the database | Before, the trusted public keys were only a table. In a trial, a forged key, certificate and ledger row, added with the website's own database rights, gave **Authentic**. With this change the answer was **Tampered** | `PublicKeys.cs`. The API trusts its own key, and older keys named in a new setting, `Signing:TrustedFingerprints` |
 | Check where `refresh` and `logout` come from | On the free host, strangers have addresses next to ours (section 7) | `AuthEndpoints.cs`, `RefreshCookie.cs` |
-| Publish the end of the ledger | So a copy can be kept outside the database ([ADR-0012](adr/0012-publish-ledger-head.md)) | New: `GET /api/v1/public/ledger/head` and `GET /api/v1/public/ledger/entries/{sequence}` |
-| Set the request limit for IIS too | Inside IIS, the limit of 1 MB in `Program.cs` has no effect | `src/CertVerify.Api/Program.cs`, section 8.4 |
+| Publish the end of the ledger | So a copy can be kept outside the database ([ADR-0012](adr/0012-publish-ledger-head.md)) | `GET /api/v1/public/ledger/head` and `GET /api/v1/public/ledger/entries/{sequence}` |
+| Set the request limit for IIS too | Inside IIS, the limit of 1 MB for Kestrel has no effect | `src/CertVerify.Api/Program.cs` |
+| Believe the visitor's address from Vercel | The request limits count by address, and the API sees only Vercel | Only together with a shared secret, `ReverseProxy:Secret` ([ADR-0014](adr/0014-pages-on-vercel.md)) |
 
 `GET /public/ledger/head` answers with the last **healthy** check:
 
@@ -201,7 +204,7 @@ Existing addresses and answers stay the same, so the Postman collection and most
 
 ## 5. Main flows
 
-Create, approve and sign stays as in [document 03, section 6.1](03_System_Architecture.md#61-create-approve-and-sign-a-certificate). These three flows change.
+Create, approve and sign stays as in [document 03, section 6.1](03_System_Architecture.md#61-create-approve-and-sign-a-certificate). These three flows are new or changed.
 
 ### 5.1 Check a certificate through its QR code
 
@@ -276,11 +279,11 @@ If the ledger is broken, the API also sends the email alarm that exists today.
 
 ## 6. Tier 3: from PostgreSQL to SQL Server
 
-**Built on 22 December 2026.** "Today" in this section is the version before. First it was tried on a copy of the code. 16 source files changed, 11 of them in `src/CertVerify.Infrastructure`. 141 API tests passed, which is all except the 8 for PostgreSQL backups. 40 certificates that were approved at the same moment got the numbers 1 to 40, without a gap or a double.
+**Built on 22 December 2026.** First it was tried on a copy of the code. 16 source files changed, 11 of them in `src/CertVerify.Infrastructure`. 141 API tests passed, which is all except the 8 for PostgreSQL backups. 40 certificates that were approved at the same moment got the numbers 1 to 40, without a gap or a double.
 
 ### 6.1 What replaces what
 
-| Today (PostgreSQL) | Target (SQL Server) | File |
+| Before (PostgreSQL) | Now (SQL Server) | File |
 |---|---|---|
 | `Npgsql.EntityFrameworkCore.PostgreSQL`, `UseNpgsql` | `Microsoft.EntityFrameworkCore.SqlServer`, `UseSqlServer` | Project file, `DependencyInjection.cs`, `DesignTimeDbContextFactory.cs` |
 | Trigger for rule R5, written in `plpgsql` | `AFTER UPDATE, DELETE` trigger. It compares text as bytes, because SQL Server says that "Rahim" and "RAHIM" are equal | `DatabaseScripts.cs` |
@@ -300,7 +303,7 @@ EF Core must be told about the trigger (`HasTrigger`), or saving fails. The test
 
 ### 6.2 The ledger tables
 
-`LedgerEntries` and `LedgerChecks` are created with `WITH (LEDGER = ON (APPEND_ONLY = ON))`. `AuditLogs` becomes the third one, because nothing protects its rows today; the API worked with it in a trial. EF Core has no command for this, so the migration contains the SQL. A ledger table can never become a normal table again.
+`LedgerEntries` and `LedgerChecks` are created with `WITH (LEDGER = ON (APPEND_ONLY = ON))`. `AuditLogs` is the third one, because nothing protected its rows before. EF Core has no command for this, so the migration contains the SQL. A ledger table can never become a normal table again.
 
 | Attack | What happens |
 |---|---|
@@ -322,28 +325,34 @@ What document 03 says about signing, roles, 2FA and public data stays. These poi
 
 | Topic | What changes | Answer |
 |---|---|---|
-| Staff endpoints | Today Nginx opens only `/api/v1/public/` to the internet. Now every endpoint can be reached | Login, 2FA, roles and limits are already checked by the API. Go through the [security checklist](09_Security_Checklist.md) again in step 7 of the [plan](../plan.md) |
-| Login in the browser | Today the tokens stay on the server | Access token in memory, 15 minutes. Refresh cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, only sent to `/api/v1/auth` |
+| Staff endpoints | With Docker, Nginx opens only `/api/v1/public/` to the internet. In the demo every endpoint can be reached | Login, 2FA, roles and limits are checked by the API itself. The [security checklist](09_Security_Checklist.md) was checked again |
+| Login in the browser | Before, the tokens stayed on the server | Access token in memory, 15 minutes. Refresh cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, path `/`, because its name starts with `__Host-` |
 | Forged requests (CSRF) | Forms no longer use an anti-forgery token | Every call needs the access token in a header, which another website cannot add. Only `refresh` and `logout` work with the cookie alone, see the next row |
-| Neighbours on the same host | Addresses like `other.runasp.net` belong to strangers. `runasp.net` is not on the [public suffix list](https://publicsuffix.org/list/public_suffix_list.dat), so a browser counts them as the same site, and `SameSite=Strict` does not stop them | `refresh` and `logout` refuse a request whose `Origin` is another address. Browsers always send it with such a request; Postman sends none and still works. The cookie gets a name that starts with `__Host-`, which a neighbour cannot set |
+| Neighbours on the same host | Addresses like `other.runasp.net` belong to strangers. `runasp.net` is not on the [public suffix list](https://publicsuffix.org/list/public_suffix_list.dat), so a browser counts them as the same site, and `SameSite=Strict` does not stop them | `refresh` and `logout` refuse a request whose `Origin` is another address. Browsers always send it with such a request; Postman sends none and still works. The cookie has a name that starts with `__Host-`, which a neighbour cannot set |
 | Injected scripts (XSS) | Pages are static | The content policy allows only our own files and known inline scripts. In a test, Chrome blocked an injected script |
 | Signing key | It is an environment variable at a shared hosting company | Make a key only for the demo. **The Board's real key must never be put there.** A real installation uses a key vault behind `ISigningService` |
 | Database password | The website needs it | A second database user with "Read+Write" only. The owner's password stays with the person who updates the tables |
-| Visitor's address | The request limits count by address | The hosting may put a proxy in front. Check the address that the API sees; if needed, set `ReverseProxy:KnownNetworks` |
+| Visitor's address | The request limits count by address | Vercel sends it, together with a secret that only the two hosts know. Without the right secret the API ignores it. Check on the first day that two visitors have separate limits |
 | Camera | `Permissions-Policy` blocks it | Allow it only when a scanner is built into the website (FR-VER-05) |
 
 ---
 
-## 8. Hosting on MonsterASP.NET
+## 8. Hosting on MonsterASP.NET and Vercel
 
-Nothing in this section was tried on the host itself. The same program was tried inside IIS Express on Windows.
+| Part | Host | Address |
+|---|---|---|
+| Pages (`web/`) | Vercel | The address that everybody uses, also in the QR codes |
+| API and nightly check | MonsterASP.NET | Known only to Vercel, the GitHub Action and Postman |
+| Database | MonsterASP.NET | Never public, except for the owner while the tables are made |
+
+Why two hosts: [ADR-0014](adr/0014-pages-on-vercel.md). Nothing in this section was tried on the hosts themselves. The program was tried inside IIS Express on Windows, and the pages with Vercel's rules on a local computer.
 
 ### 8.1 Limits of the free plan
 
 | Limit | Answer |
 |---|---|
-| Demo only, no real personal data | Made-up students, and a "Demo" banner on every page |
-| [One website, one database with 1 GB](https://www.monsterasp.net/ASP.NET-Freehosting/) | Pages, API and nightly check are one program |
+| Demo only, no real personal data | Made-up students, and a "Demo" banner on every page of the Vercel version |
+| [One website, one database with 1 GB](https://www.monsterasp.net/ASP.NET-Freehosting/) | API and nightly check are one program. The pages are on Vercel |
 | [256 MB of memory](https://help.monsterasp.net/websites/configuration/memory-limit); above it the program restarts | The trial used 95 to 123 MB, with the garbage collector for small programs (8.4) |
 | HTTPS only after a support ticket | First step. Without it, passwords travel unprotected and the browser does not keep the login cookie |
 | [Sleeps after 3 hours](https://help.monsterasp.net/websites/configuration/always-running) without visitors | The GitHub Action wakes it every night. The first visitor waits for the start; 2 to 12 seconds in the trial |
@@ -360,73 +369,71 @@ Nothing in this section was tried on the host itself. The same program was tried
 4. Switch on [remote access](https://help.monsterasp.net/databases/mssql/remote-access) for the owner of the database.
 5. Make the tables from your own computer, with the owner's connection string: the command `setup-database` of `CertVerify.Api` does it. It also makes the first accounts, from `Seed__AdminEmail` and `Seed__AdminPassword`. With `Seed__DemoPassword` it adds a demo Issuer, Approver and Auditor.
 6. Enter the settings as [environment variables](https://help.monsterasp.net/websites/configuration/environment-variables) (8.3).
-7. Publish (8.4) and open the site.
-8. Issue one certificate, scan its QR code with a phone, and run the Postman collection.
+7. Publish (8.4) and open `/health` at the address of the API.
+8. Deploy the folder `web` on Vercel, with the settings of 8.3. Then open the pages at the Vercel address.
+9. Log in to every account once and set up 2FA. Until then the password alone opens the account.
+10. Set the repository variable `API_URL` on GitHub. The nightly copy starts with it.
+11. Issue one certificate, scan its QR code with a phone, and run the Postman collection.
 
 Tried on SQL Server 2025 on a local computer: the set-up needs only the rights of the database owner, and the site then works with read and write rights.
 
 ### 8.3 Settings
+
+**On MonsterASP.NET:**
 
 | Variable | Value |
 |---|---|
 | `ConnectionStrings__CertVerify` | The second database user, not the owner |
 | `Jwt__SigningKey` | New random text, at least 32 bytes |
 | `Signing__PrivateKeyPem`, `Signing__Kid` | A P-256 key made for the demo, and its name |
-| `Verification__PublicBaseUrl` | The address of the site. It is printed in every QR code, so it must be final before the first certificate |
+| `Verification__PublicBaseUrl` | The address **on Vercel**. It is printed in every QR code, so it must be final before the first certificate |
 | `Verification__IpHashKey` | New random text |
+| `ReverseProxy__Secret` | New random text. The same value as `ORIGIN_SECRET` on Vercel |
+| `AllowedHosts` | The host name of the API |
 | `Email__Host` and the other `Email__…` | An outside mail server, for the ledger alarm |
+
+**On Vercel:**
+
+| Variable | Value |
+|---|---|
+| `API_ORIGIN` | `https://` and the host name of the API, without a slash at the end |
+| `ORIGIN_SECRET` | The same value as `ReverseProxy__Secret` |
+
+**On GitHub:** the repository variable `API_URL`, the address of the API. It is not a secret.
 
 All settings are explained in [Contributing, section 4](CONTRIBUTING.md#4-settings).
 
 ### 8.4 Publish
 
-In Git Bash:
+The API, from your own computer:
 
 ```bash
-cd web && npm ci && npx next build && cd ..
 dotnet publish src/CertVerify.Api -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -p:ServerGarbageCollection=false -o publish
-cp -r web/out/. publish/wwwroot/
 ```
 
-Then upload the folder `publish` (65 MB in the trial). `PublishReadyToRun` makes the start faster, `ServerGarbageCollection=false` keeps the memory small. Three details for IIS, tried in IIS Express:
+Then upload the folder `publish`. `PublishReadyToRun` makes the start faster, `ServerGarbageCollection=false` keeps the memory small. For IIS, these points are already in the code:
 
-- **Request limit.** Add this line in `Program.cs`, next to the limit for Kestrel. Without it, IIS accepted a request of 2 MB. An endpoint for files can still set its own, higher limit.
-
-  ```csharp
-  builder.Services.Configure<IISServerOptions>(iis => iis.MaxRequestBodySize = MaxRequestBytes);
-  ```
-
-- **Server names.** IIS adds the headers `Server` and `X-Powered-By`. This part of `web.config`, inside `<system.webServer>`, removes them:
-
-  ```xml
-  <security>
-    <requestFiltering removeServerHeader="true" />
-  </security>
-  <httpProtocol>
-    <customHeaders>
-      <remove name="X-Powered-By" />
-    </customHeaders>
-  </httpProtocol>
-  ```
-
+- **Request limit:** `Program.cs` sets it for IIS too. Without it, IIS accepted a request of 2 MB.
+- **Server names:** `src/CertVerify.Api/web.config` removes the headers `Server` and `X-Powered-By`.
 - **`PUT` and `DELETE`** reached the API in IIS Express. Some servers block them, so test "edit draft" and "delete draft" on the host.
+
+The pages: Vercel builds them from the folder `web`, with the rules in `web/vercel.json`. Each new version of the repository's `main` branch can be deployed the same way.
 
 ---
 
 ## 9. Steps
 
-The steps, their owners and their tests are in [plan.md](../plan.md). The API is finished first, because the assignment asks for it. The staff pages come after it.
-
+The steps, their owners and their tests are in [plan.md](../plan.md). 
 | Part of this document | Step in the plan |
 |---|---|
 | Section 6: SQL Server | 2, **built** |
 | Section 4: ledger comparison, trusted keys | 3, **built** |
-| Section 4: all other changes in the API; section 7 | 7 |
-| Section 8: hosting; section 5.3: the nightly copy | 8 |
-| Section 3: public pages | **Built**. The rest in 9 |
-| Section 3: staff pages | 10, **built** for the features that had a page before |
+| Section 4: all other changes in the API; section 7 | 7, **built** |
+| Section 8: hosting; section 5.3: the nightly copy | 8, prepared |
+| Section 3: public pages | 9, **built** |
+| Section 3: staff pages | 10 and 11, **built**, except bulk upload |
 
-Redis, MinIO and Seq from document 03 are not needed for one server. Issue [#29] still asks for them, so the team should change or close it.
+Redis, MinIO and Seq from document 03 are not needed for one server, so issue [#29] can be closed without them.
 
 ---
 
@@ -437,15 +444,15 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 | Requirement | It says | This plan |
 |---|---|---|
 | 2.4 | .NET 10 and C# are a course requirement | The API stays .NET 10 and C#. The pages are in TypeScript, which the assignment allows |
-| 2.2 | Blazor websites, PostgreSQL | Next.js (public part built), SQL Server |
+| 2.2 | Blazor websites, PostgreSQL | Next.js, SQL Server |
 | 2.2, 2.4 | Azure Key Vault; the key never leaves it | Demo: an environment variable with a demo key. Real use: a key vault |
-| 2.3 | Linux containers behind Nginx | Demo: IIS at MonsterASP.NET. Real use: Docker |
+| 2.3 | Linux containers behind Nginx | Demo: IIS at MonsterASP.NET, pages on Vercel. Real use: Docker |
 | 2.4 | PDFs are kept in file storage | PDFs are made on request and not kept, as today |
 | FR-LED-02 | Rights and a trigger protect the ledger | Rights and append-only ledger tables |
 | NFR-SEC-06 | Anti-forgery tokens on web forms | Not needed: no form is sent with a cookie alone |
 | NFR-PERF-01, 03 | 100 users at once; lists with 1 million records | Cannot be shown on the free plan: 1 million certificates need more than 1 GB |
 | NFR-REL-01, 02 | 99.5% availability; daily backups for 30 days | Not promised for the demo |
-| NFR-REL-03 | Health check for API, database and key store | Step 7 adds the database. The key store is still open |
+| NFR-REL-03 | Health check for API, database and key store | `/health` asks the API and the database. The key store is still open |
 | NFR-OBS-01 | Serilog with a number for each request | Not built today and not in this plan. The team decides |
 
 ---
@@ -457,13 +464,13 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 | HTTPS comes late or not at all | Ask on the first day. Nobody enters a password before it works. Second choice: Azure, which has HTTPS from the start, or the own server that pull request [#52] prepares |
 | The program needs more than 256 MB | Look at the memory after bulk upload is built, and read files in small parts. Second choice: Azure, with 1,024 MB |
 | The free plan changes or ends | Weekly export; the set-up in 8.2 works for any host with IIS and SQL Server |
-| Two websites live side by side for months | Steps 9 and 10 end with deleting the Blazor projects |
+| The secret of the two hosts is missing or different | All visitors share one request limit. Check it on the first day (section 7) |
 | Someone enters a real student | "Demo" banner, made-up start data, and one sentence in the staff login |
 | The GitHub Action stops without notice | Add the date of the last saved copy to the daily tasks in the [Runbook](RUNBOOK.md) |
 
 ---
 
-## 12. Faults found in today's code
+## 12. Faults that were found, and repaired
 
 Found while preparing this document. The numbers R-01 to R-20 are the full list in [arc42, section 11](02-arc42/11-risks-and-technical-debt.md).
 
@@ -475,7 +482,7 @@ Found while preparing this document. The numbers R-01 to R-20 are the full list 
 | R-19 | The PDF font had no Bangla letters | A certificate with a Bangla name could be issued and was then locked, but its PDF failed with error 500 | **Repaired** with [Noto Sans Bengali](https://github.com/notofonts/bengali) |
 | R-02 | The ledger hash did not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time was never found | **Repaired** |
 | R-03 | The audit log was not protected | The website's database user could change and delete its rows | **Repaired** |
-| R-18 | `/health` does not test the database | It says `Healthy` while nothing works | 7 |
+| R-18 | `/health` did not test the database | It said `Healthy` while nothing worked | **Repaired** |
 | R-15 | Four links of the staff menu led to pages that did not exist | Bulk upload, audit log, users, signing keys | **Repaired**: the Next.js menu shows only pages that exist |
 
 [#29]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/29

@@ -1,6 +1,6 @@
 # Build plan
 
-**Date:** 2026-12-22 · **Steps 1 to 5 are built** · **Setup:** decided, see [section 3](#3-decisions)
+**Date:** 2026-12-22 · **Built:** steps 1 to 5, 7 and 9 to 11 · **Open:** 6 (bulk upload), 8 (hosting), 12, 13 · **Setup:** decided, see [section 3](#3-decisions)
 
 This is the only plan of the project. It says **what to do, in which order, and who does it**. How the finished
 system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
@@ -9,13 +9,12 @@ system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
 
 - **Backend:** ASP.NET Core 10 Web API in three tiers. It exists and works; we extend it.
 - **Database:** Microsoft SQL Server 2025. Done.
-- **Hosting:** the API and the database run on MonsterASP.NET.
-- **Frontend:** Next.js, built to static files that the API serves. The public and the staff pages are
-  done; Blazor is deleted.
+- **Hosting:** the API and the database go to MonsterASP.NET, the pages to Vercel. Not online yet.
+- **Frontend:** Next.js, built to static files. The public and the staff pages are done; Blazor is deleted.
 
 **The assignment comes first.** The teacher asks for a Web API with login, DTOs, a mapper, three tiers, two models
 for each person and a Postman collection. The frontend is optional, and its public part exists already. So the API
-comes first: it is finished and online, together with the public pages, at step 8. The staff pages come after that.
+came first. What is still missing for the assignment is step 6, the two models of `tithi584`.
 
 ## 2. What the teacher asks
 
@@ -26,7 +25,7 @@ comes first: it is finished and online, together with the public pages, at step 
 | 3 | DTO and mapper | Met | Nothing |
 | 4 | 3-tier architecture | Met | Nothing |
 | 5 | At least 2 models for each person | **Partly** | Step 6 |
-| 6 | Complete Postman collection | Met | Add every new endpoint |
+| 6 | Complete Postman collection | Met | Step 6 adds its endpoints |
 | 7 | API documentation in Notion (optional) | Not started | Step 13 |
 | 8 | Frontend that uses the API (optional) | Met | Public pages: Next.js. Staff pages: Next.js too |
 
@@ -39,18 +38,21 @@ The proof for each row, with files and test results, is in
 |----------|----------|--------|
 | Which database? | SQL Server 2025, with append-only ledger tables | [ADR-0009](docs/adr/0009-use-sql-server.md) |
 | Where does it run? | API and database on MonsterASP.NET. Course demo with made-up students only | [ADR-0011](docs/adr/0011-host-demo-on-monsterasp.md) |
-| Which frontend? | Next.js as static files, served by the API | [ADR-0010](docs/adr/0010-use-nextjs-static-files.md) |
+| Which frontend? | Next.js as static files | [ADR-0010](docs/adr/0010-use-nextjs-static-files.md) |
+| Where do the pages run? | On Vercel, which passes `/api` on to MonsterASP.NET. With Docker the API still sends them | [ADR-0014](docs/adr/0014-pages-on-vercel.md) |
 | Is TypeScript allowed? | Yes. The assignment says "any frontend framework" | [Document 17](docs/17_Assignment_Requirements.md) |
 | Blockchain? | No, by the teacher's instruction. Signature and hash chain instead | [ADR-0001](docs/adr/0001-no-blockchain.md) |
+
+Two former questions are answered: the number search also asks for the registration number (Q1), and the name of the
+institute is not signed, only its number, the EIIN (Q4, risk R-12 is accepted). A name can therefore not be changed
+through the API either.
 
 Still open:
 
 | ID | Question | Who | Suggested answer | Needed for step |
 |----|----------|-----|------------------|-----------------|
-| Q1 | A certificate number alone shows name, institute and GPA, and numbers are in order. Ask for the registration number too? | Team | Yes. The QR link stays one step | 7 |
 | Q2 | Phone app in .NET MAUI, or a scan page on the website? The assignment asks for neither | Team | Scan page, if a test with three phones works | 12 |
 | Q3 | Should the pages also be in Bangla? | Team | Public pages only | 9 |
-| Q4 | The signature covers the number of the institute (EIIN), not its name (R-12). Sign the name too? | Team | No for the demo. Show the EIIN beside the name. Signing it makes the QR code longer | 3 |
 
 ## 4. Who owns which models
 
@@ -88,22 +90,22 @@ flowchart LR
     s2 --> s6["6 Bulk upload"]
     s3 -->|"6c only"| s6
     s3 --> s7["7 API ready<br/>for the internet"]
-    s4 --> s8["8 MonsterASP.NET"]
+    s4 --> s8["8 Online:<br/>MonsterASP.NET, Vercel"]
     s5 --> s8
-    s6 --> s8
     s7 --> s8
     s1 --> s9["9 Next.js public,<br/>the rest"]
-    s8 --> s10["10 Next.js staff"]
-    s9 --> s10
+    s9 --> s10["10 Next.js staff"]
     s10 --> s11["11 Search, accounts,<br/>dashboard"]
     s11 --> s12["12 Extras"]
     s12 --> s13["13 Handover"]
+    s6 --> s13
+    s8 --> s13
 ```
 
 | Part | Steps | What exists at the end |
 |------|-------|------------------------|
 | A. Safe base | 1–3 | SQL Server, with every change tested automatically |
-| B. Assignment | 4–8 | **Every required point is met. The API and the public pages are online** |
+| B. Assignment | 4–8 | **Every required point is met, and the platform is online** |
 | C. Frontend | 9–10 | All pages in Next.js; Blazor is gone |
 | D. Complete | 11–13 | The remaining stories, guides and handover |
 
@@ -111,9 +113,7 @@ flowchart LR
 The rules, DTOs and unit tests of steps 4 to 6 need no database, so they can start today. Steps 2 to 6 change the
 database: merge one at a time, and create the later migration again instead of merging it by hand.
 
-Step 9 is small and needs only step 1, so it can be done at any time.
-
-**If time runs out:** stop after step 8. The assignment is then complete.
+**If time runs out:** finish steps 6 and 8. The assignment is then complete.
 
 ---
 
@@ -126,8 +126,8 @@ Step 9 is small and needs only step 1, so it can be done at any time.
 - [x] A new test: no endpoint uses `CertVerify.Infrastructure`. Today that rule for tier 1 is kept, but not tested.
 - [x] The same for `web/`: `npm ci`, type check, build, browser tests and `npm audit`, with Node.js 24.
 - [x] `.gitignore`: add `.env*` with the exception `!.env.example`.
-- [ ] Decide what happens with the open pull requests, see [section 7](#7-open-pull-requests). Close #29: Docker Compose
-      exists, and Redis, MinIO and Seq are not needed.
+- [ ] Decide what happens with the open pull requests, see [section 7](#7-open-pull-requests).
+- [x] Close #29: Docker Compose exists, and Redis, MinIO and Seq are not needed.
 
 **Done when:** a pull request with a broken test is red.
 
@@ -146,7 +146,7 @@ Step 9 is small and needs only step 1, so it can be done at any time.
 - [x] **Docker:** SQL Server in `deploy/docker-compose.yml`; change `create-app-user.sh` and `setup.sh`. `setup.sh`
       makes demo accounts only when asked (R-13).
 - [x] **Backup:** `backup.sh`, `restore.sh` and `BackupRestoreTests` work with SQL Server. An export through `sqlpackage` is only for MonsterASP.NET (step 8).
-- [ ] **Documents** (all done, except arc42, C4 and the RTM): README ("Run locally"), CONTRIBUTING, RUNBOOK, the ERD, documents 03, 10
+- [x] **Documents:** README ("Run locally"), CONTRIBUTING, RUNBOOK, the ERD, documents 03, 10
       and 12, arc42, C4 and the [RTM](docs/05-rtm/README.md).
 
 **Tried on 2026-12-22:** the SQL Server 2025 container also starts on a Mac with an Apple chip (with
@@ -169,7 +169,7 @@ step 2 and create the development databases again.
       proves that a row cannot be changed or deleted. Closes R-03 and R-11.
 - [x] **3c Keys** (`sumaiya-akter-roshni`): trust a key only when its fingerprint is in the setting
       `Signing:TrustedFingerprints`, outside the database. Closes R-01.
-- [ ] **3d Institute name** (Q4): sign it too, or write in arc42 that the team accepts R-12.
+- [x] **3d Institute name** (Q4): not signed. R-12 is accepted in arc42.
 
 **Tests first:** change each ledger column in turn → "broken" (unit test); add a new key and a certificate signed with
 it → **Tampered**; set a revoked certificate back to Issued → the public check still finds it.
@@ -234,51 +234,55 @@ missing; the approval entries name the Approver, not the system.
 **Suggested owner:** `sumaiya-akter-roshni` · **Design:** [document 15, section
 4](docs/15_Three_Tier_Architecture_Plan.md#4-tiers-1-and-2-changes-in-the-api)
 
-Today Nginx hides the staff endpoints. On MonsterASP.NET everyone can reach them, so this step is not optional.
+With Docker, Nginx hides the staff endpoints. On MonsterASP.NET everyone can reach them, so this step is not optional.
 
-- [ ] A removed user or role loses access at once, not after 15 minutes (R-08). A used 2FA code does not work twice
-      (R-10).
-- [ ] `refresh` and `logout` refuse a request that a browser sends from another website: the `Origin` header is there
-      and is not our address. Requests without that header still work, because Postman and today's Blazor staff site
-      send none. Both endpoints get their own request limit.
-- [ ] The number search asks for a second detail, if Q1 is "yes" (R-09). Change `web/components/verify-forms.tsx`
-      and the Postman requests in the same pull request.
-- [ ] The nightly check runs inside the API, because the host allows one program. Then delete `CertVerify.Worker` and
-      its Docker service, or the check would run twice.
-- [ ] The Board's public keys are published at `/.well-known/certificate-keys` (FR-29, a "Must" in the SRS). Add this
-      address to `NotPages` in `StaticSite.cs`. Otherwise the "Page not found" page answers instead. Most tests
-      run without the pages and would not notice, so test it with them, as `StaticSiteTests` does.
-- [ ] `/health` also asks the database. The PDF prints Bangla names already (R-18, R-19).
-- [ ] The end of the ledger is published at a public address ([ADR-0012](docs/adr/0012-publish-ledger-head.md)).
+- [x] A removed user or role loses access at once, not after 15 minutes (R-08). A used 2FA code does not work twice
+      (R-10). Wrong passwords that arrive at the same moment are all counted.
+- [x] `refresh` and `logout` refuse a request that a browser sends from another website. Requests without an `Origin`
+      header still work, because Postman sends none. Both endpoints have their own request limit.
+- [x] The number search asks for the registration number too (Q1, R-09).
+- [x] The nightly check runs inside the API. `CertVerify.Worker` is deleted.
+- [x] The Board's public keys are published at `/.well-known/certificate-keys` (FR-29).
+- [x] `/health` also asks the database. The PDF prints Bangla names (R-18, R-19).
+- [x] The end of the ledger is published at a public address ([ADR-0012](docs/adr/0012-publish-ledger-head.md)).
 - [ ] The first-login gap: until 2FA is set up, the password alone is enough. Log in to every account once, before
-      the address is shared.
+      the address is shared. This belongs to step 8.
 
 **Tests first:** switch a user off → the next request is `401`; the same code twice → refused; stop the database →
 `/health` fails.
 **Done when:** the [security checklist](docs/09_Security_Checklist.md) is done again for this setup.
 **Depends on:** 3.
 
-### Step 8: Put the API on MonsterASP.NET
+### Step 8: Put it online: MonsterASP.NET and Vercel
 
 **Suggested owner:** `ALPHAMAN-0` · **Design:** [document 15, section
-8](docs/15_Three_Tier_Architecture_Plan.md#8-hosting-on-monsteraspnet)
+8](docs/15_Three_Tier_Architecture_Plan.md#8-hosting-on-monsteraspnet-and-vercel)
+
+Prepared and tried on a local computer:
+
+- [x] `web/vercel.json`: Vercel sends the pages, with a "Demo" banner, and passes `/api` on to the API.
+- [x] The API trusts the visitor's address from Vercel only together with a shared secret.
+- [x] `web.config` for the Windows server.
+- [x] A GitHub Action wakes the site every night and saves the end of the ledger. It starts when the repository
+      variable `API_URL` is set.
+
+Still to do, with the accounts of the owner:
 
 - [ ] Create the website and the SQL Server database. **Ask for HTTPS on the first day:** it needs a support ticket,
       and nobody may log in before it works.
 - [ ] Two database users: the owner makes the tables from your computer, the website uses one that can only read and
       write.
-- [ ] Build `web/` and copy the pages into the published API, with a "Demo" banner on every page.
-- [ ] Settings as environment variables on the host, never in the repository. A signing key made only for the demo.
-- [ ] A GitHub Action wakes the site every night and saves the end of the ledger.
+- [ ] Settings as environment variables on both hosts, never in the repository. A signing key made only for the demo.
+- [ ] Log in to every account once, so that 2FA is set up before the address is shared.
 - [ ] Export the database before every update and once a week. The free plan makes no backups.
 
-**Done when:** the whole Postman collection, with the new features of steps 4 to 6, passes against the public address,
-and a phone shows Authentic for a printed QR code.
-**Depends on:** 4, 5, 6 and 7. Create the website and ask for HTTPS earlier, because the answer takes time.
+**Done when:** the whole Postman collection passes against the public address, a person can log in on the Vercel
+address and stays logged in after a reload, and a phone shows Authentic for a printed QR code.
+**Depends on:** 7. The rest can be online before step 6 is finished.
 
-Swagger is off on a real host, so show the staff part with Postman, or with the Blazor staff site on your own computer.
+Swagger is off on a real host, so show the staff part with the pages or with Postman.
 
-> **Checkpoint: every required point of the assignment is now met.**
+> **Checkpoint: with step 6, every required point of the assignment is met.**
 
 ### Step 9: Next.js public pages
 
@@ -288,12 +292,11 @@ Swagger is off on a real host, so show the staff part with Postman, or with the 
 **Done in #56:** `web/` with the check by number and by exam, the page behind the QR code, and the API that sends the
 pages. The page sends the whole QR link, so a changed QR code shows Tampered (closes R-16). 11 browser tests.
 
-Still to do:
-
-- [ ] Home page: introduction, "How it works" and a link to the staff login (FR-28). Use the texts of #53 and #54.
-- [x] Delete the old Blazor `PublicPortal` and its tests. Nothing uses it any more.
-- [ ] The OpenAPI description also lists the error answers, so the pages can rely on them (R-14).
-- [ ] Try the pages in Edge, Firefox and Safari. Until now they were only tried in Chrome.
+- [x] Home page: introduction, "How it works" and a link to the staff login (FR-28).
+- [x] Delete the old Blazor `PublicPortal` and its tests.
+- [x] The OpenAPI description also lists the error answers (R-14).
+- [x] The pages are tested in Chromium, Firefox and WebKit, the engine of Safari, on every pull request.
+- [ ] Try them by hand on a real iPhone and a real Android phone.
 
 **Done when:** FR-28 is Implemented in the RTM, and `PublicPortal` is gone.
 **Depends on:** 1.
@@ -304,20 +307,20 @@ Each person builds the pages for their own models.
 
 - [x] Login with 2FA. The access token stays in memory only, and only one tab renews it at a time.
 - [x] `sumaiya-akter-roshni`: list, new draft, details, approval queue, ledger panel.
-- [ ] `ALPHAMAN-0`: revoke with confirmation, audit log with filters and export, history.
+- [x] `ALPHAMAN-0`: revoke with confirmation, audit log with filters and export, history.
 - [ ] `tithi584`: upload, preview, import, batch approval.
 - [x] The menu shows only pages that exist (R-15).
 - [x] Delete `AdminPortal` and `CertVerify.Portals.Tests`, also from `deploy/`, after browser tests cover the same cases.
 
 **Done when:** no `.razor` file is left, and Playwright can log in, create, approve, verify and revoke.
-**Depends on:** 8 and 9.
+**Depends on:** 9.
 
 ### Step 11: Remaining features
 
-- [ ] Search and filters for certificates (#8).
-- [ ] Staff accounts by invitation (#1). The last Super Admin cannot be removed.
-- [ ] Dashboard with counts (#27).
-- [ ] Pages for exams and institutions. Today a new exam year needs SQL (R-13).
+- [x] Search and filters for certificates (#8).
+- [x] Staff accounts by invitation (#1). The last Super Admin cannot be removed.
+- [x] Dashboard with counts (#27).
+- [x] Pages for exams and institutions. Nobody needs SQL for a new exam year (R-13).
 
 **Done when:** FR-01, FR-08, FR-27 and FR-28 are Implemented in the RTM, and nobody needs SQL for daily work.
 **Depends on:** 10.
@@ -360,19 +363,21 @@ squash merge. Each person commits their own models from their own account, so th
 
 ## 7. Open pull requests
 
-Checked on 2026-12-22. #55 (3-tier plan) and #56 (Next.js public site) are merged.
+Checked on 2026-12-22.
 
 | Pull request | What it is | Suggestion |
 |--------------|------------|------------|
-| #53, #54 Blazor pages | New pages in the old public portal, which is replaced by `web/` | Do not merge. Write the pages again in `web/` in step 9, with the same texts and layout |
-| #46 Test data generator | Makes CSV and Excel files | Merge. Step 6 needs it |
-| #52 HTTPS for an own server | For the Docker setup | Useful for a real installation, not for MonsterASP.NET |
+| #63 SQL Server, revocation, audit log; #64 forms before the page is ready | Both are part of #65 | Close them when #65 is merged |
+| #59 bulk upload template, #46 test data generator | Parts of step 6 | Merge. Step 6 needs them |
+| #61 Merkle root calculator | Part of #26 in step 12 | Merge |
+| #53, #54 Blazor pages | New pages in the old public portal, which is deleted | Close. The same content is in `web/` |
+| #52 HTTPS for an own server | For the Docker setup | Useful for a real installation, not for this demo |
 
 ## 8. Main risks
 
 | Risk | What we do |
 |------|------------|
-| All merged program code is from one person, but the teacher wants two models from each | Steps 4 to 6 come before hosting and frontend |
+| The teacher wants two models from each person, and those of `tithi584` have no feature yet | Step 6 is the most important open step |
 | HTTPS on the free plan comes late | Ask on the first day of step 8. Second choice: Azure's free services |
 | The program needs more than 256 MB | Measure after step 6. Second choice: Azure |
 | The free host is stopped or changed | Weekly export; the setup steps work on any host with IIS and SQL Server |

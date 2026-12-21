@@ -5,17 +5,17 @@ Who uses the platform and which outside systems it needs. For everyone.
 ```mermaid
 flowchart TB
     issuer(["<b>Issuer</b><br/>[Person]<br/>Board staff who create drafts"])
-    approver(["<b>Approver</b><br/>[Person]<br/>Board staff who check and issue"])
-    auditor(["<b>Auditor</b><br/>[Person]<br/>Reads certificates and ledger health"])
+    approver(["<b>Approver</b><br/>[Person]<br/>Board staff who check, issue and revoke"])
+    auditor(["<b>Auditor</b><br/>[Person]<br/>Reads the audit log and ledger health"])
     admin(["<b>Super Admin</b><br/>[Person]<br/>Board IT officer"])
     verifier(["<b>Verifier</b><br/>[Person]<br/>Employer, university or anyone"])
     platform["<b>Certificate Verification Platform</b><br/>[Software System]<br/>Issues signed certificates and verifies them"]
     mail["<b>Email Service</b><br/>[External System]<br/>SMTP server that delivers alerts"]
 
     issuer -->|"Creates and submits drafts using<br/>[HTTPS]"| platform
-    approver -->|"Approves or rejects using<br/>[HTTPS]"| platform
-    auditor -->|"Reads records using<br/>[HTTPS]"| platform
-    admin -->|"Checks the ledger using<br/>[HTTPS]"| platform
+    approver -->|"Approves, rejects or revokes using<br/>[HTTPS]"| platform
+    auditor -->|"Reads the audit log using<br/>[HTTPS]"| platform
+    admin -->|"Manages accounts and checks the ledger using<br/>[HTTPS]"| platform
     verifier -->|"Verifies a certificate using<br/>[HTTPS]"| platform
     platform -->|"Sends ledger alerts using<br/>[SMTP with TLS]"| mail
 
@@ -34,11 +34,11 @@ flowchart TB
 | Element | Type | Technology | Responsibility |
 |---------|------|------------|----------------|
 | Issuer | Person | Browser | Creates, edits, submits drafts; downloads the QR and PDF |
-| Approver | Person | Browser | Approves or rejects drafts made by someone else |
-| Auditor | Person | Browser | Reads certificates and ledger health |
-| Super Admin | Person | Browser | Has every staff permission; runs the ledger check |
+| Approver | Person | Browser | Approves or rejects drafts made by someone else; revokes issued certificates |
+| Auditor | Person | Browser | Reads the audit log, exports it, and reads ledger health |
+| Super Admin | Person | Browser | Has every staff permission; manages staff accounts, exams and institutes; runs the ledger check |
 | Verifier | Person | Browser | Checks a certificate without logging in |
-| Certificate Verification Platform | Software System | ASP.NET Core 10, Next.js, Blazor, PostgreSQL | Issues signed certificates and verifies them |
+| Certificate Verification Platform | Software System | ASP.NET Core 10, Next.js, SQL Server 2025 | Issues signed certificates and verifies them |
 | Email Service | External System | SMTP | Delivers ledger alerts to active Super Admins |
 
 The certificate holder (student) does not use the system. The holder receives the digital

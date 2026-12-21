@@ -10,11 +10,11 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 | What does the teacher ask for, and is it done? | [17 Assignment requirements](17_Assignment_Requirements.md) |
 | What do we do next, and who does it? | [plan.md](../plan.md) |
 | How does the system work **today**? | [03 System architecture](03_System_Architecture.md) and the [code maps](CODEMAPS/architecture.md) |
-| How will the **finished** system work? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
+| How does it fit together, and how is it hosted? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
 | Why was it decided this way? | [Decision records](adr/README.md) |
 | How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
 
-**Today and finished are different.** Today the platform runs with Docker; finished means MonsterASP.NET. SQL Server and Next.js are already in place. Each page says which one it describes.
+**Two ways to run it.** With Docker everything runs on one computer or server; this works today. The course demo is prepared for MonsterASP.NET (API and database) and Vercel (pages), but it is not online yet. Each page says which one it describes.
 
 ## The five pillars
 
@@ -55,3 +55,4 @@ For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the s
 | 2026-12-21 | `4aec440` | Whole repository |
 | 2026-12-21 | `e35dbdd` | Deployment, backup, first accounts, API description, test count |
 | 2026-12-22 | `1daa6b2` | Two sets of documents merged into one; decisions, assignment requirements and plan; Next.js public site |
+| 2026-12-22 | `3e464ec` | All documents checked again: SQL Server, staff administration, revocation, audit log, Vercel |

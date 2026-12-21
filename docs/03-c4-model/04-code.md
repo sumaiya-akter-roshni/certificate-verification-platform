@@ -77,9 +77,9 @@ classDiagram
 | Certificate | Entity | C# class, table `Certificates` | One student's result in one exam, with its signature |
 | Exam, Institution | Entity | C# class | Master data |
 | SigningKey | Entity | C# class | A public key and its state; never the private key |
-| LedgerEntry | Entity | C# class, append-only table | One link of the hash chain |
-| Revocation | Entity | C# class | Who revoked, when and why. The table exists; no code writes it yet |
-| BulkUpload, BulkUploadRowError | Entity | C# class | Upload progress. The tables exist; no code uses them yet |
+| LedgerEntry | Entity | C# class, SQL Server ledger table (append-only) | One link of the hash chain |
+| Revocation | Entity | C# class | Who revoked, when and why. Written by the revoke use case; at most one for each certificate |
+| BulkUpload, BulkUploadRowError | Entity | C# class | Upload progress. The tables exist; bulk upload is not built, so no code uses them yet |
 | VerificationLog | Entity | C# class | One public check, with a keyed hash of the IP |
 
 `LedgerCheck`, `DailyMerkleRoot`, `AuditLog` and `CertificateNumberCounter` have no foreign key to a

@@ -8,9 +8,9 @@ commit `39b5265` on 2026-12-22. **FR-01 to FR-27 have the same number as the use
 issue** (FR-06 = US-06 = issue #6). FR-28 and later have no user story. The SRS IDs are in the Source
 column. A test path means that the test exists and covers the row.
 
-Test results on this commit: 415 .NET tests passed (Domain 23, Verification 17, Application 45,
-Infrastructure 55, Api 275), 60 browser tests passed (Chromium), and the Postman collection (75 requests,
-114 assertions) had 0 failures.
+Test results on this commit: 425 .NET tests passed (Domain 23, Verification 17, Application 45,
+Infrastructure 55, Api 285), 65 browser tests passed (Chromium, Firefox, WebKit), and the Postman collection
+(75 requests sent, 114 assertions) had 0 failures.
 
 **Status legend:** `Implemented` (code exists and does what the requirement says) ·
 `Partial` (some of it exists) · `Not implemented` (stated but missing in code) ·
@@ -88,10 +88,10 @@ This matrix follows the SRS. Two other pages answer the same question from anoth
 
 - **Not implemented, Must in the SRS:** FR-11, FR-12, FR-13 (bulk upload), FR-19, FR-20 (mobile app).
 - **Not implemented, Should or Could:** FR-14 (Should), FR-25 (Should), FR-21 (Could). NFR-10 and NFR-12 have no priority in the SRS.
-- **Partial:** FR-08 (the API filters by year, but the staff list page has no year box), FR-26 (the public ledger head and entries exist; there is no root for each day, and the nightly copy from ADR-0012 is not in the repository), NFR-11 (the backup is not scheduled by the code, and `/health` does not check the signing key).
+- **Partial:** FR-08 (the API filters by year, but the staff list page has no year box), FR-26 (the public ledger head and entries exist; there is no root for each day, and the nightly copy of ADR-0012 starts only when the site is online), NFR-11 (the backup is not scheduled by the code, and `/health` does not check the signing key).
 - **Different from the SRS wording:** FR-16 finds a certificate by number only together with its registration number (fix R-09 in [arc42 §11](../02-arc42/11-risks-and-technical-debt.md)).
 - **Not a code point:** NFR-08 needs a GitHub branch rule that requires green checks. That is a repository setting and cannot be seen in the code.
 - **Unverified:** NFR-07 needs a load test.
 - **Implemented without an automated test:** NFR-03.
-- **Notes:** no staff email is sent. An invitation is handed over by hand and is valid for 3 days. Bulk upload, the mobile app, key rotation and the daily roots page are not built.
+- **Notes:** the API already accepts a QR payload from a mobile channel (`VerifyQrTests`), but no app sends it yet, so FR-19 stays Not implemented. No staff email is sent. An invitation is handed over by hand and is valid for 3 days. Bulk upload, the mobile app, key rotation and the daily roots page are not built.
 - **Missing from the SRS but needed:** user guides, and the proposal's rules for making a QR again and showing a certificate image.

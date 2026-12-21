@@ -4,15 +4,14 @@ const PORT = 4173;
 
 /**
  * Checks the built pages ("npm run build" first) in the Chrome of this computer. The API's answers are made up.
- * With ALL_BROWSERS=1 also in Firefox and WebKit, the engine of Safari: "npx playwright install firefox webkit" first.
+ * With ALL_BROWSERS=1 in Playwright's own Chromium, Firefox and WebKit (the engine of Safari): "npx playwright install" first.
  */
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
   use: { baseURL: `http://localhost:${PORT}` },
-  projects: [
-    { name: "chrome", use: { channel: "chrome" } },
-    ...(process.env.ALL_BROWSERS ? (["firefox", "webkit"] as const).map((browserName) => ({ name: browserName, use: { browserName } })) : []),
-  ],
+  projects: process.env.ALL_BROWSERS
+    ? (["chromium", "firefox", "webkit"] as const).map((browserName) => ({ name: browserName, use: { browserName } }))
+    : [{ name: "chrome", use: { channel: "chrome" } }],
   webServer: { command: `node tests/serve.mjs ${PORT}`, url: `http://localhost:${PORT}` },
 });

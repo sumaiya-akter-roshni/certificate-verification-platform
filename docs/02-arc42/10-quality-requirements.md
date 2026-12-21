@@ -39,7 +39,7 @@ NFR IDs are in the [RTM](../05-rtm/README.md#non-functional-requirements), FR ID
 | QS-3 | Security | Anyone calls a public endpoint; the answer holds public fields only | No private field in any public answer | NFR-05 |
 | QS-4 | Security | One visitor sends many verifications; the API slows them down | 30 a minute per IP, then `429` | NFR-06 |
 | QS-5 | Performance efficiency | 100 people verify at the same time; each gets an answer | Under 500 ms at the 95th percentile; not measured yet | NFR-07 |
-| QS-6 | Usability | A Verifier on a phone sees the result; it uses colour, icon and text | At most 3 steps, 360 px width; the width is tested for the public pages | NFR-09 |
+| QS-6 | Usability | A Verifier on a phone sees the result; it uses colour, icon and text | At most 3 steps, 360 px width; the width is tested for the public and the staff pages | NFR-09 |
 | QS-7 | Maintainability | A developer adds a wrong project reference; a test fails | Layer dependency tests in four projects | NFR-08 |
 | QS-8 | Reliability | The signer does not answer during approval; nothing is half-issued | `503`, no number used, status still pending | FR-06 |
 

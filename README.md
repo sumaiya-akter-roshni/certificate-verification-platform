@@ -19,9 +19,9 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 |---|---|
 | API | ASP.NET Core 10, Clean Architecture |
 | Database | SQL Server 2025 with append-only ledger tables, EF Core 10 |
-| Public site and admin portal | Next.js, TypeScript, Tailwind CSS; static files that the API sends |
+| Public site and admin portal | Next.js, TypeScript, Tailwind CSS; static files, sent by the API or by Vercel |
 | Auth | ASP.NET Core Identity, JWT, 2FA |
-| Nightly ledger check | .NET `BackgroundService` in `CertVerify.Worker` |
+| Nightly ledger check | .NET `BackgroundService` inside the API |
 | Rate limiting | ASP.NET Core rate limiter, in memory |
 | PDF and QR code | QuestPDF, QRCoder |
 | Tests | xUnit, Testcontainers, Playwright |
@@ -159,14 +159,7 @@ The public site is http://localhost:7171 (a QR link opens http://localhost:7171/
 
 Swagger opens at http://localhost:5283/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
 
-The worker checks the whole ledger every night at 02:00 Dhaka time, or at start-up if a night was missed. It needs only the connection string. If the ledger is broken, it emails every active Super Admin; without `Email:Host` it only writes a critical log:
-
-```bash
-dotnet user-secrets set "ConnectionStrings:CertVerify" "<the same connection string>" --project src/CertVerify.Worker
-dotnet run --project src/CertVerify.Worker
-```
-
-Email settings, for both the API ("Check now") and the worker: `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
+The API checks the whole ledger every night at 02:00 Dhaka time, or at start-up if a night was missed. If the ledger is broken, it emails every active Super Admin; without `Email:Host` it only writes a critical log. The settings are `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
 
 Nginx passes each visitor's IP to the API in `X-Forwarded-For`. The API believes that header only from known proxies (loopback by default); add the network of Nginx to `ReverseProxy:KnownNetworks` (for example `172.18.0.0/16`).
 
@@ -182,7 +175,7 @@ The migration also creates the `certverify_app` database role. It can read and a
 
 | Folder | Holds |
 |---|---|
-| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults, Api and Worker |
+| `src/` | Domain, Application, Infrastructure, Verification, WebDefaults and Api |
 | `web/` | The public site and the admin portal in Next.js |
 | `tests/` | One test project per layer, plus API integration tests |
 | `deploy/` | Docker Compose files, Nginx, first set-up, database backup and restore |
@@ -192,8 +185,8 @@ The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI 
 
 ## Status
 
-The main path works from start to end: log in with 2FA, create a draft, approve and sign it, download the PDF and QR code, verify it in public, and check the ledger every night. 11 of the 27 user stories are done.
+Built and tested: log in with 2FA, staff accounts by invitation, drafts, approval with signature, PDF and QR code, search, revoking with history, the audit log, the public check, and the nightly check of the ledger.
 
-Still open: revoking, search, bulk upload, staff accounts, the audit log page and the mobile app. [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
+Not built yet: bulk upload, the mobile app, changing the signing key and the public page with one ledger value for each day. The platform is not online yet; it is prepared for MonsterASP.NET (API and database) and Vercel (pages). [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
 
 Work is tracked on the [project board](https://github.com/users/sumaiya-akter-roshni/projects/1): 27 user stories and 4 setup tasks, split into 6 sprints. Each user story is an [issue](../../issues) with the same number (US-06 is issue #6).

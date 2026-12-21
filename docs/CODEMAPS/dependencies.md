@@ -1,4 +1,4 @@
-<!-- Generated: 2026-12-21 | Files scanned: 27 | Token estimate: ~600 -->
+<!-- Last updated: 2026-12-22, commit 39b5265 -->
 
 # Dependencies codemap
 
@@ -9,7 +9,7 @@
 | SQL Server 2025 | all data | `ConnectionStrings:CertVerify` | the API does not start |
 | SMTP server | email when the ledger check fails | `Email:*` | email is off, a warning is logged |
 
-Nothing else: no cloud storage, cache, queue, outside login or payment. The signing key is a PEM in `Signing:PrivateKeyPem`, not in a key vault.
+Nothing else: no cloud storage, cache, queue, outside login or payment. The signing key is a PEM in `Signing:PrivateKeyPem`, not in a key vault. The Vercel settings for the pages (`web/vercel.json`) are prepared; nothing is deployed there.
 
 ## Packages that shape the code
 
@@ -19,14 +19,19 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | 10.0.16 | Infrastructure | accounts, lockout, 2FA |
 | `Microsoft.IdentityModel.JsonWebTokens` | 8.19.2 | Infrastructure | login tokens |
 | `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.16 | Api | checks the access token |
+| `Microsoft.AspNetCore.OpenApi` | 10.0.12 | Api | the OpenAPI page in Development |
 | `QuestPDF` | 2026.9.2 | Infrastructure | certificate PDF |
 | `QRCoder` | 1.9.0 | Infrastructure | QR images |
-| `qrcode.react` | see `web/package.json` | web | QR code for the authenticator app |
 | `MailKit` | 5.1.1 | Infrastructure | email |
 | `AutoMapper` | 16.3.0 | Application | entity to DTO |
 | `FluentValidation` | 12.2.0 | Application | input rules |
 | `Swashbuckle.AspNetCore.SwaggerUI` | 11.0.1 | Api | `/swagger` in Development |
-| `Testcontainers.MsSql` | 4.17.0 | two test projects | real database in tests, needs Docker |
+| `next` | ^16.5.3 | web | the staff and public pages, built to static files |
+| `react` | ^19.3.1 | web | page components |
+| `tailwindcss` | ^4.3.5 | web | styles in `web/app/globals.css` |
+| `qrcode.react` | ^4.2.0 | web | QR code for the authenticator app |
+| `@playwright/test` | ^1.66.1 | web | browser tests |
+| `Testcontainers.MsSql` | 4.17.0 | two test projects | real SQL Server in tests, needs Docker |
 | `xunit` | 2.9.3 | all test projects | tests |
 
 `Domain` and `Verification` use no package at all. Keep it that way: the mobile app will share `Verification`.
@@ -40,8 +45,8 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 ## Tools and images
 
 - SDK 10.0.100 or a later 10.0 feature version (`global.json`), `dotnet-ef` 10.0.16 (`dotnet-tools.json`)
-- `deploy/Dockerfile`: `dotnet/sdk:10.0` builds, `dotnet/aspnet:10.0` runs
-- `deploy/docker-compose.yml`: `mcr.microsoft.com/mssql/server:2025-latest`, `nginx:1.28-alpine`. `deploy/setup.yml`: `alpine:3.22`
-- Websites: Bootstrap 5.3.3, stored in the repository
+- `deploy/Dockerfile`: `node:24-alpine` builds the pages, `mcr.microsoft.com/dotnet/sdk:10.0` builds the API, `mcr.microsoft.com/dotnet/aspnet:10.0` runs it
+- `deploy/docker-compose.yml`: `mcr.microsoft.com/mssql/server:2025-latest` (database and backup), `nginx:1.28-alpine`. `deploy/setup.yml`: `alpine:3.22`
+- Node.js 24 for `web/` (`npm ci`, `npm run build`, `npm run typecheck`, `npm test`)
 
 Which project references which: [architecture](architecture.md)
