@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** bulk upload and the mobile app. "Before" and "replaces" below mean the system before these changes.
+**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** bulk upload (only its template is built) and the mobile app. "Before" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 

@@ -61,10 +61,18 @@ public class UploadTemplateTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.All(rows.Skip(1), row => Assert.True(row.Length == 2 && row.All(cell => cell.Length > 0), $"Row {string.Join(" | ", row)} is not filled in."));
     }
 
+    [Fact]
+    public async Task A_Super_Admin_may_download_it_too()
+    {
+        var (superAdmin, _) = await api.SignedInAsync(StaffRoles.SuperAdmin);
+
+        Assert.Equal(HttpStatusCode.OK, (await superAdmin.GetAsync(Template)).StatusCode);
+    }
+
     [Theory]
     [InlineData(StaffRoles.Approver)]
     [InlineData(StaffRoles.Auditor)]
-    public async Task Only_an_Issuer_may_download_it(string role)
+    public async Task Other_roles_may_not_download_it(string role)
     {
         var (other, _) = await api.SignedInAsync(role);
 

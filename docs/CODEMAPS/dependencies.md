@@ -33,6 +33,7 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 | `@playwright/test` | ^1.66.1 | web | browser tests |
 | `Testcontainers.MsSql` | 4.17.0 | two test projects | real SQL Server in tests, needs Docker |
 | `xunit` | 2.9.3 | all test projects | tests |
+| `Bogus`, `ClosedXML`, `CsvHelper` | 35.6.5, 0.105.1, 34.1.0 | `tools/CertVerify.Tools.TestData` only | made-up students and the upload test files in `testdata/`. MIT, MIT, MS-PL or Apache-2.0. Not part of the API |
 
 `Domain` and `Verification` use no package at all. Keep it that way: the mobile app will share `Verification`.
 

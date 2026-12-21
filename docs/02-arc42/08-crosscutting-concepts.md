@@ -116,8 +116,8 @@ Unit tests cover the Domain, Application and Verification projects. Database and
 a real SQL Server in Docker (Testcontainers). Browser tests (Playwright, in Chromium, Firefox and WebKit on GitHub) run the staff and
 public pages with made-up API answers. CI fails when less than 80 % of the lines are tested. There are
 no load tests yet.
-Results on 22 December 2026: 435 .NET tests passed (Domain 23, Verification 17, Application 48,
-Infrastructure 56, Api 291), 69 browser tests passed, and the Postman collection (75 requests, 114
+Results on 22 December 2026: 458 .NET tests passed (Domain 23, Verification 17, Application 52,
+Infrastructure 56, Api 297, test data tool 13), 71 browser tests passed, and the Postman collection (76 requests, 116
 assertions) had 0 failures.
 Source: `tests/`, `web/tests/`, `.github/workflows/checks.yml`.
 

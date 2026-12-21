@@ -240,6 +240,20 @@ One answer with the state of the system:
 }
 ```
 
+### 2.8 Bulk upload (`/api/v1/bulk-uploads`)
+
+| Method | Path | Role | What it does |
+|---|---|---|---|
+| GET | `/bulk-uploads/template` | I, SA | The Excel template, `certificate-upload-template.xlsx`. |
+
+The template has three sheets. **Certificates** has only the headings: it is the sheet to fill in, and an upload reads only the first sheet. **Example** has the headings and one filled-in row. **Help** says what to enter in each column. The columns, in this order:
+
+`ExamType`, `ExamYear`, `EIIN`, `RollNo`, `RegistrationNo`, `StudentGroup`, `GPA`, `StudentName`, `FatherName`, `MotherName`, `DateOfBirth`
+
+The names are kept in one place, `UploadColumns` in the Application layer, so the template, the test files in `testdata/` and the upload all use the same list. `EIIN`, `RollNo`, `RegistrationNo` and `DateOfBirth` are text cells, so Excel keeps leading zeros and long numbers as typed.
+
+On the staff pages, an Issuer finds the button **Download the upload template** on the certificate list. Uploading a file, the preview, the import and the approval of a whole batch are not built yet (section 7).
+
 ---
 
 ## 3. Public endpoints (no login)
@@ -414,7 +428,7 @@ These were in the first design. They are **not in the code**: no route exists, s
 
 | Planned | Was in the first design as | Status |
 |---|---|---|
-| Bulk upload of Excel or CSV files: template, upload, status, errors, import, approve | `/bulk-uploads…` (section 2.5 of the first design) | *(planned)*. Not built. |
+| Bulk upload of Excel or CSV files: upload, status, errors, import, approve | `/bulk-uploads…` (section 2.5 of the first design) | *(planned)*. Not built. The template download is built (section 2.8). |
 | Signing keys list and key rotation | `GET /signing-keys`, `POST /signing-keys/rotate` | *(planned)*. Not built. The key is changed by hand (runbook, section 6). |
 | Forgot password and reset | `POST /auth/password/forgot`, `/auth/password/reset` | *(planned)*. Not built. A lost phone needs a new invitation. |
 | Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |
