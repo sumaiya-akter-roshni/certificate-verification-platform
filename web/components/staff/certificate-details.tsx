@@ -21,7 +21,7 @@ export function CertificateDetails({ certificate: c }: { certificate: Certificat
   return (
     <dl className="max-w-3xl">
       {rows.map(([label, value]) => (
-        <div key={label} className="grid gap-x-4 border-b border-slate-200 py-2 sm:grid-cols-[12rem_1fr]">
+        <div key={label} className="grid gap-x-4 border-b border-line py-2 sm:grid-cols-[12rem_1fr]">
           <dt className="font-semibold">{label}</dt>
           <dd className="break-words">{value}</dd>
         </div>

@@ -84,12 +84,12 @@ export function LoginForm() {
   };
 
   return (
-    <section aria-labelledby="login-title" className="w-full max-w-md rounded-xl border border-slate-300 bg-white p-6">
+    <section aria-labelledby="login-title" className="card w-full max-w-md p-6 shadow-[0_18px_40px_-28px_rgb(19_32_30/0.4)] sm:p-8">
       {error && <Message kind="error">{error}</Message>}
 
       {!step && (
         <>
-          <h1 id="login-title" className="mb-4 text-xl font-semibold">DEB Staff sign in</h1>
+          <h1 id="login-title" className="mb-4 text-3xl">DEB Staff sign in</h1>
           <form key="password" method="post" onSubmit={run(submitPassword)} className="space-y-4">
             <Field id="email" label="Email">
               <input id="email" name="email" type="email" required autoComplete="username" placeholder="name@deb.gov.bd" className="field" />
@@ -105,7 +105,7 @@ export function LoginForm() {
 
       {step && (
         <>
-          <h1 id="login-title" className="text-xl font-semibold">
+          <h1 id="login-title" className="text-3xl">
             {step.kind === "code" ? "Two-step verification" : "Set up two-step verification"}
           </h1>
           <p className="mt-2 mb-4 text-muted">
@@ -117,7 +117,7 @@ export function LoginForm() {
             <div className="mb-4">
               <QRCodeSVG value={setup.authenticatorUri} level="Q" size={200} marginSize={4} title="QR code for the authenticator app" />
               <p className="mt-2 text-sm text-muted">
-                Cannot scan? Type this key: <code className="break-all text-slate-900">{setup.sharedKey}</code>
+                Cannot scan? Type this key: <code className="break-all text-ink">{setup.sharedKey}</code>
               </p>
             </div>
           )}
@@ -127,7 +127,7 @@ export function LoginForm() {
             </Field>
             <button type="submit" disabled={isBusy} className="button mt-4 w-full">{step.kind === "code" ? "Verify" : "Turn on and sign in"}</button>
           </form>
-          <button type="button" onClick={() => startAgain()} className="mt-4 cursor-pointer text-sm text-action underline">Start again</button>
+          <button type="button" onClick={() => startAgain()} className="link mt-4 min-h-11 cursor-pointer text-sm">Start again</button>
         </>
       )}
     </section>

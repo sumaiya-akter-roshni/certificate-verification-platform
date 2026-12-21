@@ -17,8 +17,8 @@ interface Props {
 export function RevokePanel(props: Props) {
   const [isAsking, setIsAsking] = useState(false);
   return (
-    <section aria-labelledby="revoke-heading" className="mt-10 max-w-4xl border-t border-slate-300 pt-4">
-      <h2 id="revoke-heading" className="font-semibold text-[#b42318]">No longer valid?</h2>
+    <section aria-labelledby="revoke-heading" className="mt-10 max-w-4xl border-t border-line pt-4">
+      <h2 id="revoke-heading" className="text-2xl text-[#b42318]">No longer valid?</h2>
       <p className="mt-1 mb-3 text-muted">After revoking, every check of this certificate shows Revoked. It stays in the ledger.</p>
       <button type="button" onClick={() => setIsAsking(true)} className="button-danger">Revoke this certificate</button>
       {isAsking && <RevokeDialog {...props} onClose={() => setIsAsking(false)} />}

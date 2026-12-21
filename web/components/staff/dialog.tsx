@@ -31,9 +31,9 @@ export function Dialog({ title, onClose, isBusy = false, children }: Props) {
       // `isDone`: Firefox and Safari send this event before React knows that nothing is busy any more.
       onClose={() => (isBusy && !isDone.current ? dialog.current?.showModal() : onClose())}
       onCancel={(event) => isBusy && event.preventDefault()}
-      className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl p-6 shadow-2xl backdrop:bg-slate-900/50"
+      className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl p-6 shadow-2xl backdrop:bg-ink/50"
     >
-      <h2 id={headingId} className="mb-3 text-xl font-semibold">{title}</h2>
+      <h2 id={headingId} className="mb-3 text-2xl">{title}</h2>
       {children(() => {
         isDone.current = true;
         dialog.current?.close();

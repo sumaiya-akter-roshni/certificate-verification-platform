@@ -23,17 +23,17 @@ export function CertificateTable({ rows, pageLink, emptyText, showSubmitted = fa
         <div role="region" aria-label="Certificates" tabIndex={0} className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b-2 border-slate-300">
+              <tr className="border-b border-line-strong">
                 {headings.map((heading) => (
-                  <th key={heading} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{heading}</th>
+                  <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.items.map((row) => (
-                <tr key={row.id} className="border-b border-slate-200 hover:bg-slate-50">
+                <tr key={row.id} className="border-b border-line hover:bg-paper">
                   <td className="px-3 py-2 whitespace-nowrap">{row.examName}</td>
-                  <td className="px-3 py-2"><Link href={`/staff/certificate/?id=${row.id}`} className="text-action underline">{row.rollNo}</Link></td>
+                  <td className="px-3 py-2"><Link href={`/staff/certificate/?id=${row.id}`} className="link">{row.rollNo}</Link></td>
                   <td className="px-3 py-2">{row.studentName}</td>
                   <td className="px-3 py-2">{row.institutionName}</td>
                   <td className="px-3 py-2">{row.gpa.toFixed(2)}</td>

@@ -32,19 +32,24 @@ export default function QrResultPage() {
   }, []);
 
   return (
-    <>
+    <div className="wrap max-w-[56rem] py-10 md:py-16">
       <h1 className="sr-only">Verification result</h1>
       <div aria-live="polite">
         {outcome ? (
           <VerifyResultView outcome={outcome} invalidHint="Check that the QR code or link is complete." />
         ) : (
-          <div className="py-8 text-muted">
-            <p>Checking the certificate…</p>
+          <div className="card px-6 py-10 text-center text-muted sm:px-8">
+            <p className="text-lg">Checking the certificate…</p>
             {isSlow && <p className="mt-2">{WAKING_UP}</p>}
           </div>
         )}
       </div>
-      <Link href="/" className="button-outline mt-4">Verify another certificate</Link>
-    </>
+      <div className="no-print mt-6 flex flex-wrap gap-3">
+        {outcome && typeof outcome !== "string" && (
+          <button type="button" onClick={() => window.print()} className="button">Print this result</button>
+        )}
+        <Link href="/" className="button-outline">Verify another certificate</Link>
+      </div>
+    </div>
   );
 }

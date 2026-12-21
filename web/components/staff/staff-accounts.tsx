@@ -24,7 +24,7 @@ export function StaffAccounts() {
   return (
     <>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Staff accounts</h1>
+        <h1 className="text-4xl">Staff accounts</h1>
         <button type="button" onClick={() => setOpen("new")} className="button">+ Invite a person</button>
       </div>
       <p className="mb-4 max-w-3xl text-muted">Nobody can change their own account, so there is always a Super Admin. An account is never deleted, because the audit log names it.</p>
@@ -35,16 +35,16 @@ export function StaffAccounts() {
         <div role="region" aria-label="Accounts" tabIndex={0} className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b-2 border-slate-300">
+              <tr className="border-b border-line-strong">
                 {["Name", "Roles", "State", "Last sign-in"].map((heading) => (
-                  <th key={heading} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{heading}</th>
+                  <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
                 ))}
                 <th><span className="sr-only">Change</span></th>
               </tr>
             </thead>
             <tbody>
               {data.items.map((member) => (
-                <tr key={member.id} className="border-b border-slate-200 hover:bg-slate-50">
+                <tr key={member.id} className="border-b border-line hover:bg-paper">
                   <th scope="row" className="px-3 py-2 font-normal">
                     {member.fullName}
                     <span className="block text-sm text-muted">{member.email}</span>
@@ -76,7 +76,7 @@ export function StaffAccounts() {
 const STATES: Record<StaffMember["state"], { icon: string; colors: string }> = {
   Active: { icon: "✓", colors: "border-[#146c43] bg-[#e8f5ee] text-[#0f5132]" },
   Invited: { icon: "…", colors: "border-[#b54708] bg-[#fef4e6] text-[#7a2e0e]" },
-  Off: { icon: "✕", colors: "border-slate-400 bg-slate-100 text-slate-800" },
+  Off: { icon: "✕", colors: "border-line-strong bg-surface text-ink" },
 };
 
 const StateBadge = ({ state }: { state: StaffMember["state"] }) => (
@@ -194,8 +194,8 @@ function ChangeDialog({ member, onSaved, onClose }: DialogProps & { member: Staf
 }
 
 const Section = ({ title, text, children }: { title: string; text: string; children: ReactNode }) => (
-  <section className="mt-5 border-t border-slate-300 pt-4">
-    <h3 className="font-semibold">{title}</h3>
+  <section className="mt-5 border-t border-line pt-4">
+    <h3 className="font-medium">{title}</h3>
     <p className="mt-1 mb-3 text-muted">{text}</p>
     {children}
   </section>

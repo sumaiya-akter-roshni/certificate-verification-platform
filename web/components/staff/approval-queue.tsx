@@ -13,7 +13,7 @@ export function ApprovalQueue() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Approval queue</h1>
+      <h1 className="text-4xl">Approval queue</h1>
       <p className="mt-2 mb-4 text-muted">
         Certificates waiting for a second person to check them, oldest first. Open one to approve or reject it. You cannot decide on certificates you created.
       </p>

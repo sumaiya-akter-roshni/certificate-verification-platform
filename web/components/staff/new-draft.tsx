@@ -37,7 +37,7 @@ export function NewDraft() {
   return (
     <>
       <div className="mb-4 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold">New certificate draft</h1>
+        <h1 className="text-4xl">New certificate draft</h1>
         <StatusBadge status="Draft" />
       </div>
       {saved && (

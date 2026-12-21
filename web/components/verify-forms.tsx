@@ -45,25 +45,27 @@ export function VerifyForms() {
 
   return (
     <>
-      <div role="group" aria-label="Ways to verify" className="flex gap-1 border-b border-slate-300">
-        {(Object.keys(WAYS) as Way[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={way === key}
-            disabled={isChecking}
-            onClick={() => choose(key)}
-            className={`-mb-px cursor-pointer rounded-t-md border px-4 py-2 ${way === key ? "border-slate-300 border-b-white font-medium" : "border-transparent text-action hover:border-slate-200"}`}
-          >
-            {WAYS[key].label}
-          </button>
-        ))}
-      </div>
+      <div className="card p-5 shadow-[0_18px_40px_-28px_rgb(19_32_30/0.4)] sm:p-6">
+        <div role="group" aria-label="Ways to verify" className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1">
+          {(Object.keys(WAYS) as Way[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={way === key}
+              disabled={isChecking}
+              onClick={() => choose(key)}
+              className="min-h-11 cursor-pointer rounded-lg px-3 font-medium text-muted transition-colors duration-150 hover:text-ink aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-sm aria-pressed:ring-1 aria-pressed:ring-line-strong disabled:cursor-default"
+            >
+              {WAYS[key].label}
+            </button>
+          ))}
+        </div>
 
-      <form key={way} method="post" onSubmit={submit} className="rounded-b-lg border border-t-0 border-slate-300 p-5">
-        {way === "number" ? <NumberFields /> : <RollFields />}
-        <button type="submit" disabled={!isReady || isChecking} className="button mt-4">{isChecking ? "Checking…" : "Verify"}</button>
-      </form>
+        <form key={way} method="post" onSubmit={submit} className="mt-5">
+          {way === "number" ? <NumberFields /> : <RollFields />}
+          <button type="submit" disabled={!isReady || isChecking} className="button mt-5 w-full sm:w-auto sm:min-w-40">{isChecking ? "Checking…" : "Verify"}</button>
+        </form>
+      </div>
 
       <div aria-live="polite" className="mt-6">
         {isSlow && <p className="text-muted">{WAKING_UP}</p>}
@@ -86,7 +88,7 @@ function NumberFields() {
           <input name="registrationNo" {...digits} />
         </Field>
       </div>
-      <p className="mt-2 text-sm text-muted">Both are printed on the certificate. For privacy, the result never says which one was wrong.</p>
+      <p className="mt-3 text-sm text-muted">Both are printed on the certificate. For privacy, the result never says which one was wrong.</p>
     </>
   );
 }
@@ -111,7 +113,7 @@ function RollFields() {
           <input name="registrationNo" {...digits} />
         </Field>
       </div>
-      <p className="mt-2 text-sm text-muted">For privacy, the result never says which detail was wrong.</p>
+      <p className="mt-3 text-sm text-muted">For privacy, the result never says which detail was wrong.</p>
     </>
   );
 }

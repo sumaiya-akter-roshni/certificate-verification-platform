@@ -41,13 +41,13 @@ export function CertificateList() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Certificates</h1>
+        <h1 className="text-4xl">Certificates</h1>
         {hasRole(staff, "Issuer") && <Link href="/staff/certificates/new/" className="button">+ New certificate draft</Link>}
       </div>
 
       <form
         ref={form} onSubmit={submit((next) => withQuery(LIST, withStatus(status, next)), reload)} noValidate role="search" aria-label="Find certificates"
-        className="mb-4 rounded-xl border border-slate-300 bg-slate-50 p-4"
+        className="mb-4 rounded-xl border border-line bg-paper p-4"
       >
         <div className="grid gap-x-4 gap-y-3 md:grid-cols-[2fr_1fr_1fr_2fr]">
           <Field id="search" label="Number, name, roll or registration" errors={errors.search}>
@@ -88,7 +88,7 @@ export function CertificateList() {
             key={value}
             href={withQuery(LIST, withStatus(value, filters))}
             aria-current={value === status ? "page" : undefined}
-            className="rounded-md px-3 py-1.5 text-action hover:bg-slate-100 aria-[current=page]:bg-action aria-[current=page]:text-white"
+            className="rounded-md px-3 py-1.5 text-action hover:bg-surface aria-[current=page]:bg-action aria-[current=page]:text-white"
           >
             {label}
           </Link>

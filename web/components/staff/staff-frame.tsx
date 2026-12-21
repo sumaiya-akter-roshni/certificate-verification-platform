@@ -7,6 +7,7 @@ import { onSignOutElsewhere, signOut } from "@/lib/session";
 import { getProfile, type Role, type StaffProfile } from "@/lib/staff-api";
 import { hasRole, MENU, roleName } from "@/lib/staff-roles";
 import { useLoad } from "@/lib/use-load";
+import { BrandMark } from "../brand-mark";
 import { LoadProblem, Loading } from "./load-state";
 
 const StaffContext = createContext<StaffProfile | null>(null);
@@ -51,39 +52,77 @@ export function StaffFrame({ children }: { children: ReactNode }) {
   }, []);
 
   if (!staff) {
-    return <main className="p-6">{problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />}</main>;
+    return <main className="mx-auto w-full max-w-[80rem] px-4 py-10 md:px-8">{problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />}</main>;
   }
 
   return (
     <StaffContext value={staff}>
       <div className="flex flex-1 flex-col md:flex-row">
-        <aside className="bg-brand text-white md:w-56 md:shrink-0">
-          <Link href="/staff/" className="block px-4 pt-4 pb-2 text-lg font-semibold">DEB Admin</Link>
-          <nav aria-label="Main menu" className="flex flex-wrap gap-1 px-2 pb-3 md:flex-col">
-            {MENU.filter((item) => !item.role || hasRole(staff, item.role)).map(({ href, title }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={pathname === href ? "page" : undefined}
-                className="rounded-md px-3 py-2 hover:bg-white/10 aria-[current=page]:bg-white/20 aria-[current=page]:font-semibold"
-              >
-                {title}
-              </Link>
-            ))}
-          </nav>
+        <aside className="on-dark bg-brand-deep text-white md:w-64 md:shrink-0">
+          <div className="md:sticky md:top-0 md:max-h-svh md:overflow-y-auto">
+            <Link href="/staff/" className="flex min-h-11 items-center gap-3 px-5 pt-5 pb-3">
+              <BrandMark light className="size-8" />
+              <span className="text-lg font-medium">DEB Admin</span>
+            </Link>
+            <nav aria-label="Main menu" className="flex flex-wrap gap-1 px-3 pb-4 md:mt-4 md:flex-col">
+              {MENU.filter((item) => !item.role || hasRole(staff, item.role)).map(({ href, title }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={pathname === href ? "page" : undefined}
+                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/15 aria-[current=page]:font-medium aria-[current=page]:text-white"
+                >
+                  <MenuIcon href={href} />
+                  {title}
+                </Link>
+              ))}
+            </nav>
+          </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-slate-300 bg-slate-50 px-4 py-2">
-            <span>
-              {staff.fullName} <span className="text-muted">· {staff.roles.map(roleName).join(", ")}</span>
+          <header className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-line bg-white px-4 py-2 md:px-8">
+            <span className="flex items-center gap-3">
+              <span aria-hidden="true" className="inline-flex size-9 items-center justify-center rounded-full bg-tint font-medium text-brand">
+                {initials(staff.fullName)}
+              </span>
+              <span className="leading-tight">
+                <span className="block font-medium">{staff.fullName}</span>
+                <span className="block text-sm text-muted">{staff.roles.map(roleName).join(", ")}</span>
+              </span>
             </span>
-            <button type="button" onClick={() => void signOut().then(toLogin)} className="button-outline px-3 py-1">Sign out</button>
+            <button type="button" onClick={() => void signOut().then(toLogin)} className="button-outline">Sign out</button>
           </header>
-          <main tabIndex={-1} className="p-4 outline-none md:p-6">{children}</main>
+          <main tabIndex={-1} className="mx-auto max-w-[80rem] px-4 py-6 outline-none md:px-8 md:py-10">{children}</main>
           <KeepFocus />
         </div>
       </div>
     </StaffContext>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0]?.toUpperCase())
+    .join("");
+
+/** 20 px line icons, one for each menu entry. */
+const ICONS: Record<string, string> = {
+  "/staff/": "M3.5 3.5h5.5v5.5H3.5zM11 3.5h5.5v5.5H11zM3.5 11h5.5v5.5H3.5zM11 11h5.5v5.5H11z",
+  "/staff/certificates/": "M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M7.5 10h5M7.5 13h5",
+  "/staff/approvals/": "M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5zM7.2 10l2 2 3.8-4",
+  "/staff/audit-log/": "M4 4.5h12M4 8.5h12M4 12.5h7M14.5 12v3l2 1.2",
+  "/staff/accounts/": "M7.5 9a3 3 0 100-6 3 3 0 000 6zM2.5 16.5c.6-2.9 2.6-4.5 5-4.5s4.4 1.6 5 4.5M13 3.3a3 3 0 010 5.4M15 12.3c1.3.6 2.1 2 2.5 4.2",
+  "/staff/master-data/": "M3 16.5h14M4.5 16.5V8l5.5-4 5.5 4v8.5M8 16.5v-4h4v4",
+};
+
+function MenuIcon({ href }: { href: string }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5 shrink-0">
+      <path d={ICONS[href] ?? ICONS["/staff/"]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -94,8 +133,8 @@ export function RoleOnly({ role, children }: { role: Role; children: ReactNode }
   }
   return (
     <>
-      <h1 className="text-2xl font-semibold">You cannot use this page</h1>
-      <p className="mt-2">It is for the role {roleName(role)}. <Link href="/staff/" className="text-action underline">Back to the dashboard</Link></p>
+      <h1 className="text-4xl">You cannot use this page</h1>
+      <p className="mt-3">It is for the role {roleName(role)}. <Link href="/staff/" className="link">Back to the dashboard</Link></p>
     </>
   );
 }

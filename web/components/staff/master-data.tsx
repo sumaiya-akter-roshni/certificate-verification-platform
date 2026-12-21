@@ -19,7 +19,7 @@ const FILTERS = ["search"];
 export function MasterData() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">Exams and institutes</h1>
+      <h1 className="text-4xl">Exams and institutes</h1>
       <p className="mt-1 max-w-3xl text-muted">
         They are part of every signed certificate, so a name or code cannot be changed or deleted later. Check it before you add it.
       </p>
@@ -58,15 +58,15 @@ function Exams() {
 
   return (
     <section aria-labelledby="exams" className="mt-8">
-      <h2 id="exams" className="mb-3 text-lg font-semibold">Exams</h2>
+      <h2 id="exams" className="mb-3 text-2xl">Exams</h2>
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
       {!data && !problem && <Loading />}
       {data && (
         <ul className="flex flex-wrap gap-2">
-          {data.map(({ id, displayName }) => <li key={id} className="rounded-md border border-slate-300 px-3 py-1">{displayName}</li>)}
+          {data.map(({ id, displayName }) => <li key={id} className="rounded-md border border-line px-3 py-1">{displayName}</li>)}
         </ul>
       )}
-      <form onSubmit={submit} noValidate aria-label="New exam" className="mt-4 rounded-xl border border-slate-300 bg-slate-50 p-4">
+      <form onSubmit={submit} noValidate aria-label="New exam" className="mt-4 rounded-xl border border-line bg-paper p-4">
         {message && <Message kind="error">{message}</Message>}
         <div className="grid items-start gap-4 sm:grid-cols-[10rem_10rem_auto]">
           <Field id="type" label="Exam" errors={errors.type}>
@@ -106,8 +106,8 @@ function Institutes() {
 
   return (
     <section aria-labelledby="institutes" className="mt-10">
-      <h2 id="institutes" className="mb-3 text-lg font-semibold">Institutes</h2>
-      <form onSubmit={submit} noValidate aria-label="New institute" className="mb-5 rounded-xl border border-slate-300 bg-slate-50 p-4">
+      <h2 id="institutes" className="mb-3 text-2xl">Institutes</h2>
+      <form onSubmit={submit} noValidate aria-label="New institute" className="mb-5 rounded-xl border border-line bg-paper p-4">
         {message && <Message kind="error">{message}</Message>}
         <div className="grid items-start gap-4 md:grid-cols-[8rem_2fr_1fr_auto]">
           <Field id="eiin" label="EIIN" errors={errors.eiin}>
@@ -139,16 +139,16 @@ function Institutes() {
         <div role="region" aria-label="List of institutes" tabIndex={0} className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b-2 border-slate-300">
+              <tr className="border-b border-line-strong">
                 {["EIIN", "Name", "District", "For new drafts"].map((heading) => (
-                  <th key={heading} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{heading}</th>
+                  <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
                 ))}
                 <th><span className="sr-only">Close or open</span></th>
               </tr>
             </thead>
             <tbody>
               {data.items.map((institute) => (
-                <tr key={institute.id} className="border-b border-slate-200 hover:bg-slate-50">
+                <tr key={institute.id} className="border-b border-line hover:bg-paper">
                   <td className="px-3 py-2">{institute.eiin}</td>
                   <th scope="row" className="px-3 py-2 font-normal">{institute.name}</th>
                   <td className="px-3 py-2">{institute.district}</td>
