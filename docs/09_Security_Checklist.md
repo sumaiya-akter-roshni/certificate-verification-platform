@@ -83,6 +83,7 @@ These depend on the server, so they cannot be finished in the code.
 - [ ] Give the secrets as environment variables: `ConnectionStrings__CertVerify`, `Jwt__SigningKey`, `Signing__PrivateKeyPem`, `Verification__IpHashKey`. Use new values, not the development ones.
 - [ ] The apps connect to the database as `certverify_app`, not as `postgres`.
 - [ ] `ASPNETCORE_ENVIRONMENT` is `Production`.
+- [ ] Set up the nightly backup and keep an encrypted copy on another machine ([10](10_Backup_and_Restore.md)).
 - [ ] Save the portals' Data Protection keys in a volume, so a restart does not sign everyone out.
 
 Not built yet: an automatic secrets scan and package scan on every pull request. They belong to the CI pipeline (issue 30).
