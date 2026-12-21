@@ -8,8 +8,8 @@ commit `39b5265` on 2026-12-22. **FR-01 to FR-27 have the same number as the use
 issue** (FR-06 = US-06 = issue #6). FR-28 and later have no user story. The SRS IDs are in the Source
 column. A test path means that the test exists and covers the row.
 
-Test results on this commit: 458 .NET tests passed (Domain 23, Verification 17, Application 52,
-Infrastructure 56, Api 297, test data tool 13), 71 browser tests passed (Chromium, Firefox, WebKit), and the Postman collection
+Test results on this commit: 462 .NET tests passed (Domain 23, Verification 17, Application 53,
+Infrastructure 56, Api 300, test data tool 13), 71 browser tests passed (Chromium, Firefox, WebKit), and the Postman collection
 (76 requests sent, 116 assertions) had 0 failures.
 
 **Status legend:** `Implemented` (code exists and does what the requirement says) ·

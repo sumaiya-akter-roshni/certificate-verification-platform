@@ -216,7 +216,10 @@ Three pull requests:
 - [x] **6a.1** Template download, and the test data generator with its files in `testdata/`, on one list of
       columns (`UploadColumns`). Pull requests #59 and #46 by `tithi584`, merged with #11.
 - [ ] **6a.2** Upload of `.xlsx` or `.csv` up to 10 MB; check every row; preview with the reason
-      for each wrong row. The file is checked by its content, not only by its name.
+      for each wrong row. The file is checked by its content, not only by its name. Read only the first sheet
+      (the template's Example sheet must never be imported; the test files name their sheet "Students"), find the
+      columns by the headings in `UploadColumns`, and take a number or a text in every cell: a pasted roll number
+      is a number even in a text column.
 - [ ] **6b** Import the valid rows as drafts, submit them, error report as CSV. The API design has no endpoint for
       submitting a whole upload yet: add `POST /api/v1/bulk-uploads/{id}/submit` to
       [document 05](docs/05_API_Design.md).
