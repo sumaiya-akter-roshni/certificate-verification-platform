@@ -1,0 +1,7 @@
+# Opens the API to Postman on this computer only, at http://localhost:5283. Not for a server.
+# docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.postman.yml up -d --build
+services:
+  api:
+    ports: ["127.0.0.1:5283:8080"]
+    environment:
+      RateLimits__LoginPerMinute: 60 # The collection logs in with four accounts in a few seconds.
