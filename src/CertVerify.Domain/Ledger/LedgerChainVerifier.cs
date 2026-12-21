@@ -1,9 +1,4 @@
-using CertVerify.Domain.Certificates;
-
 namespace CertVerify.Domain.Ledger;
-
-/// <summary>The certificate facts an entry must agree with.</summary>
-public sealed record LedgerCertificate(string? CertificateNo, byte[]? CanonicalHash, CertificateStatus Status);
 
 /// <summary>
 /// Re-computes the chain entry by entry, in sequence order, and stops at the first problem.
@@ -64,23 +59,12 @@ public sealed class LedgerChainVerifier(long knownSequence = 0, byte[]? knownHas
         {
             return LedgerProblem.ChangedEntry;
         }
-        if (!AgreesWith(entry, certificate))
+        if (certificate is null || !certificate.AgreesWith(entry))
         {
             return LedgerProblem.CertificateMismatch;
         }
         return entry.Sequence == knownSequence && !Same(entry.EntryHash, knownHash) ? LedgerProblem.HistoryRewritten : null;
     }
-
-    // The event type, certificate and number are not part of the hash, so they are compared with the certificate instead.
-    private static bool AgreesWith(LedgerEntry entry, LedgerCertificate? certificate) =>
-        certificate is not null
-        && certificate.CertificateNo == entry.CertificateNo
-        && entry.EventType switch
-        {
-            LedgerEventType.Issued => Same(entry.PayloadHash, certificate.CanonicalHash),
-            LedgerEventType.Revoked => certificate.Status == CertificateStatus.Revoked,
-            _ => false,
-        };
 
     private static bool Same(byte[] a, byte[]? b) => b is not null && a.AsSpan().SequenceEqual(b);
 }

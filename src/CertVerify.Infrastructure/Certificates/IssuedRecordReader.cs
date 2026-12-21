@@ -9,30 +9,33 @@ namespace CertVerify.Infrastructure.Certificates;
 
 internal sealed class IssuedRecordReader(CertVerifyDbContext db, IMasterDataReader masterData) : IIssuedRecordReader
 {
-    public async Task<IssuedRecord?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
-        await CompleteAsync(await db.Certificates.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken), cancellationToken);
+    public Task<IssuedRecord?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ReadAsync(db.Certificates.Where(c => c.Id == id), cancellationToken);
 
-    public async Task<IssuedRecord?> FindByTokenAsync(string token, CancellationToken cancellationToken = default) =>
-        await CompleteAsync(await db.Certificates.AsNoTracking().SingleOrDefaultAsync(c => c.VerificationToken == token, cancellationToken), cancellationToken);
+    public Task<IssuedRecord?> FindByTokenAsync(string token, CancellationToken cancellationToken = default) =>
+        ReadAsync(db.Certificates.Where(c => c.VerificationToken == token), cancellationToken);
 
-    public async Task<IssuedRecord?> FindByNumberAsync(string certificateNo, CancellationToken cancellationToken = default) =>
-        await CompleteAsync(await db.Certificates.AsNoTracking().SingleOrDefaultAsync(c => c.CertificateNo == certificateNo, cancellationToken), cancellationToken);
+    public Task<IssuedRecord?> FindByNumberAsync(string certificateNo, CancellationToken cancellationToken = default) =>
+        ReadAsync(db.Certificates.Where(c => c.CertificateNo == certificateNo), cancellationToken);
 
-    public async Task<IssuedRecord?> FindByRollAsync(ExamType examType, short year, string rollNo, CancellationToken cancellationToken = default)
+    public Task<IssuedRecord?> FindByRollAsync(ExamType examType, short year, string rollNo, CancellationToken cancellationToken = default) =>
+        ReadAsync(
+            db.Certificates.Where(c => c.RollNo == rollNo && db.Exams.Any(e => e.Id == c.ExamId && e.Type == examType && e.Year == year)),
+            cancellationToken);
+
+    private async Task<IssuedRecord?> ReadAsync(IQueryable<Certificate> query, CancellationToken cancellationToken)
     {
-        var certificate = await db.Certificates.AsNoTracking()
-            .Where(c => c.RollNo == rollNo && db.Exams.Any(e => e.Id == c.ExamId && e.Type == examType && e.Year == year))
+        // One query on purpose: with two, a certificate revoked in between would not agree with its ledger entries.
+        var found = await query.AsNoTracking()
+            .Select(c => new { Certificate = c, LedgerEntries = db.LedgerEntries.Where(e => e.CertificateId == c.Id).ToList() })
+            .AsSingleQuery()
             .SingleOrDefaultAsync(cancellationToken);
-        return await CompleteAsync(certificate, cancellationToken);
-    }
-
-    private async Task<IssuedRecord?> CompleteAsync(Certificate? certificate, CancellationToken cancellationToken)
-    {
-        if (certificate is null)
+        if (found is null)
         {
             return null;
         }
 
+        var certificate = found.Certificate;
         var exam = await masterData.FindExamAsync(certificate.ExamId, cancellationToken)
             ?? throw new InvalidOperationException($"Exam {certificate.ExamId} of certificate {certificate.Id} is missing.");
         var institution = await masterData.FindInstitutionAsync(certificate.InstitutionId, cancellationToken)
@@ -44,6 +47,6 @@ internal sealed class IssuedRecordReader(CertVerifyDbContext db, IMasterDataRead
             ? await db.Revocations.AsNoTracking().Where(r => r.CertificateId == certificate.Id).Select(r => (DateTimeOffset?)r.RevokedAt).FirstOrDefaultAsync(cancellationToken)
             : null;
 
-        return new IssuedRecord(certificate, exam, institution, kid, revokedAt);
+        return new IssuedRecord(certificate, exam, institution, kid, revokedAt, found.LedgerEntries);
     }
 }

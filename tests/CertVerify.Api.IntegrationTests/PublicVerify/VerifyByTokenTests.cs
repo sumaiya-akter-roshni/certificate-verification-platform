@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CertVerify.Api.IntegrationTests.Support;
-using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Signing;
 using CertVerify.Domain.Users;
 using CertVerify.Domain.VerificationLogs;
@@ -131,12 +130,7 @@ public class VerifyByTokenTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var (id, token, number, approverId) = await IssuedAsync();
         var revokedAt = new DateTimeOffset(2026, 12, 1, 20, 0, 0, TimeSpan.Zero); // 2 Dec in Dhaka
-        await api.TamperAsync(async db =>
-        {
-            db.Revocations.Add(new Revocation { Id = Guid.NewGuid(), CertificateId = id, Reason = "Secret internal reason", RevokedById = approverId, RevokedAt = revokedAt });
-            await db.SaveChangesAsync();
-            await db.Certificates.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, CertificateStatus.Revoked));
-        });
+        await api.RevokeAsync(id, approverId, "Secret internal reason", revokedAt);
 
         var (_, body, raw) = await VerifyAsync(token);
 

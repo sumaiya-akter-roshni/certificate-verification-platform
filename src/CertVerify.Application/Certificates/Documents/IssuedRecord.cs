@@ -1,14 +1,21 @@
 using CertVerify.Application.MasterData;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Exams;
+using CertVerify.Domain.Ledger;
 
 namespace CertVerify.Application.Certificates.Documents;
 
 /// <summary>
 /// A certificate with what is needed to rebuild its signed payload. <see cref="Kid"/> is null until it is signed;
-/// <see cref="RevokedAt"/> is set once it is revoked.
+/// <see cref="RevokedAt"/> is set once it is revoked. <see cref="LedgerEntries"/> are read in the same moment as the certificate.
 /// </summary>
-public sealed record IssuedRecord(Certificate Certificate, ExamItem Exam, InstitutionItem Institution, string? Kid, DateTimeOffset? RevokedAt = null);
+public sealed record IssuedRecord(
+    Certificate Certificate,
+    ExamItem Exam,
+    InstitutionItem Institution,
+    string? Kid,
+    DateTimeOffset? RevokedAt,
+    IReadOnlyList<LedgerEntry> LedgerEntries);
 
 public interface IIssuedRecordReader
 {

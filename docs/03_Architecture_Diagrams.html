@@ -190,13 +190,14 @@ sequenceDiagram
     V-&gt;&gt;P: Scan QR (opens link) or enter number
     P-&gt;&gt;API: GET /api/v1/public/verify/{token}&lt;br/&gt;or ?certificateNo={number}
     API-&gt;&gt;API: Rate limit check (30 per minute per IP)
-    API-&gt;&gt;DB: Find certificate
+    API-&gt;&gt;DB: Find certificate and its ledger entries
     alt Not found or not issued
         API--&gt;&gt;P: Invalid
     else Found
         API-&gt;&gt;API: Rebuild canonical JSON from DB row, hash it
         API-&gt;&gt;API: Check signature with public key (by key ID)
-        alt Hash or signature does not match
+        API-&gt;&gt;API: Compare with the ledger entries
+        alt Hash, signature or ledger does not match
             API--&gt;&gt;P: Tampered
         else Status is Revoked
             API--&gt;&gt;P: Revoked (with date, never the reason)
