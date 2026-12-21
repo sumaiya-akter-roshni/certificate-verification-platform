@@ -38,8 +38,8 @@ export function InviteForm() {
   const errors = problem?.errors.password;
 
   return (
-    <section aria-labelledby="invite-title" className="w-full max-w-md rounded-xl border border-slate-300 bg-white p-6">
-      <h1 id="invite-title" className="mb-4 text-xl font-semibold">Set your password</h1>
+    <section aria-labelledby="invite-title" className="w-full max-w-md rounded-xl border border-line bg-white p-6">
+      <h1 id="invite-title" className="mb-4 text-3xl">Set your password</h1>
       {isDone && (
         <>
           <Message kind="success">Your password is saved.</Message>

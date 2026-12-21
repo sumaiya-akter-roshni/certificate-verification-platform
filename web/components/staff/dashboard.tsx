@@ -39,7 +39,7 @@ export function Dashboard() {
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <h1 className="text-4xl">Dashboard</h1>
           <p className="mt-1 text-muted">Welcome, {staff.fullName}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -79,7 +79,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = title.toLowerCase().replace(/\W+/g, "-");
   return (
     <section aria-labelledby={id} className="mt-8">
-      <h2 id={id} className="mb-3 text-lg font-semibold">{title}</h2>
+      <h2 id={id} className="mb-3 text-2xl">{title}</h2>
       {children}
     </section>
   );
@@ -94,8 +94,8 @@ function StatusTile({ status, count }: { status: CertificateStatus; count: numbe
   const { icon, label, colors } = STATUS_LOOKS[status];
   return (
     <li>
-      <Link href={`/staff/certificates/?status=${status}`} className="block h-full rounded-xl border border-slate-300 p-4 hover:border-action hover:bg-slate-50">
-        <span className="block text-3xl font-semibold">{formatNumber(count)}</span>
+      <Link href={`/staff/certificates/?status=${status}`} className="block h-full rounded-xl border border-line bg-white p-5 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-action motion-reduce:hover:translate-y-0">
+        <span className="display block text-4xl tabular-nums">{formatNumber(count)}</span>
         <span className="mt-1 flex items-center gap-2 text-muted">
           <span aria-hidden="true" className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-sm ${colors}`}>{icon}</span>
           {label}
@@ -116,18 +116,18 @@ function Checks({ verifications, recentVerifications }: DashboardSummary) {
   return (
     <Section title="Public checks, last 7 days">
       <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
-        <dl className="grid content-start gap-2 rounded-xl border border-slate-300 p-4">
+        <dl className="grid content-start gap-2 rounded-xl border border-line p-4">
           {counts.map(([result, count]) => (
             <div key={result} className="flex items-center justify-between gap-4">
               <dt><ResultLabel result={result} /></dt>
-              <dd className="text-xl font-semibold">{formatNumber(count)}</dd>
+              <dd className="display text-2xl tabular-nums">{formatNumber(count)}</dd>
             </div>
           ))}
         </dl>
-        <div className="rounded-xl border border-slate-300 p-4">
-          <h3 className="mb-2 font-semibold">Last checks</h3>
+        <div className="rounded-xl border border-line p-4">
+          <h3 className="mb-2 font-medium">Last checks</h3>
           {recentVerifications.length === 0 && <p className="text-muted">Nobody has checked a certificate yet.</p>}
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-line">
             {recentVerifications.map(({ verifiedAt, result, method, certificateNo }, index) => (
               <li key={`${verifiedAt}-${index}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
                 <ResultLabel result={result} />

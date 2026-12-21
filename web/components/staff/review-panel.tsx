@@ -37,8 +37,8 @@ export function ReviewPanel({ id, onApproved, onRejected }: Props) {
   const reasonErrors = problem?.errors.reason;
 
   return (
-    <section aria-labelledby="review-heading" className="mb-6 max-w-4xl rounded-xl border border-slate-300 p-4">
-      <h2 id="review-heading" className="text-lg font-semibold">Check and decide</h2>
+    <section aria-labelledby="review-heading" className="mb-6 max-w-4xl rounded-xl border border-line p-4">
+      <h2 id="review-heading" className="text-2xl">Check and decide</h2>
       <p className="mt-1 mb-4 text-muted">
         Compare every field with the tabulation sheet. Approving signs the certificate and gives it a number; it cannot be changed after that.
       </p>

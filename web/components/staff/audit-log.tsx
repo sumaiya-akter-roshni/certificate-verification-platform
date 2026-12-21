@@ -43,14 +43,14 @@ export function AuditLog() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Audit log</h1>
+        <h1 className="text-4xl">Audit log</h1>
         <button type="button" onClick={exportCsv} disabled={isExporting || !data} className="button-outline">
           {isExporting ? "Preparing…" : "Download as CSV"}
         </button>
       </div>
       {exportError && <Message kind="error">{exportError}</Message>}
 
-      <form ref={form} onSubmit={submit((next) => withQuery(PAGE, next), reload)} noValidate role="search" aria-label="Find entries" className="mb-5 rounded-xl border border-slate-300 bg-slate-50 p-4">
+      <form ref={form} onSubmit={submit((next) => withQuery(PAGE, next), reload)} noValidate role="search" aria-label="Find entries" className="mb-5 rounded-xl border border-line bg-paper p-4">
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-5">
           <Field id="user" label="Name or email" errors={errors.user}>
             <input id="user" name="user" maxLength={256} autoComplete="off" className="field" {...invalid("user", errors.user)} />
@@ -93,15 +93,15 @@ function Entries({ list }: { list: PagedList<AuditEntry> }) {
     <div role="region" aria-label="Entries" tabIndex={0} className="overflow-x-auto">
       <table className="w-full border-collapse text-left align-top">
         <thead>
-          <tr className="border-b-2 border-slate-300">
+          <tr className="border-b border-line-strong">
             {["Time", "Person", "What was done", "About", "Details", "IP address"].map((heading) => (
-              <th key={heading} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">{heading}</th>
+              <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {list.items.map((entry) => (
-            <tr key={entry.id} className="border-b border-slate-200 align-top hover:bg-slate-50">
+            <tr key={entry.id} className="border-b border-line align-top hover:bg-paper">
               <td className="px-3 py-2 whitespace-nowrap">{dhakaTime(entry.occurredAt)}</td>
               <td className="px-3 py-2">
                 {entry.userName ?? "No account"}
@@ -123,7 +123,7 @@ function Entries({ list }: { list: PagedList<AuditEntry> }) {
 
 const Subject = ({ entry: { entityType, entityId, certificateNo } }: { entry: AuditEntry }) =>
   entityType === "Certificate" && entityId ? (
-    <Link href={`/staff/certificate/?id=${entityId}`} className="text-action underline">{certificateNo ?? "Certificate"}</Link>
+    <Link href={`/staff/certificate/?id=${entityId}`} className="link">{certificateNo ?? "Certificate"}</Link>
   ) : (
     entityName(entityType)
   );

@@ -80,7 +80,7 @@ function OneCertificate({ id }: { id: string }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{certificate.examName} roll {certificate.rollNo}</h1>
+        <h1 className="text-4xl">{certificate.examName} roll {certificate.rollNo}</h1>
         <StatusBadge status={certificate.status} />
       </div>
       {note && <Message kind={note.kind}>{note.text}</Message>}
@@ -141,8 +141,8 @@ function Explanation({ certificate, isOwnForApprover }: { certificate: Certifica
 function NotFound() {
   return (
     <>
-      <h1 className="text-2xl font-semibold">Certificate not found</h1>
-      <p className="mt-2">It may have been deleted. <Link href="/staff/certificates/" className="text-action underline">Back to the list</Link></p>
+      <h1 className="text-4xl">Certificate not found</h1>
+      <p className="mt-2">It may have been deleted. <Link href="/staff/certificates/" className="link">Back to the list</Link></p>
     </>
   );
 }

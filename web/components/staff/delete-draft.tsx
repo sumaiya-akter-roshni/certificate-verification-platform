@@ -21,8 +21,8 @@ export function DeleteDraft({ onDelete }: { onDelete: () => Promise<Result<null>
   };
 
   return (
-    <section aria-labelledby="delete-heading" className="mt-10 max-w-4xl border-t border-slate-300 pt-4">
-      <h2 id="delete-heading" className="mb-2 font-semibold text-[#b42318]">Delete this draft</h2>
+    <section aria-labelledby="delete-heading" className="mt-10 max-w-4xl border-t border-line pt-4">
+      <h2 id="delete-heading" className="mb-2 text-2xl text-[#b42318]">Delete this draft</h2>
       {error && <Message kind="error">{error}</Message>}
       {isAsking ? (
         <>

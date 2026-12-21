@@ -11,11 +11,11 @@ export function CertificateHistory({ id, version }: { id: string; version: strin
   const { data, problem, reload } = useLoad(`${id}/${version}`, () => getHistory(id));
   return (
     <section aria-labelledby="history-heading" className="mt-8 max-w-3xl">
-      <h2 id="history-heading" className="mb-3 text-lg font-semibold">History</h2>
+      <h2 id="history-heading" className="mb-3 text-2xl">History</h2>
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
       {!data && !problem && <Loading />}
       {data?.length === 0 && <p className="text-muted">Nothing is recorded yet.</p>}
-      <ol className="ml-1.5 border-l-2 border-slate-300">
+      <ol className="ml-1.5 border-l-2 border-line">
         {data?.map(({ occurredAt, userName, action, details }, index) => (
           <li key={index} className="relative pb-5 pl-5 last:pb-0">
             <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-white bg-action" />

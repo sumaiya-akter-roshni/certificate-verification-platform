@@ -43,9 +43,9 @@ export const headingFor = (outcome: VerifyOutcome) =>
 export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutcome; invalidHint: string }) {
   if (typeof outcome === "string") {
     return (
-      <div className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-amber-950">
-        <h2 className="text-lg font-semibold">{PROBLEMS[outcome].heading}</h2>
-        <p>{PROBLEMS[outcome].text}</p>
+      <div className="rounded-xl border border-amber-400 bg-amber-50 p-5 text-amber-950">
+        <h2 className="font-sans text-lg font-medium tracking-normal">{PROBLEMS[outcome].heading}</h2>
+        <p className="mt-1">{PROBLEMS[outcome].text}</p>
       </div>
     );
   }
@@ -65,30 +65,32 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
     : [];
 
   return (
-    <>
-      <section aria-labelledby="result-heading" className={`flex gap-4 rounded-xl border-2 px-6 py-5 ${view.colors}`}>
-        <span aria-hidden="true" className="text-3xl leading-none font-bold">{view.icon}</span>
+    <article className="overflow-hidden rounded-xl border border-line bg-white">
+      <section aria-labelledby="result-heading" className={`flex gap-4 border-b-2 px-6 py-6 sm:px-8 ${view.colors}`}>
+        <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-current text-2xl leading-none font-bold">
+          {view.icon}
+        </span>
         <div>
-          <h2 id="result-heading" className="text-2xl font-semibold">{outcome.result}</h2>
-          <p className="mt-1">{view.text}{outcome.result === "Invalid" && ` ${invalidHint}`}</p>
+          <h2 id="result-heading" className="text-4xl leading-tight">{outcome.result}</h2>
+          <p className="mt-1 text-[17px]">{view.text}{outcome.result === "Invalid" && ` ${invalidHint}`}</p>
         </div>
       </section>
 
       {rows.length > 0 && (
-        <dl className="mt-6 grid gap-x-4 gap-y-1 sm:grid-cols-[1fr_2fr] sm:gap-y-2">
+        <dl className="px-6 py-2 sm:px-8">
           {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="font-medium text-muted">{label}</dt>
-              <dd className="mb-2 break-words sm:mb-0">{value}</dd>
+            <div key={label} className="grid gap-x-6 gap-y-0.5 border-t border-line py-3 first:border-t-0 sm:grid-cols-[11rem_1fr] sm:items-baseline">
+              <dt className="text-sm font-medium text-muted">{label}</dt>
+              <dd className="text-lg break-words">{value}</dd>
             </div>
           ))}
         </dl>
       )}
 
-      <p className="mt-4 text-sm text-muted">
+      <p className="border-t border-line bg-paper px-6 py-4 text-sm text-muted sm:px-8">
         Checked at {dhakaTime(outcome.checkedAt)} (Dhaka time)
-        {outcome.keyId && <> · Signed with key <code>{outcome.keyId}</code></>}
+        {outcome.keyId && <> · Signed with key <code className="font-mono text-ink">{outcome.keyId}</code></>}
       </p>
-    </>
+    </article>
   );
 }

@@ -37,7 +37,7 @@ sign out -> every open tab goes to the login page
 
 | Address | Page |
 |---|---|
-| `/` | `app/(public)/page.tsx`: what the platform is, how it works, and the forms in `components/verify-forms.tsx` (by certificate number and registration number, or by exam, roll and registration number). A "Staff sign in" link is in `components/public-frame.tsx` |
+| `/` | `app/(public)/page.tsx`: the forms in `components/verify-forms.tsx` (by certificate number and registration number, or by exam, roll and registration number) beside a picture of the certificate with made-up details (`components/public/certificate-picture.tsx`, `specimen.ts`); a live demo that computes the SHA-256 fingerprint in the browser (`components/public/fingerprint-demo.tsx`); how it works; what each result means. A "Staff sign in" link is in `components/public-frame.tsx` |
 | `/v/{token}` | `app/(public)/v/page.tsx`: the link inside the QR. Sends the whole link, with the signed data after `#`, to the API; without signed data it checks the token |
 
 Both show `components/verify-result.tsx` with one of the four answers. `lib/api.ts` makes the public calls.
@@ -47,5 +47,6 @@ Both show `components/verify-result.tsx` with one of the four answers. `lib/api.
 ## State, style, tests
 
 - State: in the address, the form or the memory of the page. The access token is only in memory; nothing is kept in browser storage.
-- Style: Tailwind CSS; colours and buttons in `app/globals.css`.
+- Style: Tailwind CSS. One design in `app/globals.css`: teal ink on paper, one radius scale, the button, field, link and card classes, focus rings, and motion that stops when the system asks for reduced motion. Green, amber, red and grey mean the four results only.
+- Fonts: Newsreader (headings) and Hanken Grotesk (text), stored in `app/fonts/` with their SIL Open Font License files and loaded with `next/font/local`, so the pages load nothing from other sites. `components/brand-mark.tsx` draws the seal.
 - Tests: `web/tests/*.spec.ts` (Playwright, Chromium, with made-up API answers in `fake-staff-api.ts`): `public-site.spec.ts`, `staff-session.spec.ts`, `staff-pages.spec.ts`, `staff-admin.spec.ts`, `staff-audit.spec.ts`, `slow-loading.spec.ts`. Server side: `tests/CertVerify.Api.IntegrationTests/Site/StaticSiteTests.cs` and `tests/CertVerify.Api.IntegrationTests/Auth/SessionTests.cs`.

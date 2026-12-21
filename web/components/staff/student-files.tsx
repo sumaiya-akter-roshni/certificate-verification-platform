@@ -28,10 +28,10 @@ export function StudentFiles({ id, certificateNo }: { id: string; certificateNo:
   };
 
   return (
-    <section aria-labelledby="files-heading" className="mb-6 flex max-w-4xl flex-wrap items-center gap-6 rounded-xl border border-slate-300 p-4">
+    <section aria-labelledby="files-heading" className="mb-6 flex max-w-4xl flex-wrap items-center gap-6 rounded-xl border border-line p-4">
       {preview && <img src={preview} width={160} height={160} alt={`QR code of certificate ${certificateNo}`} />}
       <div className="flex-1 basis-64">
-        <h2 id="files-heading" className="text-lg font-semibold">For the student</h2>
+        <h2 id="files-heading" className="text-2xl">For the student</h2>
         <p className="mt-1 mb-3 text-muted">The QR opens the public verify page and carries the Board&apos;s signature for offline checks.</p>
         {error && <Message kind="error">{error}</Message>}
         <div className="flex flex-wrap gap-2">
