@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Documents\Fonts\NotoSansBengali-SemiBold.ttf" LogicalName="NotoSansBengali-SemiBold.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="CertVerify.Infrastructure.Tests" />
   </ItemGroup>
 

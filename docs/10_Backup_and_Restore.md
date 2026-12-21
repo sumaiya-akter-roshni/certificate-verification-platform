@@ -18,7 +18,7 @@
 
 **Not in the backup. Keep a copy of these in a safe place, away from the server:**
 
-- the Board's private signing key. Without it, old certificates still verify, but new ones need a new key.
+- the Board's private signing key. Without it, new certificates need a new key, and the old ones verify only while the old key's fingerprint is in the settings ([runbook, section 6](RUNBOOK.md#6-the-signing-key-may-be-in-the-wrong-hands)). So keep the fingerprint too.
 - the other secrets: `Jwt__SigningKey`, `Verification__IpHashKey`, passwords.
 - the database login users. The role `certverify_app` is made again by the restore script; a login user in that role must be created by hand.
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using CertVerify.Application.Certificates.Documents;
+using QuestPDF.Drawing;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -12,11 +13,18 @@ internal sealed class CertificatePdf : ICertificatePdf
     private const string Ink = "#1F2A44";
     private const string Muted = "#5B6475";
     private const string Accent = "#0F5C4D";
+    private const string LatinFont = "Lato"; // comes with QuestPDF; it has no Bangla letters
+    private const string BanglaFont = "Noto Sans Bengali";
+    private const string BanglaFontFile = "NotoSansBengali-SemiBold.ttf";
 
     static CertificatePdf()
     {
         // QuestPDF is free under its Community licence for this project.
         QuestPDF.Settings.License = LicenseType.Community;
+
+        using var font = typeof(CertificatePdf).Assembly.GetManifestResourceStream(BanglaFontFile)
+            ?? throw new InvalidOperationException($"The font {BanglaFontFile} is missing from the program.");
+        FontManager.RegisterFontFromStream(font);
     }
 
     public byte[] Render(CertificateDocument document, byte[] qrPng)
@@ -27,7 +35,7 @@ internal sealed class CertificatePdf : ICertificatePdf
         {
             page.Size(PageSizes.A4);
             page.Margin(40);
-            page.DefaultTextStyle(t => t.FontSize(11).FontColor(Ink));
+            page.DefaultTextStyle(t => t.FontFamily(LatinFont, BanglaFont).FontSize(11).FontColor(Ink));
 
             page.Content().Border(1.5f).BorderColor(Accent).Padding(28).Column(column =>
             {

@@ -61,6 +61,7 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY}
       Signing__Kid: ${SIGNING_KID}
       Signing__PrivateKeyPem: ${SIGNING_PRIVATE_KEY}
+      Signing__TrustedFingerprints: ${SIGNING_TRUSTED_FINGERPRINTS:-}
       Verification__PublicBaseUrl: https://${PUBLIC_HOST}
       Verification__IpHashKey: ${IP_HASH_KEY}
       AUTOMAPPER_LICENSE_KEY: ${AUTOMAPPER_LICENSE_KEY:-}

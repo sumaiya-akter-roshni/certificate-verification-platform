@@ -6,8 +6,8 @@ namespace CertVerify.Application.Signing;
 public interface IPublicKeys
 {
     /// <summary>
-    /// The public key of an Active or Retired key; null when the key ID is unknown or the key is marked
-    /// Compromised (its signatures are no longer trusted). The caller disposes the key.
+    /// The public key of an Active or Retired key; null when the key ID is unknown, the key is marked
+    /// Compromised, or the key is not on the list of trusted keys kept outside the database. The caller disposes the key.
     /// </summary>
     Task<ECDsa?> FindTrustedAsync(string kid, CancellationToken cancellationToken = default);
 }

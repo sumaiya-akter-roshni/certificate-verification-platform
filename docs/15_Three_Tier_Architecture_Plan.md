@@ -186,7 +186,7 @@ Existing addresses and answers stay the same, so the Postman collection and most
 | Run the nightly check inside the API | The free plan runs only one program | Move `DailyLedgerCheck` from `src/CertVerify.Worker/` |
 | `/health` also asks the database | Today it says `Healthy` when the database is down (NFR-REL-03) | `src/CertVerify.Api/Program.cs` |
 | Compare with the ledger in every public check | The requirements ask for it (section 5.2, rule 2). Today only the nightly check does it. An owner of the database who switches the trigger off can set a revoked certificate back to Issued, and it shows Authentic until the night | `VerifyCertificateHandler.cs`, `IssuedRecordReader.cs` |
-| Trust only keys that are named outside the database | Today the trusted public keys are only a table. In a trial, a forged key, certificate and ledger row, added with the website's own database rights, gave **Authentic**. With this change the answer was **Tampered** | `PublicKeys.cs`. The API trusts its own key, and older keys named in a new setting, `Signing:TrustedFingerprints` |
+| **Done:** trust only keys that are named outside the database | Before, the trusted public keys were only a table. In a trial, a forged key, certificate and ledger row, added with the website's own database rights, gave **Authentic**. With this change the answer was **Tampered** | `PublicKeys.cs`. The API trusts its own key, and older keys named in a new setting, `Signing:TrustedFingerprints` |
 | Check where `refresh` and `logout` come from | On the free host, strangers have addresses next to ours (section 7) | `AuthEndpoints.cs`, `RefreshCookie.cs` |
 | Publish the end of the ledger | So a copy can be kept outside the database ([ADR-0012](adr/0012-publish-ledger-head.md)) | New: `GET /api/v1/public/ledger/head` and `GET /api/v1/public/ledger/entries/{sequence}` |
 | Set the request limit for IIS too | Inside IIS, the limit of 1 MB in `Program.cs` has no effect | `src/CertVerify.Api/Program.cs`, section 8.4 |
@@ -308,7 +308,7 @@ EF Core must be told about the trigger (`HasTrigger`), or saving fails. The test
 |---|---|
 | Change or delete a row, also as administrator | Refused by SQL Server |
 | Change an issued certificate, or set Revoked back to Issued | Refused by the trigger. If the owner switches it off, the public check still finds the change: Tampered |
-| Add a forged key, certificate and ledger row | Today: Authentic. With section 4: Tampered, because the key is not named outside the database |
+| Add a forged key, certificate and ledger row | Tampered (Authentic before section 4), because the key is not named outside the database |
 | Drop the ledger table and make a new one with other rows | Possible for the owner of the database. The outside copy finds it the next night, if a row that was already saved outside has changed |
 | Rewrite rows that are newer than the last outside copy | Not found. The nightly copy keeps this time short |
 
@@ -432,7 +432,7 @@ Each phase ends with a working `main`. Every point becomes a normal pull request
 ### Phase 2: the API is ready for one website
 
 - All changes of section 4.
-- Repair the PDF for names in Bangla (section 12, point 4): put a free Bangla font into the program. Tried with [Noto Sans Bengali](https://github.com/notofonts/bengali), and the names were printed correctly.
+- **Done:** repair the PDF for names in Bangla (section 12, point 4). The free font [Noto Sans Bengali](https://github.com/notofonts/bengali) is part of the program.
 
 **Done when** `/health` fails while the database is stopped, a changed status and a forged key both show Tampered at once, a certificate with a Bangla name gives a PDF, and the API shows a test page with the right content policy.
 
@@ -510,7 +510,7 @@ Found while preparing this plan. None of them was repaired here, because this ch
 | 1 | The trusted public keys are only a table in the same database | Who can write to the database can add an own key and a certificate signed with it. Tried: the result is Authentic, and the ledger check says Healthy | Phase 2 |
 | 2 | The public check does not compare with the ledger | If the owner of the database switches the trigger off and sets a revoked certificate back to Issued, it shows Authentic until the nightly check | Phase 2 |
 | 3 | The page behind a QR link ignores the signed data | A changed QR code with a genuine token shows Authentic | Phase 3 |
-| 4 | The PDF font has no Bangla letters | A certificate with a Bangla name can be issued and is then locked, but its PDF fails with error 500 | Phase 2 |
+| 4 | The PDF font had no Bangla letters | A certificate with a Bangla name could be issued and was then locked, but its PDF failed with error 500 | **Done** |
 | 5 | The ledger hash does not cover event type, certificate number and time | The nightly check compares type and number with the certificate, but a changed time is never found | Phase 1 |
 | 6 | The audit log is not protected | The website's database user can change and delete its rows | Phase 1 |
 | 7 | `/health` does not test the database | It says `Healthy` while nothing works | Phase 2 |
