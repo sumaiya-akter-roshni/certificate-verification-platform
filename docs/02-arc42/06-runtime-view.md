@@ -137,7 +137,8 @@ sequenceDiagram
 - The first sign-in with no authenticator yet uses `/api/v1/auth/2fa/setup` and `/2fa/enable` instead.
 - Five failed passwords or codes lock the account for 15 minutes. The lock also applies to the right password.
 - A code works only once. The last used time step is saved on the account.
-- A refresh token works once. If a replaced token comes back, every session of that user ends.
+- A refresh token works once. If a replaced token comes back, every session of that user ends. Within 30 seconds
+  of its own replacement it is a reload and gets the newest token of its session (`AuthService.ReuseGrace`).
 - Browser tabs renew under one lock, so parallel requests do not reuse a token.
 - A refresh that gets no answer keeps the session; only a refusal ends it.
 - Every request checks that the account is still active and still has the same security stamp,

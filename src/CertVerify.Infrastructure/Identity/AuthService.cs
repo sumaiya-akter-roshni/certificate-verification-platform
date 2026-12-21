@@ -23,6 +23,15 @@ internal sealed partial class AuthService(
     private const int MaxEmailLength = 256;
 
     /// <summary>Checked when there is no account, so both answers take the same time and do not tell which emails exist.</summary>
+    /// <summary>
+    /// A replaced refresh token that comes back this soon is the same browser asking twice: a reload while the first
+    /// answer was on its way (the free host wakes up slowly), or an answer that got lost. Later, every session ends.
+    /// </summary>
+    internal static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(30);
+
+    /// <summary>How often a renewal tries again after another call of the same session was faster.</summary>
+    private const int MaxAttempts = 3;
+
     private static readonly Lazy<string> NoAccountHash =
         new(() => new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser { FullName = "" }, Guid.NewGuid().ToString()));
 
@@ -140,46 +149,32 @@ internal sealed partial class AuthService(
 
     public async Task<AuthResult> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
     {
-        var stored = await FindRefreshTokenAsync(refreshToken, cancellationToken);
-        if (stored is null)
+        // A call that loses the race against another call of the same session looks again.
+        for (var attempt = 1; ; attempt++)
         {
-            return AuthResult.Fail(AuthStatus.InvalidToken);
-        }
-
-        var now = clock.GetUtcNow();
-        if (stored.RevokedAt is not null)
-        {
-            if (stored.ReplacedByTokenId is not null)
+            var stored = await FindRefreshTokenAsync(refreshToken, cancellationToken, track: false);
+            if (stored is null)
             {
-                await EndAllSessionsAfterReuseAsync(stored.UserId, now, cancellationToken);
+                return AuthResult.Fail(AuthStatus.InvalidToken);
             }
-            return AuthResult.Fail(AuthStatus.InvalidToken);
+
+            var now = clock.GetUtcNow();
+            var (current, isCopy) = stored.RevokedAt is null ? (stored, false) : await NewestInSessionAsync(stored, now, cancellationToken);
+            if (current is null)
+            {
+                if (isCopy)
+                {
+                    await EndAllSessionsAfterReuseAsync(stored.UserId, now, cancellationToken);
+                }
+                return AuthResult.Fail(AuthStatus.InvalidToken);
+            }
+
+            var result = await ReplaceTokenAsync(current, now, cancellationToken);
+            if (result is not null || attempt == MaxAttempts)
+            {
+                return result ?? AuthResult.Fail(AuthStatus.InvalidToken);
+            }
         }
-
-        var user = await users.FindByIdAsync(stored.UserId.ToString());
-        if (stored.ExpiresAt <= now || user is null || !user.IsActive || await users.IsLockedOutAsync(user))
-        {
-            return AuthResult.Fail(AuthStatus.InvalidToken);
-        }
-
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var (newToken, newRow) = AddRefreshToken(user.Id, now);
-        await db.SaveChangesAsync(cancellationToken);
-
-        // Only one caller can swap a token; a second caller with the same token gets nothing.
-        var swapped = await db.RefreshTokens
-            .Where(t => t.Id == stored.Id && t.RevokedAt == null)
-            .ExecuteUpdateAsync(set => set
-                .SetProperty(t => t.RevokedAt, now)
-                .SetProperty(t => t.ReplacedByTokenId, newRow.Id), cancellationToken);
-        if (swapped == 0)
-        {
-            return AuthResult.Fail(AuthStatus.InvalidToken);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        var (accessToken, accessExpires) = tokens.CreateAccessToken(user, await users.GetRolesAsync(user));
-        return new AuthResult(AuthStatus.Success, new IssuedTokens(accessToken, accessExpires, newToken, newRow.ExpiresAt));
     }
 
     public async Task LogoutAsync(string refreshToken, CancellationToken cancellationToken = default)
@@ -316,7 +311,7 @@ internal sealed partial class AuthService(
         return (token, row);
     }
 
-    private async Task<RefreshToken?> FindRefreshTokenAsync(string token, CancellationToken cancellationToken)
+    private async Task<RefreshToken?> FindRefreshTokenAsync(string token, CancellationToken cancellationToken, bool track = true)
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -324,7 +319,62 @@ internal sealed partial class AuthService(
         }
 
         var hash = TokenService.HashRefreshToken(token);
-        return await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
+        var rows = track ? db.RefreshTokens : db.RefreshTokens.AsNoTracking();
+        return await rows.SingleOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
+    }
+
+    /// <summary>
+    /// What a replaced token that comes back means. Within <see cref="ReuseGrace"/> of its own replacement it is the
+    /// same browser asking again: it gets the newest token of its session, or nothing when the session was signed out.
+    /// Later it can only be a copy. The time counts from the token itself, so renewing again does not make it longer.
+    /// </summary>
+    private async Task<(RefreshToken? Newest, bool IsCopy)> NewestInSessionAsync(RefreshToken replaced, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (now - replaced.RevokedAt > ReuseGrace)
+        {
+            return (null, replaced.ReplacedByTokenId is not null);
+        }
+
+        var token = replaced;
+        for (var step = 0; step < MaxAttempts * 2 && token.ReplacedByTokenId is { } nextId; step++)
+        {
+            token = await db.RefreshTokens.AsNoTracking().SingleAsync(t => t.Id == nextId, cancellationToken);
+            if (token.RevokedAt is null)
+            {
+                return (token.ExpiresAt > now ? token : null, false);
+            }
+        }
+        return (null, false); // signed out: there is nothing to give, and nothing to end
+    }
+
+    /// <summary>Gives new tokens for this one, which then stops working. Null when another call replaced it first.</summary>
+    private async Task<AuthResult?> ReplaceTokenAsync(RefreshToken current, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByIdAsync(current.UserId.ToString());
+        if (current.ExpiresAt <= now || user is null || !user.IsActive || await users.IsLockedOutAsync(user))
+        {
+            return AuthResult.Fail(AuthStatus.InvalidToken);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var (newToken, newRow) = AddRefreshToken(user.Id, now);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Only one caller can swap a token. The other one waits for the first to finish, and then finds nothing to swap.
+        var swapped = await db.RefreshTokens
+            .Where(t => t.Id == current.Id && t.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(t => t.RevokedAt, now)
+                .SetProperty(t => t.ReplacedByTokenId, newRow.Id), cancellationToken);
+        if (swapped == 0)
+        {
+            db.Entry(newRow).State = EntityState.Detached; // its row goes with the transaction
+            return null;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        var (accessToken, accessExpires) = tokens.CreateAccessToken(user, await users.GetRolesAsync(user));
+        return new AuthResult(AuthStatus.Success, new IssuedTokens(accessToken, accessExpires, newToken, newRow.ExpiresAt));
     }
 
     /// <summary>An old refresh token came back: someone may have copied it, so every session of the user ends.</summary>

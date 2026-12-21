@@ -369,11 +369,12 @@ Why two hosts: [ADR-0014](adr/0014-pages-on-vercel.md). Nothing in this section 
 4. Switch on [remote access](https://help.monsterasp.net/databases/mssql/remote-access) for the owner of the database.
 5. Make the tables from your own computer, with the owner's connection string: the command `setup-database` of `CertVerify.Api` does it. It also makes the first accounts, from `Seed__AdminEmail` and `Seed__AdminPassword`. With `Seed__DemoPassword` it adds a demo Issuer, Approver and Auditor.
 6. Enter the settings as [environment variables](https://help.monsterasp.net/websites/configuration/environment-variables) (8.3).
-7. Publish (8.4) and open `/health` at the address of the API.
+7. Publish (8.4) and open `https://` and the address of the API, then `/health`. It must say `Healthy` without sending the browser in a circle. If the page keeps reloading, the host ends HTTPS on another machine: set `ReverseProxy__KnownNetworks` to that machine's network. If it says nothing at all, read `logs\stdout_*.log` in the site's folder.
 8. Deploy the folder `web` on Vercel, with the settings of 8.3. Then open the pages at the Vercel address.
-9. Log in to every account once and set up 2FA. Until then the password alone opens the account.
-10. Set the repository variable `API_URL` on GitHub. The nightly copy starts with it.
-11. Issue one certificate, scan its QR code with a phone, and run the Postman collection.
+9. On Vercel, open the staff sign-in, reload a page right after signing in, and check a certificate: this shows whether Vercel passes the cookie on and how long it waits for a sleeping API.
+10. Log in to every account once and set up 2FA. Until then the password alone opens the account.
+11. Set the repository variable `API_URL` on GitHub. The nightly copy starts with it.
+12. Issue one certificate, scan its QR code with a phone, and run the Postman collection.
 
 Tried on SQL Server 2025 on a local computer: the set-up needs only the rights of the database owner, and the site then works with read and write rights.
 
@@ -408,10 +409,15 @@ All settings are explained in [Contributing, section 4](CONTRIBUTING.md#4-settin
 The API, from your own computer:
 
 ```bash
-dotnet publish src/CertVerify.Api -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -p:ServerGarbageCollection=false -o publish
+dotnet publish src/CertVerify.Api -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -o publish
 ```
 
-Then upload the folder `publish`. `PublishReadyToRun` makes the start faster, `ServerGarbageCollection=false` keeps the memory small. For IIS, these points are already in the code:
+Then upload the folder `publish`. `PublishReadyToRun` makes the start faster. For IIS, these points are already in the code:
+
+- **Memory:** `CertVerify.Api.csproj` turns off the server garbage collector, which keeps a heap for each processor core. The free plan gives 256 MB.
+- **Logs:** `web.config` writes start-up errors, warnings and `LEDGER BROKEN` to `logs\stdout_*.log` in the site's folder, because the host keeps no other logs. Request logs are off, so the file grows slowly; delete old files now and then.
+- **A slow database at the start:** the API tries again three times (`Database:StartupRetries`), then starts anyway and answers 503 on `/health` until the database is back. A key that does not match the registered one still stops it.
+- **Waking up:** the pages wait up to 45 seconds for a check and say after 5 seconds that the server is waking up. A reload while it wakes up does not sign anyone out.
 
 - **Request limit:** `Program.cs` sets it for IIS too. Without it, IIS accepted a request of 2 MB.
 - **Server names:** `src/CertVerify.Api/web.config` removes the headers `Server` and `X-Powered-By`.

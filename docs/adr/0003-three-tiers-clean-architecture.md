@@ -35,3 +35,5 @@ One API holds all rules. The code has three tiers: Presentation, Business Logic 
 
 **Risks**
 - A wrong project reference would break the tiers quietly. `LayerDependencyTests` fails when that happens.
+
+**Note, 22 December 2026:** one exception is on purpose. The login rules (lockout, a refresh token that works once, how long an invitation lasts) are in `CertVerify.Infrastructure/Identity/AuthService.cs` and `StaffAccounts.cs`, next to ASP.NET Core Identity. They are built on Identity's `UserManager`, which belongs to Data Access, so moving them would mean a copy of Identity's interface in Business Logic. They are tested against a real database (`SessionTests`, `LoginTests`). Every other rule is in `CertVerify.Application`.

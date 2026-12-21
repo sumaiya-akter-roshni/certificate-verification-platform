@@ -28,7 +28,8 @@ security headers (`UseWebSecurity`) -> exception handler (not in Development) ->
 | POST `/certificates/{id}/approve`, `/reject` | Approver, not own | `ApproveCertificateHandler`, `RejectCertificateHandler` |
 | POST `/certificates/{id}/revoke` | Approver | `RevokeCertificateHandler` |
 | GET `/certificates/{id}/qr.png`, `/certificate.pdf` | Issuer, Approver | `GetCertificateDocumentHandler` |
-| GET `/audit-logs`, `/audit-logs.csv` | Auditor | `IAuditLogReader` |
+| GET `/audit-logs` | Auditor | `IAuditLogReader` |
+| GET `/audit-logs.csv` | Auditor | `ExportAuditLogHandler` (writes the export to the audit log first) |
 | GET `/ledger/health` | Auditor | `ILedgerChecks` |
 | POST `/ledger/check` | Super Admin | `CheckLedgerHandler` |
 | GET `/users`, POST `/users`, PATCH `/users/{id}`, POST `/users/{id}/invite` | Super Admin | `ManageStaffHandler` (`IStaffAccounts`) |

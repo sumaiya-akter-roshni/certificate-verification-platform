@@ -34,6 +34,21 @@ test("a whole QR link is checked with its signed data", async ({ page }) => {
   ]);
 });
 
+test("the result stays the title when the page puts in its own title later", async ({ page }) => {
+  // Next.js may add its title to the head after the result is shown, on a slow computer.
+  await answerWith(page, authentic);
+  await page.goto("/v/AbC");
+  await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+
+  await page.evaluate(() => {
+    const late = document.createElement("title");
+    late.textContent = "Certificate Verification · Dhaka Education Board";
+    document.head.prepend(late);
+  });
+
+  await expect(page).toHaveTitle(/^Authentic/);
+});
+
 test("a link without signed data is checked by its token", async ({ page }) => {
   const calls = await answerWith(page, authentic);
   await page.goto("/v/AbC_123-xyz0");
@@ -100,6 +115,26 @@ test("the home page explains the platform and leads to the staff sign-in", async
   await expect(page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/#how-it-works");
   await expect(page.getByRole("link", { name: "Staff sign in" })).toHaveAttribute("href", "/staff/login/");
   await expect(page.getByText("student project")).toHaveCount(0); // only the demo has the banner
+});
+
+test("a slow answer says that the server is waking up", async ({ page }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.clock.install();
+  await page.route("**/api/**", async (route) => {
+    await answered;
+    await route.fulfill({ json: authentic });
+  });
+  await page.goto("/v/AbC");
+  await expect(page.getByText("Checking the certificate…")).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByText(/The server is waking up/)).toBeVisible();
+  answer();
+
+  await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
 });
 
 test("too many checks", async ({ page }) => {

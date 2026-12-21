@@ -60,11 +60,22 @@ public class DraftFieldsValidatorTests
     [InlineData("10452A")]
     [InlineData("104 520")]
     [InlineData("123456789012345678901")]
+    [InlineData("১০৪৫২০")] // Bangla digits: a search with 0 to 9 would never find the certificate
     public void Roll_must_be_digits(string roll)
     {
         var result = _validator.Validate(Valid() with { RollNo = roll });
 
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.RollNo));
+    }
+
+    [Theory]
+    [InlineData("21223344A5")]
+    [InlineData("২১২২৩৩৪৪৫৫")]
+    public void Registration_number_must_be_digits_0_to_9(string registrationNo)
+    {
+        var result = _validator.Validate(Valid() with { RegistrationNo = registrationNo });
+
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(DraftFields.RegistrationNo));
     }
 
     [Theory]

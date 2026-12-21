@@ -133,10 +133,10 @@ public sealed partial class VerifyCertificateHandler(
     private const int MinYear = 1990;
     private const int MaxYear = 2100;
 
-    [GeneratedRegex(@"^DEB-\d{4}-\d{7}$")]
+    [GeneratedRegex(@"^DEB-[0-9]{4}-[0-9]{7}$")]
     private static partial Regex CertificateNumberFormat();
 
-    [GeneratedRegex(@"^\d{1,20}$")]
+    [GeneratedRegex(@"^[0-9]{1,20}$")]
     private static partial Regex DigitsFormat();
 
     /// <summary>The record when it has this registration number, otherwise null.</summary>

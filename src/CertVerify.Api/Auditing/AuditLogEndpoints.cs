@@ -51,17 +51,17 @@ internal static class AuditLogEndpoints
     }
 
     private static async Task<IResult> ExportAsync(
-        [AsParameters] AuditLogFilter filter, IValidator<AuditLogFilter> validator, IAuditLogReader reader, IAuditLog audit, TimeProvider clock, HttpContext http, CancellationToken ct)
+        [AsParameters] AuditLogFilter filter, IValidator<AuditLogFilter> validator, ExportAuditLogHandler export, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         if (Problem(filter, validator) is { } problem)
         {
             return problem;
         }
 
-        await audit.WriteAsync(new AuditEntry(AuditActions.Export, AuditEntities.AuditLog, Details: filter), ct);
+        var entries = await export.HandleAsync(filter, ct);
         http.Response.Headers.CacheControl = "no-store";
         var today = BoardCalendar.Today(clock.GetUtcNow()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return TypedResults.Stream(body => WriteCsvAsync(body, reader.ReadAllAsync(filter, ct), ct), "text/csv; charset=utf-8", $"audit-log-{today}.csv");
+        return TypedResults.Stream(body => WriteCsvAsync(body, entries, ct), "text/csv; charset=utf-8", $"audit-log-{today}.csv");
     }
 
     private static async Task WriteCsvAsync(Stream body, IAsyncEnumerable<AuditLogItem> items, CancellationToken ct)

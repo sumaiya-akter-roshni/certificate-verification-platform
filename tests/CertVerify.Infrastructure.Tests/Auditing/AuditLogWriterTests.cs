@@ -76,6 +76,25 @@ public class AuditLogWriterTests(DatabaseFixture database)
         Assert.Equal("IX_Exams_Type_Year", error.ConstraintName);
     }
 
+    [Fact]
+    public async Task A_second_certificate_for_the_same_roll_is_reported_as_that_rule()
+    {
+        // The use cases know the rule, not the name of the index behind it.
+        await using var db = database.CreateContext();
+        var user = await TestData.AddUserAsync(db);
+        var first = TestData.Draft(user.Id);
+        db.Certificates.Add(first);
+        await db.SaveChangesAsync();
+        var second = TestData.Draft(user.Id);
+        second.RollNo = first.RollNo;
+        db.Certificates.Add(second);
+
+        var error = await Assert.ThrowsAsync<UniqueConstraintException>(
+            () => Writer(db, userId: null, ip: null).WriteAsync(new AuditEntry(AuditActions.Create, "Certificate")));
+
+        Assert.Equal(UniqueRules.RollPerExam, error.ConstraintName);
+    }
+
     [Theory]
     [InlineData("", "Certificate")]
     [InlineData("Approve", " ")]

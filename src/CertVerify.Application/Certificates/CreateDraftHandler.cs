@@ -46,7 +46,7 @@ public sealed class CreateDraftHandler(
                 new AuditEntry(AuditActions.Create, AuditEntities.Certificate, certificate.Id.ToString(), new { exam = exam!.DisplayName, rollNo = certificate.RollNo }),
                 cancellationToken);
         }
-        catch (UniqueConstraintException e) when (e.ConstraintName == DraftChecks.DuplicateRollConstraint)
+        catch (UniqueConstraintException e) when (e.ConstraintName == UniqueRules.RollPerExam)
         {
             // Someone saved the same roll between our check and our save.
             return DraftChecks.Duplicate(exam!, certificate.RollNo);

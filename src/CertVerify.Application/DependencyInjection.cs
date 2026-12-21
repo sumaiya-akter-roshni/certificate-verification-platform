@@ -1,7 +1,9 @@
 using System.Reflection;
+using CertVerify.Application.Auditing;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Dashboard;
+using CertVerify.Application.Ledger;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
 using CertVerify.Application.Users;
@@ -31,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<GetDashboardHandler>();
         services.AddScoped<ManageStaffHandler>();
         services.AddScoped<ManageMasterDataHandler>();
+        services.AddScoped<CheckLedgerHandler>();
+        services.AddScoped<ExportAuditLogHandler>();
         return services;
     }
 }
