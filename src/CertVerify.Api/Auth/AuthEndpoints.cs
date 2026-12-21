@@ -13,6 +13,7 @@ internal static class AuthEndpoints
     {
         var auth = app.MapGroup("/api/v1/auth").WithTags("Auth").AllowAnonymous();
 
+        auth.MapPost("/invite/accept", AcceptInviteAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("Invited staff: set the first password. Then log in").Produces(StatusCodes.Status204NoContent);
         auth.MapPost("/login", LoginAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("Step 1: email and password").Produces<LoginResponse>();
         auth.MapPost("/2fa", VerifyTwoFactorAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("Step 2: the 6-digit code; returns the access token").Produces<AccessTokenResponse>();
         auth.MapPost("/2fa/setup", GetTwoFactorSetupAsync).RequireRateLimiting(RateLimits.LoginPolicy).WithSummary("First login: get the key for the authenticator app").Produces<TwoFactorSetupResponse>();
@@ -22,6 +23,18 @@ internal static class AuthEndpoints
 
         app.MapGet("/api/v1/me", MeAsync).WithTags("Auth").RequireAuthorization().WithSummary("Who is logged in").Produces<MeResponse>();
         return app;
+    }
+
+    private static async Task<IResult> AcceptInviteAsync(AcceptInviteRequest request, IAuthService auth, CancellationToken ct)
+    {
+        var answer = await auth.AcceptInviteAsync(request.Token ?? "", request.Password ?? "", ct);
+        if (answer.IsAccepted)
+        {
+            return TypedResults.NoContent();
+        }
+        return answer.PasswordErrors is { } errors
+            ? ApiProblems.Validation(new Dictionary<string, string[]> { ["password"] = [.. errors] })
+            : ApiProblems.InviteInvalid();
     }
 
     private static async Task<IResult> LoginAsync(LoginRequest request, IAuthService auth, CancellationToken ct)

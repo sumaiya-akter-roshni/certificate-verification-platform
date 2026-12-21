@@ -12,6 +12,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
 {
     public const string ChallengePurpose = "2fa-challenge";
     public const string SetupPurpose = "2fa-setup";
+    public const string InvitePurpose = "invite";
 
     private const string PurposeClaim = "purpose";
 
@@ -34,8 +35,11 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
         return (Create(claims, _options.Audience, expiresAt), expiresAt);
     }
 
-    /// <summary>A short token that proves step 1 passed. It has its own audience, so it is never accepted as an access token.</summary>
-    public string CreateStepToken(ApplicationUser user, string purpose)
+    /// <summary>
+    /// A token for one step: the login after the password, or the invitation. It has its own audience, so it is never
+    /// accepted as an access token.
+    /// </summary>
+    public string CreateStepToken(ApplicationUser user, string purpose, TimeSpan? lifetime = null)
     {
         var claims = new[]
         {
@@ -43,7 +47,7 @@ internal sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cl
             new Claim(PurposeClaim, purpose),
             new Claim(AccessTokenValidation.StampClaim, user.SecurityStamp ?? ""),
         };
-        return Create(claims, StepAudience(purpose), clock.GetUtcNow().AddMinutes(_options.StepTokenMinutes));
+        return Create(claims, StepAudience(purpose), clock.GetUtcNow() + (lifetime ?? StepTokenLifetime));
     }
 
     public TimeSpan StepTokenLifetime => TimeSpan.FromMinutes(_options.StepTokenMinutes);

@@ -1071,7 +1071,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a03\",\n      \"eiin\": \"100003\",\n      \"name\": \"Sample Girls' School and College\",\n      \"district\": \"Narayanganj\"\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a01\",\n      \"eiin\": \"100001\",\n      \"name\": \"Sample Govt. High School\",\n      \"district\": \"Dhaka\"\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a04\",\n      \"eiin\": \"100004\",\n      \"name\": \"Sample Ideal School\",\n      \"district\": \"Gazipur\"\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a02\",\n      \"eiin\": \"100002\",\n      \"name\": \"Sample Model College\",\n      \"district\": \"Dhaka\"\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 4\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a03\",\n      \"eiin\": \"100003\",\n      \"name\": \"Sample Girls' School and College\",\n      \"district\": \"Narayanganj\",\n      \"isActive\": true\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a01\",\n      \"eiin\": \"100001\",\n      \"name\": \"Sample Govt. High School\",\n      \"district\": \"Dhaka\",\n      \"isActive\": true\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a04\",\n      \"eiin\": \"100004\",\n      \"name\": \"Sample Ideal School\",\n      \"district\": \"Gazipur\",\n      \"isActive\": true\n    },\n    {\n      \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a02\",\n      \"eiin\": \"100002\",\n      \"name\": \"Sample Model College\",\n      \"district\": \"Dhaka\",\n      \"isActive\": true\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 4\n}"
             }
           ]
         }
@@ -1693,6 +1693,125 @@
               ],
               "cookie": [],
               "body": "{\n  \"id\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n  \"status\": \"Issued\",\n  \"certificateNo\": \"DEB-2026-0000001\",\n  \"issuedAt\": \"2026-12-21T16:13:11.5892479+00:00\",\n  \"keyId\": \"deb-2026-12\",\n  \"ledgerSequence\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search and filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Finds exactly this certificate', () => pm.expect(pm.response.json().items.map(c => c.id)).to.eql([pm.environment.get('certificateId')]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates?search={{certificateNo}}&status=Issued&page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "{{certificateNo}}"
+                },
+                {
+                  "key": "status",
+                  "value": "Issued"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "`search`: part of the number or name, or the start of the roll or registration number. More filters: `examId`, `year`, `institutionId`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/certificates?search={{certificateNo}}&status=Issued&page=1&pageSize=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "certificates"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "{{certificateNo}}"
+                    },
+                    {
+                      "key": "status",
+                      "value": "Issued"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "`search`: part of the number or name, or the start of the roll or registration number. More filters: `examId`, `year`, `institutionId`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{issuerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"ac2c4a73-ae7f-4cc2-b6ad-0b0324266f86\",\n      \"certificateNo\": \"DEB-2026-0000001\",\n      \"status\": \"Issued\",\n      \"examName\": \"SSC 2026\",\n      \"rollNo\": \"869590855\",\n      \"studentName\": \"Example Student\",\n      \"institutionName\": \"Sample Girls' School and College\",\n      \"gpa\": 4.89,\n      \"createdById\": \"01a29960-c23e-7ccc-9bb5-ef1dd163cf61\",\n      \"createdByName\": \"Demo Issuer\",\n      \"createdAt\": \"2026-12-21T16:13:10.959028+00:00\",\n      \"submittedAt\": \"2026-12-21T16:13:11.261413+00:00\"\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 1\n}"
             }
           ]
         },
@@ -4000,7 +4119,1165 @@
       ]
     },
     {
-      "name": "9. Refused requests",
+      "name": "9. Administration (Super Admin)",
+      "description": "Staff accounts, exams and institutes. The account postman@certverify.test is used again in every run and is switched off at the end.",
+      "item": [
+        {
+          "name": "Dashboard numbers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Counts issued and revoked certificates', () => pm.expect(pm.response.json().certificates).to.have.all.keys('draft', 'pendingApproval', 'issued', 'revoked'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": "Certificates by status, the public checks of the last 7 days, and ledger health. Any staff role.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dashboard/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dashboard",
+                    "summary"
+                  ]
+                },
+                "description": "Certificates by status, the public checks of the last 7 days, and ledger health. Any staff role.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{auditorToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"certificates\": {\n    \"draft\": 1,\n    \"pendingApproval\": 0,\n    \"issued\": 3,\n    \"revoked\": 1\n  },\n  \"verifications\": {\n    \"authentic\": 4,\n    \"revoked\": 1,\n    \"tampered\": 0,\n    \"invalid\": 2\n  },\n  \"recentVerifications\": [\n    {\n      \"verifiedAt\": \"2026-12-22T04:12:00+00:00\",\n      \"result\": \"Revoked\",\n      \"method\": \"CertificateNo\",\n      \"certificateNo\": \"DEB-2026-0000001\"\n    }\n  ],\n  \"ledger\": {\n    \"status\": \"Healthy\",\n    \"checkedAt\": \"2026-12-22T04:11:00+00:00\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add an exam year",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201, or 409 when an earlier run made it', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/exams",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "exams"
+              ]
+            },
+            "description": "`type`: SSC or HSC.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"HSC\",\n  \"year\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/exams",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "exams"
+                  ]
+                },
+                "description": "`type`: SSC or HSC.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"HSC\",\n  \"year\": 2000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"7d4c9b1e-51f5-4c3a-bb7e-2f5a7c1d9e01\",\n  \"type\": \"HSC\",\n  \"year\": 2000,\n  \"displayName\": \"HSC 2000\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add an institute",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201, or 409 when an earlier run made it', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/institutions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "institutions"
+              ]
+            },
+            "description": "The name and EIIN never change afterwards, because they are part of what is signed.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eiin\": \"999001\",\n  \"name\": \"Postman College\",\n  \"district\": \"Dhaka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/institutions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "institutions"
+                  ]
+                },
+                "description": "The name and EIIN never change afterwards, because they are part of what is signed.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eiin\": \"999001\",\n  \"name\": \"Postman College\",\n  \"district\": \"Dhaka\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"0c6d1f4a-7c2b-4ad5-9d6e-8b3f5a7c9e02\",\n  \"eiin\": \"999001\",\n  \"name\": \"Postman College\",\n  \"district\": \"Dhaka\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Close an institute or open it again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('It is open', () => pm.expect(pm.response.json().isActive).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/institutions/{{institutionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "institutions",
+                "{{institutionId}}"
+              ]
+            },
+            "description": "A closed institute is not offered for new drafts. Its certificates stay valid.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/institutions/{{institutionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "institutions",
+                    "{{institutionId}}"
+                  ]
+                },
+                "description": "A closed institute is not offered for new drafts. Its certificates stay valid.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"9d3e7a10-2b4c-4f6e-8a1b-3c5d7e9f1a01\",\n  \"eiin\": \"100001\",\n  \"name\": \"Sample Govt. High School\",\n  \"district\": \"Dhaka\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invite a person",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201, or 409 when an earlier run made it', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "The answer holds a token that sets the password, once. The staff page makes a link of it: `/staff/invite/#token`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users"
+                  ]
+                },
+                "description": "The answer holds a token that sets the password, once. The staff page makes a link of it: `/staff/invite/#token`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"inviteToken\": \"eyJhbGciOi\\u2026\",\n  \"expiresAt\": \"2026-12-25T04:10:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "List staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const person = pm.response.json().items.find(p => p.email === 'postman@certverify.test');",
+                  "pm.test('The invited person is in the list', () => pm.expect(person).to.be.an('object'));",
+                  "pm.environment.set('staffId', person.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users?page=1&pageSize=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "By name. `state`: Invited, Active or Off.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users?page=1&pageSize=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "pageSize",
+                      "value": "100"
+                    }
+                  ]
+                },
+                "description": "By name. `state`: Invited, Active or Off.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n      \"fullName\": \"Postman Person\",\n      \"email\": \"postman@certverify.test\",\n      \"roles\": [\n        \"Auditor\"\n      ],\n      \"state\": \"Invited\",\n      \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n      \"lastLoginAt\": null\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 100,\n  \"totalCount\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change the roles and switch the account on",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The account is on', () => pm.expect(pm.response.json().state).to.not.equal('Off'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{staffId}}"
+              ]
+            },
+            "description": "Send `roles`, `isActive` or both. It counts at the next request of that person.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{staffId}}"
+                  ]
+                },
+                "description": "Send `roles`, `isActive` or both. It counts at the next request of that person.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"state\": \"Invited\",\n  \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n  \"lastLoginAt\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Invite again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('inviteToken', pm.response.json().inviteToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{staffId}}/invite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{staffId}}",
+                "invite"
+              ]
+            },
+            "description": "For a lost password or phone. The old password, the 2FA key and every session end.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{staffId}}/invite",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{staffId}}",
+                    "invite"
+                  ]
+                },
+                "description": "For a lost password or phone. The old password, the 2FA key and every session end.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"inviteToken\": \"eyJhbGciOi\\u2026\",\n  \"expiresAt\": \"2026-12-25T04:10:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Accept the invitation",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('newPassword', pm.variables.replaceIn('Aa1-{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "invite",
+                "accept"
+              ]
+            },
+            "description": "No login. The invited person sets the password, then logs in and sets up 2FA. The password of this request is random and not kept.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "invite",
+                    "accept"
+                  ]
+                },
+                "description": "No login. The invited person sets the password, then logs in and sets up 2FA. The password of this request is random and not kept.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Accept it twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error type is invite-invalid', () => pm.expect(pm.response.json().type).to.match(/invite-invalid$/));",
+                  "pm.environment.set('inviteToken', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "invite",
+                "accept"
+              ]
+            },
+            "description": "An invitation works once.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"Aa1-{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/auth/invite/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "invite",
+                    "accept"
+                  ]
+                },
+                "description": "An invitation works once.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{inviteToken}}\",\n  \"password\": \"Aa1-{{$guid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/invite-invalid\",\n  \"title\": \"This invitation was used already or is too old. Ask a Super Admin for a new one.\",\n  \"status\": 401\n}"
+            }
+          ]
+        },
+        {
+          "name": "Switch the account off",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The account is off', () => pm.expect(pm.response.json().state).to.equal('Off'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{staffId}}"
+              ]
+            },
+            "description": "That person is out at once.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{staffId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{staffId}}"
+                  ]
+                },
+                "description": "That person is out at once.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"state\": \"Off\",\n  \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n  \"lastLoginAt\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Refused requests",
       "description": "Requests that must fail: the security and the validation rules. Run folders 2 and 3 first. Errors use Problem Details (RFC 9457).",
       "item": [
         {
@@ -4351,6 +5628,88 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Wrong role lists staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Only a Super Admin sees the accounts.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users"
+                  ]
+                },
+                "description": "Only a Super Admin sees the accounts.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{issuerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\n  \"title\": \"Forbidden\",\n  \"status\": 403\n}"
+            }
+          ]
         },
         {
           "name": "Wrong fields",

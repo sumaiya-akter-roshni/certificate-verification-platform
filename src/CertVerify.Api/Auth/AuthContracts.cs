@@ -2,6 +2,9 @@ namespace CertVerify.Api.Auth;
 
 public sealed record LoginRequest(string? Email, string? Password);
 
+/// <param name="Token">From the invitation link.</param>
+public sealed record AcceptInviteRequest(string? Token, string? Password);
+
 /// <summary>Step 1 answer. Exactly one of the two tokens is set.</summary>
 public sealed record LoginResponse(
     bool RequiresTwoFactor,

@@ -8,6 +8,7 @@ using CertVerify.Application.Common;
 using CertVerify.Application.PublicVerify;
 using CertVerify.Application.Ledger;
 using CertVerify.Application.Signing;
+using CertVerify.Application.Users;
 using CertVerify.Infrastructure.Certificates;
 using CertVerify.Infrastructure.Dashboard;
 using CertVerify.Infrastructure.Documents;
@@ -57,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
         services.AddScoped<CheckLedgerHandler>();
         services.AddScoped<IMasterDataReader, MasterDataReader>();
+        services.AddScoped<IMasterDataRepository, MasterDataRepository>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<ICertificateReader, CertificateReader>();
         services.AddScoped<ICertificateNumbers, CertificateNumbers>();
@@ -103,5 +105,6 @@ public static class DependencyInjection
 
         services.AddScoped<TokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IStaffAccounts, StaffAccounts>();
     }
 }

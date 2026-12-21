@@ -21,9 +21,9 @@ internal sealed class MasterDataReader(CertVerifyDbContext db, IMapper mapper) :
             .ProjectTo<ExamItem>(mapper.ConfigurationProvider)
             .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<PagedResult<InstitutionItem>> SearchInstitutionsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<InstitutionItem>> SearchInstitutionsAsync(string? search, bool includeInactive, int page, int pageSize, CancellationToken cancellationToken = default)
     {
-        var query = db.Institutions.AsNoTracking().Where(i => i.IsActive);
+        var query = db.Institutions.AsNoTracking().Where(i => i.IsActive || includeInactive);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = "%" + EscapeLike(search.Trim()) + "%";

@@ -11,6 +11,9 @@ internal static class ApiProblems
     public static IResult InvalidCredentials() =>
         Problem("invalid-credentials", "Email or password is wrong.", StatusCodes.Status401Unauthorized);
 
+    public static IResult InviteInvalid() =>
+        Problem("invite-invalid", "This invitation was used already or is too old. Ask a Super Admin for a new one.", StatusCodes.Status401Unauthorized);
+
     public static IResult AccountLocked() =>
         Problem("account-locked", "Account locked. Try again in 15 minutes.", StatusCodes.Status423Locked);
 

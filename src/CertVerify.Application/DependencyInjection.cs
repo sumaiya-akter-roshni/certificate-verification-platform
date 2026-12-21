@@ -2,7 +2,9 @@ using System.Reflection;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Certificates.Documents;
 using CertVerify.Application.Dashboard;
+using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
+using CertVerify.Application.Users;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<GetCertificateDocumentHandler>();
         services.AddScoped<VerifyCertificateHandler>();
         services.AddScoped<GetDashboardHandler>();
+        services.AddScoped<ManageStaffHandler>();
+        services.AddScoped<ManageMasterDataHandler>();
         return services;
     }
 }

@@ -5,6 +5,8 @@ public static class AuditEntities
 {
     public const string AuditLog = "AuditLog";
     public const string Certificate = "Certificate";
+    public const string Exam = "Exam";
+    public const string Institution = "Institution";
     public const string Ledger = "Ledger";
     public const string User = "User";
 }

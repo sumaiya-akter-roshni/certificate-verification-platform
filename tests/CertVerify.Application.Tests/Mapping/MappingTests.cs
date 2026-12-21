@@ -133,7 +133,7 @@ public class MappingTests
         var row = NewRow();
 
         Assert.Equal(new ExamItem(row.Exam.Id, ExamType.Ssc, 2025, "SSC 2025"), Mapper.Map<ExamItem>(row.Exam));
-        Assert.Equal(new InstitutionItem(row.Institution.Id, "100001", "Sample School", "Dhaka"), Mapper.Map<InstitutionItem>(row.Institution));
+        Assert.Equal(new InstitutionItem(row.Institution.Id, "100001", "Sample School", "Dhaka", true), Mapper.Map<InstitutionItem>(row.Institution));
     }
 
     private static CertificateRow NewRow()

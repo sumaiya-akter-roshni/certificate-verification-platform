@@ -26,6 +26,30 @@ internal sealed partial class AuthService(
     private static readonly Lazy<string> NoAccountHash =
         new(() => new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser { FullName = "" }, Guid.NewGuid().ToString()));
 
+    public async Task<InviteAnswer> AcceptInviteAsync(string inviteToken, string password, CancellationToken cancellationToken = default)
+    {
+        var user = await UserFromStepTokenAsync(inviteToken, TokenService.InvitePurpose, checkStamp: true);
+        if (user is null || user.PasswordHash is not null)
+        {
+            return new InviteAnswer(IsAccepted: false);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var result = await users.AddPasswordAsync(user, password); // also a new security stamp, so the invitation is used up
+        if (!result.Succeeded)
+        {
+            // Two requests with the same invitation: the second one finds the account changed.
+            var isUsed = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+            return new InviteAnswer(IsAccepted: false, isUsed ? null : result.Errors.Select(e => e.Description).ToList());
+        }
+
+        await audit.WriteAsync(
+            new AuditEntry(AuditActions.Update, AuditEntities.User, user.Id.ToString(), new { email = user.Email, passwordSet = true }, ActorId: user.Id),
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new InviteAnswer(IsAccepted: true);
+    }
+
     public async Task<LoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(email) || email.Length > MaxEmailLength || string.IsNullOrEmpty(password))
@@ -34,10 +58,10 @@ internal sealed partial class AuthService(
         }
 
         var user = await users.FindByEmailAsync(email.Trim());
-        if (user is null || !user.IsActive)
+        if (user is null || !user.IsActive || user.PasswordHash is null)
         {
             users.PasswordHasher.VerifyHashedPassword(user ?? new ApplicationUser { FullName = "" }, NoAccountHash.Value, password);
-            await AuditFailureAsync(user, email, user is null ? "unknown email" : "inactive account", cancellationToken);
+            await AuditFailureAsync(user, email, user is null ? "unknown email" : user.IsActive ? "no password yet" : "inactive account", cancellationToken);
             return LoginResult.Invalid;
         }
 

@@ -26,6 +26,7 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
     [
         "ANY /health",
         "GET /.well-known/certificate-keys",
+        "POST /api/v1/auth/invite/accept",
         "POST /api/v1/auth/login",
         "POST /api/v1/auth/2fa",
         "POST /api/v1/auth/2fa/setup",

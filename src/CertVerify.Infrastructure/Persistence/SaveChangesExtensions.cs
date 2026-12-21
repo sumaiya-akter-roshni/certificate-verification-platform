@@ -18,6 +18,10 @@ internal static partial class SaveChangesExtensions
     /// Saves, and turns database refusals into exceptions the Application layer understands:
     /// a broken unique index into <see cref="UniqueConstraintException"/>, a row changed by someone else into <see cref="ConcurrencyConflictException"/>.
     /// </summary>
+    /// <summary>A unique rule of the database refused the save.</summary>
+    public static bool IsDuplicate(this DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: DuplicateIndexKey or DuplicateConstraintKey };
+
     public static async Task SaveChangesOrThrowUniqueAsync(this DbContext db, CancellationToken cancellationToken)
     {
         try
@@ -28,9 +32,9 @@ internal static partial class SaveChangesExtensions
         {
             throw new ConcurrencyConflictException(e);
         }
-        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: DuplicateIndexKey or DuplicateConstraintKey } sql)
+        catch (DbUpdateException e) when (e.IsDuplicate())
         {
-            throw new UniqueConstraintException(IndexName().Match(sql.Message).Groups[1].Value, e);
+            throw new UniqueConstraintException(IndexName().Match(e.InnerException!.Message).Groups[1].Value, e);
         }
     }
 }

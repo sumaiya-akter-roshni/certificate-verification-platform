@@ -6,6 +6,9 @@ namespace CertVerify.Application.Auth;
 /// </summary>
 public interface IAuthService
 {
+    /// <summary>An invited person sets the first password. The invitation works once.</summary>
+    Task<InviteAnswer> AcceptInviteAsync(string inviteToken, string password, CancellationToken cancellationToken = default);
+
     /// <summary>Step 1. Checks the password and counts failures toward the lockout.</summary>
     Task<LoginResult> LoginAsync(string email, string password, CancellationToken cancellationToken = default);
 

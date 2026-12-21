@@ -7,6 +7,7 @@ using CertVerify.Application.Certificates;
 using CertVerify.Application.Dashboard;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
+using CertVerify.Application.Users;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
 using CertVerify.Domain.VerificationLogs;
@@ -16,6 +17,7 @@ using static CertVerify.Api.Dashboard.DashboardEndpoints;
 using static CertVerify.Api.Ledger.LedgerEndpoints;
 using static CertVerify.Api.MasterData.MasterDataEndpoints;
 using static CertVerify.Api.PublicVerify.PublicVerifyEndpoints;
+using static CertVerify.Api.Users.UserEndpoints;
 
 namespace CertVerify.Api.Mapping;
 
@@ -25,6 +27,9 @@ internal sealed class ApiProfile : Profile
     public ApiProfile()
     {
         CreateMap<UserProfile, MeResponse>();
+        CreateMap<StaffMember, StaffResponse>();
+        CreateMap<StaffInvite, InviteResponse>()
+            .ForCtorParam(nameof(InviteResponse.InviteToken), o => o.MapFrom(i => i.Token));
         CreateMap<TwoFactorSetup, TwoFactorSetupResponse>();
         CreateMap<VerificationAnswer, VerifyResponse>();
 
@@ -51,12 +56,16 @@ internal sealed class ApiProfile : Profile
             .ForCtorParam(nameof(LedgerHeadResponse.EntryHash), o => o.MapFrom(c => Convert.ToHexStringLower(c.LastEntryHash!)));
 
         CreateMap<RecentVerification, RecentVerificationResponse>();
-        CreateMap<IReadOnlyDictionary<CertificateStatus, int>, CertificateCounts>().ConstructUsing(counts => new(
-            counts.GetValueOrDefault(CertificateStatus.Draft), counts.GetValueOrDefault(CertificateStatus.PendingApproval),
-            counts.GetValueOrDefault(CertificateStatus.Issued), counts.GetValueOrDefault(CertificateStatus.Revoked)));
-        CreateMap<IReadOnlyDictionary<VerificationResult, int>, VerificationCounts>().ConstructUsing(counts => new(
-            counts.GetValueOrDefault(VerificationResult.Authentic), counts.GetValueOrDefault(VerificationResult.Revoked),
-            counts.GetValueOrDefault(VerificationResult.Tampered), counts.GetValueOrDefault(VerificationResult.Invalid)));
+        CreateMap<IReadOnlyDictionary<CertificateStatus, int>, CertificateCounts>()
+            .ForCtorParam(nameof(CertificateCounts.Draft), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Draft)))
+            .ForCtorParam(nameof(CertificateCounts.PendingApproval), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.PendingApproval)))
+            .ForCtorParam(nameof(CertificateCounts.Issued), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Issued)))
+            .ForCtorParam(nameof(CertificateCounts.Revoked), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Revoked)));
+        CreateMap<IReadOnlyDictionary<VerificationResult, int>, VerificationCounts>()
+            .ForCtorParam(nameof(VerificationCounts.Authentic), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Authentic)))
+            .ForCtorParam(nameof(VerificationCounts.Revoked), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Revoked)))
+            .ForCtorParam(nameof(VerificationCounts.Tampered), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Tampered)))
+            .ForCtorParam(nameof(VerificationCounts.Invalid), o => o.MapFrom(counts => counts.GetValueOrDefault(VerificationResult.Invalid)));
         CreateMap<DashboardSummary, DashboardResponse>()
             .ForCtorParam(nameof(DashboardResponse.Ledger), o => o.MapFrom(s => new LedgerSummary(StatusOf(s.LastCheck), s.LastCheck == null ? null : s.LastCheck.CheckedAt)));
     }
