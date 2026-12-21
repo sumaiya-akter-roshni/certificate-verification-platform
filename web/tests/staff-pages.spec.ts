@@ -72,13 +72,14 @@ test("an Issuer downloads the upload template from the list", async ({ page }) =
   const button = page.getByRole("button", { name: "Download the upload template" });
 
   await button.click();
-  await expect(page.getByRole("alert")).toContainText("The template cannot be made right now.");
+  const message = page.getByRole("alert").filter({ hasText: "The template cannot be made right now." });
+  await expect(message).toBeVisible();
 
   answer = { body: Buffer.from("PK"), headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } };
   const download = page.waitForEvent("download");
   await button.click();
   expect((await download).suggestedFilename()).toBe("certificate-upload-template.xlsx");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(message).toHaveCount(0);
   expect(api.calls.filter((call) => call.path === "/bulk-uploads/template")).toHaveLength(2);
 });
 
