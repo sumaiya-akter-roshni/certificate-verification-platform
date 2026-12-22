@@ -403,7 +403,7 @@ Bulk upload only ever creates **drafts**. They still go through submit and appro
 | Job | When | What it does |
 |---|---|---|
 | Ledger integrity check | Every night at **02:00 Bangladesh time** | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, looks for missing entries, and compares the chain with the last healthy check. The result is saved and shown on the dashboard. If anything does not match, it sends an email to every active Super Admin (if the mail server is set) and writes a critical log line. |
-| Merkle root *(planned)* | Every night, 02:30 | Builds a Merkle root of that day's ledger entries, saves it and publishes it on a public page. |
+| Daily Merkle roots | Right after a healthy ledger check | Builds the Merkle root of every finished day that has none yet, saves it and publishes it at `GET /api/v1/public/ledger/roots`. A broken ledger publishes nothing. The public page is *(planned)*. |
 | Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and the rows of uploads that were never imported. |
 
 The nightly check is `CertVerify.Api/Ledger/DailyLedgerCheck.cs`, a plain .NET background service (`BackgroundService`) in the API process. It looks at the clock about every 30 minutes at most. If the last 02:00 was missed, for example because the API was off, it runs at the next start. If the check fails, it tries again after 5 minutes. The setting `Ledger:CheckEveryNight` (default `true`) turns the job off. Hosting reasons for this design are in [ADR 0011](adr/0011-host-demo-on-monsterasp.md).

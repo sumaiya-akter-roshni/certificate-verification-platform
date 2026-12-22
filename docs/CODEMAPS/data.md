@@ -20,7 +20,7 @@ BulkUploads --< BulkUploadRows (>-- Exams, Institutions), BulkUploadRowErrors
 Alone: CertificateNumberCounters (last number per year), MerkleRoots
 ```
 
-No code writes `MerkleRoots` yet (the daily roots are not built), and `Certificates.BulkUploadId` stays empty until the bulk import is built. `BulkUploadRows` and `BulkUploadRowErrors` are written by SQL bulk copy, not by EF Core: their column names in `BulkUploadRepository` must follow the model.
+`MerkleRoots` is append-only and written after a healthy ledger check (S14). `Certificates.BulkUploadId` stays empty until the bulk import is built. `BulkUploadRows` and `BulkUploadRowErrors` are written by SQL bulk copy, not by EF Core: their column names in `BulkUploadRepository` must follow the model.
 
 ## Rules inside the database
 

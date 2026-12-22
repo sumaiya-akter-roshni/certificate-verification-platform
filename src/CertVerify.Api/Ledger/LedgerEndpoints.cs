@@ -38,6 +38,7 @@ internal static class LedgerEndpoints
 
         var published = app.MapGroup("/api/v1/public/ledger").WithTags("Public ledger").AllowAnonymous().RequireRateLimiting(RateLimits.PublicPolicy);
         published.MapGet("/head", HeadAsync).WithSummary("The last entry of the last healthy check. Keep a copy: if it ever changes, the ledger was rewritten").Produces<LedgerHeadResponse>().MayAnswer(404);
+        published.MapGet("/roots", RootsAsync).WithSummary("The Merkle root of each finished day, newest first. Days are in Bangladesh time").Produces<PagedResult<DailyRootResponse>>();
         published.MapGet("/entries/{sequence:long}", EntryAsync).WithSummary("The hash of one entry, to compare with a copy").Produces<LedgerEntryResponse>().MayAnswer(404);
 
         return app;
@@ -46,6 +47,17 @@ internal static class LedgerEndpoints
     public sealed record LedgerHeadResponse(DateTimeOffset CheckedAt, long Sequence, string EntryHash);
 
     public sealed record LedgerEntryResponse(long Sequence, string EntryHash);
+
+    /// <param name="RootHash">The Merkle root of the entry hashes FirstSequence to LastSequence, in hex (S14).</param>
+    public sealed record DailyRootResponse(DateOnly Day, string RootHash, long FirstSequence, long LastSequence, int EntryCount);
+
+    private static async Task<IResult> RootsAsync(int? page, int? pageSize, IMerkleRoots roots, IMapper mapper, HttpContext http, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var (p, size) = PagedResult<DailyMerkleRoot>.Clamp(page, pageSize);
+        var result = await roots.ListAsync(p, size, ct);
+        return TypedResults.Ok(new PagedResult<DailyRootResponse>(mapper.Map<List<DailyRootResponse>>(result.Items), result.Page, result.PageSize, result.TotalCount));
+    }
 
     private static async Task<IResult> HeadAsync(ILedgerChecks checks, IMapper mapper, HttpContext http, CancellationToken ct)
     {

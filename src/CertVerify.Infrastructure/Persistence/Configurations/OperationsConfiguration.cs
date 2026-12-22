@@ -90,8 +90,13 @@ internal sealed class DailyMerkleRootConfiguration : IEntityTypeConfiguration<Da
 {
     public void Configure(EntityTypeBuilder<DailyMerkleRoot> builder)
     {
-        builder.ToTable("MerkleRoots");
+        builder.ToTable("MerkleRoots", table =>
+        {
+            table.HasCheckConstraint("CK_MerkleRoots_Entries", "[EntryCount] > 0 AND [LastSequence] - [FirstSequence] + 1 = [EntryCount]");
+            table.HasCheckConstraint("CK_MerkleRoots_RootHash", $"DATALENGTH([RootHash]) = {LedgerChain.HashLength}");
+        });
         builder.HasKey(r => r.Day);
+        builder.Property(r => r.RootHash).HasMaxLength(LedgerChain.HashLength);
     }
 }
 

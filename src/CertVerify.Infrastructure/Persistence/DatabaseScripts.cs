@@ -1,7 +1,7 @@
 namespace CertVerify.Infrastructure.Persistence;
 
 /// <summary>
-/// SQL that EF Core cannot express: the trigger for rule R5 of the ERD, the append-only ledger tables for rule R6
+/// SQL that EF Core cannot express: the trigger for rule R5 of the ERD, the append-only ledger tables for rule R6 and the daily roots
 /// and the limited database role the application runs as.
 /// </summary>
 internal static class DatabaseScripts
@@ -90,6 +90,20 @@ internal static class DatabaseScripts
             Details nvarchar(max) NULL,
             IpAddress nvarchar(45) NULL,
             OccurredAt datetimeoffset NOT NULL
+        ) WITH (LEDGER = ON (APPEND_ONLY = ON));
+        """;
+
+    // S14: a published root never changes. Before it was written by the program, the table was an ordinary one.
+    public const string CreateMerkleRoots = """
+        CREATE TABLE MerkleRoots (
+            Day date NOT NULL CONSTRAINT PK_MerkleRoots PRIMARY KEY,
+            RootHash varbinary(32) NOT NULL,
+            FirstSequence bigint NOT NULL,
+            LastSequence bigint NOT NULL,
+            EntryCount int NOT NULL,
+            CreatedAt datetimeoffset NOT NULL,
+            CONSTRAINT CK_MerkleRoots_Entries CHECK ([EntryCount] > 0 AND [LastSequence] - [FirstSequence] + 1 = [EntryCount]),
+            CONSTRAINT CK_MerkleRoots_RootHash CHECK (DATALENGTH([RootHash]) = 32)
         ) WITH (LEDGER = ON (APPEND_ONLY = ON));
         """;
 

@@ -10,12 +10,12 @@
 
 | # | The assignment says | State | Proof |
 |---|---|---|---|
-| A1 | Should be a Web API application | **Met** | 42 endpoints in `src/CertVerify.Api` (section 2) |
+| A1 | Should be a Web API application | **Met** | 48 endpoints in `src/CertVerify.Api` (section 2) |
 | A2 | Should have authentication and authorization | **Met** | Password, 2FA, JWT and four roles (section 3) |
 | A3 | Should have proper DTO and mapper | **Met** | Request and response DTOs, 4 AutoMapper profiles (section 4) |
 | A4 | 3-tier architecture is a must | **Met** | Tiers in separate projects, checked by tests (section 5) |
 | R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people have built theirs from their own accounts; the third feature is half built, mostly not from its owner's account (section 6) |
-| R2 | A complete Postman collection | **Met** | 73 requests for all 47 endpoints. Run on 22 December 2026: 130 checks, 0 failed (section 7) |
+| R2 | A complete Postman collection | **Met** | 74 requests for all 48 endpoints. Run on 22 December 2026, before the 74th was added: 130 checks, 0 failed (section 7) |
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
 
@@ -34,7 +34,7 @@ All 462 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and t
 | `/api/v1/certificates` | 12 | Create, search, read, edit, delete, submit, approve, reject, revoke, history, QR, PDF |
 | `/api/v1/exams`, `/api/v1/institutions` | 5 | Lists for the forms; add an exam year or an institute, close an institute |
 | `/api/v1/dashboard` | 1 | Counts and the newest certificates and checks |
-| `/api/v1/public`, `/.well-known` | 7 | Verify without login, the end of the ledger, the public keys |
+| `/api/v1/public`, `/.well-known` | 8 | Verify without login, the end of the ledger, the daily ledger roots, the public keys |
 | `/api/v1/ledger` | 2 | Check that no record was changed |
 | `/api/v1/audit-logs`, `/api/v1/audit-logs.csv` | 2 | Read and export who did what |
 | `/api/v1/bulk-uploads` | 6 | The template; upload a file and check every row; list the uploads, one upload, its mistakes and its valid rows |
@@ -164,8 +164,8 @@ Files: `postman/CertVerify.postman_collection.json` and `postman/CertVerify.post
 
 | Checked on 22 December 2026 | Result |
 |---|---|
-| Endpoints in the API / in the collection | 47 / 47 |
-| Requests in the collection | 73, in 10 folders |
+| Endpoints in the API / in the collection | 48 / 48 |
+| Requests in the collection | 74, in 10 folders |
 | Requests sent, with the automatic logins | 83 |
 | Checks passed / failed | **130 / 0** |
 
@@ -192,7 +192,7 @@ The assignment allows any frontend framework, so TypeScript is fine. The older r
 
 About ten minutes, in this order:
 
-1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 42 endpoints."
+1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 48 endpoints."
 2. **Login:** send the wrong password (`401`), then the right one and the code. "Two steps, then a token."
 3. **Roles:** send a request with the wrong role (`403`).
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."
