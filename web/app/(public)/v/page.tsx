@@ -45,9 +45,6 @@ export default function QrResultPage() {
         )}
       </div>
       <div className="no-print mt-6 flex flex-wrap gap-3">
-        {outcome && typeof outcome !== "string" && (
-          <button type="button" onClick={() => window.print()} className="button">Print this result</button>
-        )}
         <Link href="/" className="button-outline">Verify another certificate</Link>
       </div>
     </div>
