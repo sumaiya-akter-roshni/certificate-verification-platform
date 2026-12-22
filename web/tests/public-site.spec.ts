@@ -164,3 +164,69 @@ test("an unknown address says so", async ({ page }) => {
   expect((await page.goto("/no-such-page"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
+
+/** US-21: the receipt of a check. The browser's own print dialog saves it as a PDF; a share sheet or the clipboard shares it. */
+test.describe("the receipt of a check", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { printed: number; shared: unknown[] };
+      w.printed = 0;
+      w.shared = [];
+      window.print = () => void w.printed++;
+      Object.defineProperty(navigator, "share", { configurable: true, value: async (data: unknown) => void w.shared.push(data) });
+    });
+  });
+
+  test("a verifier prints, saves or shares the result with its number and time", async ({ page }) => {
+    await answerWith(page, authentic);
+    await page.goto("/");
+    await page.getByLabel("Certificate number").fill("DEB-2026-0000001");
+    await page.getByLabel("Registration number").fill("9988776655");
+    await page.getByRole("button", { name: "Verify", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Print or save as PDF" }).click();
+    expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+
+    await page.getByRole("button", { name: "Share result" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{
+      title: "Authentic: DEB-2026-0000001",
+      text: "Authentic: certificate DEB-2026-0000001 of Dhaka Education Board, checked at 22 Dec 2026, 01:30 (Dhaka time). Check it again at",
+      url: "http://localhost:4173/",
+    }]);
+
+    // On paper only the result is left, with its number and time; no form, no buttons.
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByLabel("Certificate number")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Share result" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+    await expect(page.getByText("DEB-2026-0000001", { exact: true })).toBeVisible();
+    await expect(page.getByText("22 Dec 2026, 01:30 (Dhaka time)")).toBeVisible();
+  });
+
+  test("without a share sheet the result is copied, with the link of the QR", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { copied: string[] };
+      w.copied = [];
+      Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void w.copied.push(text) } });
+    });
+    await answerWith(page, authentic);
+    await page.goto("/v/AbC#head.body.sign");
+    await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Print or save as PDF" })).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Share result" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "The result was copied. Paste it where you want to keep it." })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([
+      "Authentic: certificate DEB-2026-0000001 of Dhaka Education Board, checked at 22 Dec 2026, 01:30 (Dhaka time). Check it again at http://localhost:4173/v/AbC#head.body.sign",
+    ]);
+  });
+
+  test("nothing found has no receipt", async ({ page }) => {
+    await answerWith(page, { result: "Invalid", checkedAt });
+    await page.goto("/v/AbC");
+    await expect(page.getByRole("heading", { name: "Invalid" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Share result" })).toHaveCount(0);
+  });
+});
