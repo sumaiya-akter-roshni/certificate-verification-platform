@@ -87,5 +87,5 @@ test("says so when the list cannot be loaded", async ({ page }) => {
   await roots(page, [page1], 503);
   await page.goto("/ledger/");
 
-  await expect(page.getByRole("alert")).toContainText("The list could not be loaded");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("The list could not be loaded");
 });
