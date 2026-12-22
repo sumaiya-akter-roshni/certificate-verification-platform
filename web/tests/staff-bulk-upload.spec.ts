@@ -20,8 +20,11 @@ const rows = {
 };
 const empty = { items: [], page: 1, pageSize: 20, totalCount: 0 };
 
+/** The field is named by the words beside it, so a voice user can say what they see. */
+const FIELD = "Drop the file here, or choose it";
 const chooseFile = (page: Page, name: string, buffer: Buffer, mimeType = "text/csv") =>
-  page.getByLabel("File to check").setInputFiles({ name, mimeType, buffer });
+  page.getByLabel(FIELD).setInputFiles({ name, mimeType, buffer });
+const uploadsSent = (calls: Call[]) => calls.filter((call) => call.path.startsWith("/bulk-uploads?fileName="));
 
 test("an Issuer uploads a file, then sees the problems and the valid rows", async ({ page }) => {
   let sent: Call | undefined;
@@ -45,7 +48,7 @@ test("an Issuer uploads a file, then sees the problems and the valid rows", asyn
   await expect(page).toHaveURL(`${PAGE}?id=${UPLOAD}`);
   expect(sent?.path).toBe("/bulk-uploads?fileName=results.csv");
   expect(sent?.headers["content-type"]).toBe("text/csv");
-  expect(sent?.body).toBe(CSV);
+  expect(sent?.bytes).toEqual(Buffer.from(CSV));
   await expect(page.getByRole("heading", { name: "results.csv", level: 1 })).toBeVisible();
   await expect(page.getByText("Uploaded by Demo Issuer on 22 Dec 2026, 05:30")).toBeVisible();
   await expect(page.getByText("Checked", { exact: true })).toBeVisible();
@@ -74,12 +77,14 @@ test("an Excel workbook is sent as it is, with its own type", async ({ page }) =
     [`GET /bulk-uploads/${UPLOAD}/rows`]: { json: rows },
   });
   await page.goto(PAGE);
-  await chooseFile(page, "results 2026.xlsx", Buffer.from("PK\u0003\u0004"), "application/octet-stream");
+  const workbook = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0xff, 0x00, 0x80, 0xfe]); // not text: sent byte for byte
+  await chooseFile(page, "results 2026.xlsx", workbook, "application/octet-stream");
   await page.getByRole("button", { name: "Check the file" }).click();
 
   await expect(page.getByRole("heading", { name: "results 2026.xlsx", level: 1 })).toBeVisible();
   expect(sent?.path).toBe("/bulk-uploads?fileName=results+2026.xlsx"); // ASP.NET reads + in a query as a space
   expect(sent?.headers["content-type"]).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  expect(sent?.bytes).toEqual(workbook);
   // Every row is valid: the valid rows are shown first, and there is no list of problems.
   await expect(page.getByText("No problems: every row can become a draft.")).toBeVisible();
   await expect(page.getByRole("cell", { name: "123456" })).toBeVisible();
@@ -95,13 +100,13 @@ test("a file the API refuses says why, and the file can be changed", async ({ pa
   await page.getByRole("button", { name: "Check the file" }).click();
 
   await expect(page.getByText("The file has no column GPA.")).toBeVisible();
-  await expect(page.getByLabel("File to check")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("File to check")).toBeFocused();
+  await expect(page.getByLabel(FIELD)).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel(FIELD)).toBeFocused();
   await expect(page).toHaveURL(PAGE);
 
   await chooseFile(page, "fixed.csv", Buffer.from(CSV));
   await expect(page.getByText("The file has no column GPA.")).toHaveCount(0);
-  expect(api.calls.filter((call) => call.path.startsWith("/bulk-uploads?fileName="))).toHaveLength(1);
+  expect(uploadsSent(api.calls)).toHaveLength(1);
 });
 
 test("a busy server or the hourly limit says why", async ({ page }) => {
@@ -121,6 +126,10 @@ test("the page checks the file before it sends it", async ({ page }) => {
 
   await page.getByRole("button", { name: "Check the file" }).click();
   await expect(page.getByText("Choose an .xlsx or .csv file.")).toBeVisible();
+  await expect(page.getByLabel(FIELD)).toBeFocused();
+  // The same refusal again moves the focus again, so a screen reader reads it again.
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByLabel(FIELD)).toBeFocused();
 
   await chooseFile(page, "results.pdf", Buffer.from("%PDF"), "application/pdf");
   await page.getByRole("button", { name: "Check the file" }).click();
@@ -129,20 +138,102 @@ test("the page checks the file before it sends it", async ({ page }) => {
   await chooseFile(page, "huge.csv", Buffer.alloc(10 * 1024 * 1024 + 1, "a"));
   await page.getByRole("button", { name: "Check the file" }).click();
   await expect(page.getByText("The file is larger than 10 MB. Split it into smaller files.")).toBeVisible();
+  await expect(page.getByLabel(FIELD)).toBeFocused();
 
-  expect(api.calls.filter((call) => call.path.startsWith("/bulk-uploads?fileName="))).toHaveLength(0);
+  expect(uploadsSent(api.calls)).toHaveLength(0);
 });
 
-test("a file can be dropped on the page", async ({ page }) => {
-  await fakeStaffApi(page, ["Issuer"], { "GET /bulk-uploads": { json: empty } });
+test("a dropped file is the one sent, and only the first of several", async ({ page }) => {
+  let sent: Call | undefined;
+  await fakeStaffApi(page, ["Issuer"], {
+    "GET /bulk-uploads": { json: empty },
+    "POST /bulk-uploads": (call) => {
+      sent = call;
+      return { status: 201, json: { ...summary, fileName: "dropped.csv" } };
+    },
+    [`GET /bulk-uploads/${UPLOAD}`]: { json: { ...summary, fileName: "dropped.csv" } },
+    [`GET /bulk-uploads/${UPLOAD}/errors`]: { json: mistakes },
+  });
   await page.goto(PAGE);
   const drop = await page.evaluateHandle(() => {
     const data = new DataTransfer();
     data.items.add(new File(["ExamType\n"], "dropped.csv", { type: "text/csv" }));
+    data.items.add(new File(["other"], "second.csv", { type: "text/csv" }));
     return data;
   });
-  await page.getByText("Drop the file here, or choose it").dispatchEvent("drop", { dataTransfer: drop });
+  await page.getByText(FIELD).dispatchEvent("drop", { dataTransfer: drop });
   await expect(page.getByText("dropped.csv", { exact: true })).toBeVisible();
+  expect(await page.getByLabel(FIELD).evaluate((input: HTMLInputElement) => [...(input.files ?? [])].map((file) => file.name))).toEqual(["dropped.csv"]);
+
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByRole("heading", { name: "dropped.csv", level: 1 })).toBeVisible();
+  expect(sent?.path).toBe("/bulk-uploads?fileName=dropped.csv");
+  expect(sent?.bytes).toEqual(Buffer.from("ExamType\n"));
+});
+
+test("the file is sent once, however often the button is pressed", async ({ page }) => {
+  let answer: () => void = () => {};
+  const api = await fakeStaffApi(page, ["Issuer"], {
+    "GET /bulk-uploads": { json: empty },
+    "POST /bulk-uploads": () => new Promise((resolve) => (answer = () => resolve({ status: 201, json: summary }))),
+    [`GET /bulk-uploads/${UPLOAD}`]: { json: summary },
+    [`GET /bulk-uploads/${UPLOAD}/errors`]: { json: mistakes },
+  });
+  await page.goto(PAGE);
+  await chooseFile(page, "results.csv", Buffer.from(CSV));
+  // Two presses before the page has drawn the busy button: Enter twice, for example.
+  await page.getByRole("form", { name: "Upload a file" }).evaluate((form: HTMLFormElement) => {
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect(page.getByRole("button", { name: "Checking…" })).toBeDisabled();
+  await expect(page.getByRole("status").filter({ hasText: "Checking the file" })).toBeAttached();
+
+  answer();
+  await expect(page).toHaveURL(`${PAGE}?id=${UPLOAD}`);
+  expect(uploadsSent(api.calls)).toHaveLength(1);
+});
+
+test("a page past the end of a list says so and leads back", async ({ page }) => {
+  await fakeStaffApi(page, ["Issuer"], {
+    [`GET /bulk-uploads/${UPLOAD}`]: { json: summary },
+    [`GET /bulk-uploads/${UPLOAD}/rows`]: { json: { ...rows, items: [], page: 9 } },
+  });
+  await page.goto(`${PAGE}?id=${UPLOAD}&show=rows&page=9`);
+  await expect(page.getByText("There is nothing on this page.")).toBeVisible();
+  await expect(page.getByText("No row can become a draft yet.")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Previous" })).toHaveAttribute("href", `${PAGE}?id=${UPLOAD}&show=rows`);
+});
+
+test("a list that could not be loaded can be loaded again", async ({ page }) => {
+  let tries = 0;
+  await fakeStaffApi(page, ["Issuer"], {
+    [`GET /bulk-uploads/${UPLOAD}`]: { json: summary },
+    [`GET /bulk-uploads/${UPLOAD}/errors`]: () => (++tries === 1 ? { status: 503 } : { json: mistakes }),
+  });
+  await page.goto(`${PAGE}?id=${UPLOAD}`);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("cell", { name: "The GPA is from 0.00 to 5.00." })).toBeVisible();
+});
+
+test("names and messages from the API are shown as text", async ({ page }) => {
+  const hostile = '<img src=x onerror="document.title=1">';
+  await fakeStaffApi(page, ["Issuer"], {
+    [`GET /bulk-uploads/${UPLOAD}`]: { json: { ...summary, fileName: `${hostile}.csv` } },
+    [`GET /bulk-uploads/${UPLOAD}/errors`]: { json: { ...mistakes, items: [{ rowNumber: 3, column: hostile, message: hostile }] } },
+  });
+  await page.goto(`${PAGE}?id=${UPLOAD}`);
+  await expect(page.getByRole("heading", { name: `${hostile}.csv`, level: 1 })).toBeVisible();
+  await expect(page.getByRole("cell", { name: hostile })).toHaveCount(2);
+  await expect(page.locator("main img")).toHaveCount(0);
+});
+
+test("a limit of the server without a message says to wait", async ({ page }) => {
+  await fakeStaffApi(page, ["Issuer"], { "GET /bulk-uploads": { json: empty }, "POST /bulk-uploads": { status: 429 } });
+  await page.goto(PAGE);
+  await chooseFile(page, "results.csv", Buffer.from(CSV));
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByText("Too many attempts. Wait a minute and try again.")).toBeVisible();
 });
 
 test("the list shows the uploads, newest first, and leads to each one", async ({ page }) => {

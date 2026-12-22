@@ -15,6 +15,8 @@ export interface Call {
   method: string;
   path: string;
   body: unknown;
+  /** The body exactly as it was sent, to compare a file byte by byte. */
+  bytes: Buffer | null;
   headers: Record<string, string>;
 }
 
@@ -50,7 +52,7 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace("/api/v1", "");
-    const call = { method: request.method(), path: path + url.search, body: readBody(route), headers: request.headers() };
+    const call = { method: request.method(), path: path + url.search, body: readBody(route), bytes: request.postDataBuffer(), headers: request.headers() };
     api.calls.push(call);
 
     if (path === "/auth/refresh") {
