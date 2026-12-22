@@ -10,7 +10,6 @@ internal sealed class LocalSigningKey : IDisposable
 {
     public const string StoreName = "local";
     private const string DevelopmentKeyFile = "dev-signing-key.pem";
-    private const string P256Oid = "1.2.840.10045.3.1.7";
 
     public LocalSigningKey(IOptions<SigningOptions> options, IHostEnvironment environment)
     {
@@ -22,12 +21,8 @@ internal sealed class LocalSigningKey : IDisposable
                 : throw new InvalidOperationException("Signing:PrivateKeyPem is not set. Certificates cannot be signed without the Board's key.");
         }
 
-        Key = ECDsa.Create();
-        Key.ImportFromPem(pem);
-        if (Key.ExportParameters(false).Curve.Oid.Value != P256Oid)
-        {
-            throw new InvalidOperationException("Signing:PrivateKeyPem must be an ECDSA P-256 key.");
-        }
+        // Not ImportFromPem: on Windows that needs the user profile, which a shared IIS host does not load.
+        Key = ECDsa.Create(SigningKeyPem.ReadPrivateKey(pem));
 
         PublicKeyPem = Key.ExportSubjectPublicKeyInfoPem();
         Kid = string.IsNullOrWhiteSpace(options.Value.Kid)
