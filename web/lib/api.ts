@@ -76,3 +76,39 @@ async function verify(path: string, body?: object): Promise<VerifyOutcome> {
     return "failed";
   }
 }
+
+export interface DailyRoot {
+  day: string;
+  rootHash: string;
+  firstSequence: number;
+  lastSequence: number;
+  entryCount: number;
+}
+
+export interface RootsPage {
+  items: DailyRoot[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+/** The most days the API gives in one page. */
+export const MAX_ROOTS_PAGE = 100;
+
+/** US-26: the published Merkle root of each finished day, newest first. Null when there is no answer. */
+export async function listLedgerRoots(page: number, pageSize: number): Promise<RootsPage | null> {
+  try {
+    const response = await fetch(`/api/v1/public/ledger/roots?page=${page}&pageSize=${pageSize}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      console.error(`The API answered ${response.status}.`);
+      return null;
+    }
+    return (await response.json()) as RootsPage;
+  } catch (error) {
+    console.error("The API could not be reached.", error);
+    return null;
+  }
+}

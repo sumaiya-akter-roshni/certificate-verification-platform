@@ -17,6 +17,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
           </Link>
           <nav aria-label="Site" className="no-print -mx-3 flex gap-1">
             <Link href="/#how-it-works" className="nav-link">How it works</Link>
+            <Link href="/ledger/" className="nav-link">Ledger roots</Link>
             {/* Not a <Link>: the staff pages can stand on another host, so the browser loads them as a new page. */}
             <a href="/staff/login/" className="nav-link">Staff sign in</a>
           </nav>
@@ -37,6 +38,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
           <nav aria-label="Footer" className="-mx-3 flex flex-wrap gap-1">
             <Link href="/" className="nav-link text-white">Verify a certificate</Link>
             <Link href="/#how-it-works" className="nav-link text-white">How it works</Link>
+            <Link href="/ledger/" className="nav-link text-white">Ledger roots</Link>
           </nav>
         </div>
       </footer>

@@ -99,6 +99,7 @@ The reasons for each change are in the [decision records](adr/README.md) 0009 to
 |---|---|---|
 | Home page: check a certificate, "How it works" | `/` | **Built** |
 | Result of a QR link | `/v/{token}` | **Built** |
+| Daily ledger roots | `/ledger/` | **Built** (US-26) |
 | Staff login with 2FA | `/staff/login/` | **Built.** Replaced `Login.razor` of `AdminPortal` |
 | Dashboard | `/staff/` | **Built.** Replaced `Home.razor` of `AdminPortal` |
 | Certificates | `/staff/certificates/` | **Built.** Replaced `CertificateList.razor` of `AdminPortal` |
