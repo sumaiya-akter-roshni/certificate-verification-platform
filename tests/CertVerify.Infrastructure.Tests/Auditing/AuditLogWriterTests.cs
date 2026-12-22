@@ -95,6 +95,24 @@ public class AuditLogWriterTests(DatabaseFixture database)
         Assert.Equal(UniqueRules.RollPerExam, error.ConstraintName);
     }
 
+    [Fact]
+    public async Task Many_entries_are_written_in_the_order_given_with_their_own_actor()
+    {
+        await using var db = database.CreateContext();
+        var user = await TestData.AddUserAsync(db);
+        var actor = await TestData.AddUserAsync(db);
+        var ids = Enumerable.Range(0, 300).Select(_ => Guid.NewGuid().ToString()).ToList();
+        var entries = ids.Select((id, n) => new AuditEntry(AuditActions.Create, "Certificate", id, new { RowNumber = n + 2 }, ActorId: actor.Id)).ToList();
+
+        await Writer(db, user.Id, IPAddress.Parse("203.0.113.9")).WriteManyAsync(entries);
+
+        await using var check = database.CreateContext();
+        var rows = await check.AuditLogs.AsNoTracking().Where(a => ids.Contains(a.EntityId!)).OrderBy(a => a.Id).ToListAsync();
+        Assert.Equal(ids, rows.Select(r => r.EntityId));
+        Assert.All(rows, row => Assert.Equal((actor.Id, IPAddress.Parse("203.0.113.9"), Now), (row.UserId!.Value, row.IpAddress!, row.OccurredAt)));
+        Assert.Equal(301, JsonDocument.Parse(rows[^1].Details!).RootElement.GetProperty("rowNumber").GetInt32());
+    }
+
     [Theory]
     [InlineData("", "Certificate")]
     [InlineData("Approve", " ")]
