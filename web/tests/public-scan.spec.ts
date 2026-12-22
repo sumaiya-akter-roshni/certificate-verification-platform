@@ -88,6 +88,30 @@ test("online, a QR of the Board is checked by the API with its signed data", asy
   expect(calls).toEqual([{ path: "/api/v1/public/verify/qr", body: { payload: link } }]);
 });
 
+test("a slow answer says that the server is waking up", async ({ page, baseURL }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.clock.install();
+  await qrReads(page, `${baseURL}/v/AbC_123#${signedQr()}`);
+  await openScanWithKeys(page);
+  await page.route("**/api/**", async (route) => {
+    await answered;
+    await route.fulfill({ json: { result: "Invalid", checkedAt: "2026-12-22T04:30:00+00:00" } });
+  });
+  const asked = page.waitForRequest("**/api/**");
+  await scanPhoto(page);
+  await asked;
+  await expect(page.getByText("Checking the QR…")).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByText(/The server is waking up/)).toBeVisible();
+  answer();
+
+  await expect(page.getByRole("heading", { name: "Invalid" })).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+});
+
 test("offline, the phone checks the signature and says revocation was not checked", async ({ page, baseURL }) => {
   await qrReads(page, `${baseURL}/v/AbC_123#${signedQr()}`);
   await openScanWithKeys(page);

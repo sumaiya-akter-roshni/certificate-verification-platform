@@ -7,7 +7,7 @@ import "./globals.css";
 const heading = localFont({ src: "./fonts/newsreader-latin-wght.woff2", variable: "--font-heading", weight: "200 800", display: "swap", adjustFontFallback: "Times New Roman" });
 const text = localFont({ src: "./fonts/hanken-grotesk-latin-wght.woff2", variable: "--font-text", weight: "100 900", display: "swap" });
 
-/** Set when the site is built for the internet demo (web/vercel.json). It carries the name of a real board, so every page says what it is. */
+/** Set when the site is built for the internet demo (web/vercel.json, deploy/Dockerfile). It carries the name of a real board, so every page says what it is. */
 const isDemo = process.env.NEXT_PUBLIC_DEMO === "1";
 
 export const metadata: Metadata = {

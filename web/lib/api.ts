@@ -40,8 +40,8 @@ export interface ExamSearch {
  */
 export type VerifyOutcome = VerifyAnswer | "too-many" | "offline" | "failed";
 
-// Long enough for the free host to wake up (docs/15_Three_Tier_Architecture_Plan.md, section on the host).
-const TIMEOUT_MS = 45_000;
+/** Long enough for the free host to wake up, which takes about a minute. Vercel itself gives up after two (ADR-0020). */
+export const TIMEOUT_MS = 100_000;
 
 /** Both searches are a POST, so the registration number stays out of addresses and server logs. */
 export const verifyByNumber = (search: NumberSearch) => verify("verify/number", search);

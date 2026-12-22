@@ -53,6 +53,29 @@ test("the first sign-in sets up the authenticator app", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 });
 
+test("a slow sign-in says that the server is waking up", async ({ page }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.clock.install();
+  await fakeStaffApi(page, ["Issuer"], {
+    "POST /auth/login": async () => {
+      await answered;
+      return { json: { requiresTwoFactor: true, challengeToken: "step-1", requiresTwoFactorSetup: false } };
+    },
+  });
+  await page.goto("/staff/login/");
+  await enterPassword(page);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByText(/The server is waking up/)).toBeVisible();
+  answer();
+
+  await expect(page.getByLabel("Code")).toBeVisible();
+  await expect(page.getByText(/waking up/)).toHaveCount(0);
+});
+
 test("a step that is too old starts again with the password", async ({ page }) => {
   await fakeStaffApi(page, ["Issuer"], {
     "POST /auth/login": { json: { requiresTwoFactor: true, challengeToken: "old", requiresTwoFactorSetup: false } },

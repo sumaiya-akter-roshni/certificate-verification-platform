@@ -1,3 +1,5 @@
+import { TIMEOUT_MS } from "./api";
+
 /**
  * The Board's public signing keys, kept on this device so a QR code can be checked without internet (US-19).
  * They are public (GET /.well-known/certificate-keys); only their x and y are needed to check a signature.
@@ -14,7 +16,6 @@ export interface SavedKeys {
 }
 
 const STORE = "deb-board-keys";
-const TIMEOUT_MS = 45_000; // the free host may need this long to wake up
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 

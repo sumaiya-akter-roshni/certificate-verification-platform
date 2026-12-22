@@ -6,6 +6,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY web/package.json web/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY web/ ./
+# 1 puts "Demo: a student project" on every page, and keeps search engines away. Leave it out on a real server.
+ARG NEXT_PUBLIC_DEMO
 RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build

@@ -140,6 +140,24 @@ test("a slow answer says that the server is waking up", async ({ page }) => {
   await expect(page.getByText(/waking up/)).toHaveCount(0);
 });
 
+test("a check waits for a sleeping server, but not longer than Vercel does", async ({ page }) => {
+  // The host needs about a minute to wake up, and Vercel gives up after two (docs/adr/0020-api-on-render.md).
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (milliseconds) => {
+      Object.assign(window, { longestWait: milliseconds });
+      return timeout(milliseconds);
+    };
+  });
+  await answerWith(page, authentic);
+  await page.goto("/v/AbC");
+
+  await expect(page.getByRole("heading", { name: "Authentic" })).toBeVisible();
+  const longestWait = await page.evaluate<number>("longestWait");
+  expect(longestWait).toBeGreaterThanOrEqual(90_000);
+  expect(longestWait).toBeLessThan(120_000);
+});
+
 test("too many checks", async ({ page }) => {
   await answerWith(page, {}, 429);
   await page.goto("/v/AbC");
