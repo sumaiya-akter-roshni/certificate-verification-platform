@@ -20,7 +20,7 @@ BulkUploads --< BulkUploadRows (>-- Exams, Institutions), BulkUploadRowErrors
 Alone: CertificateNumberCounters (last number per year), MerkleRoots
 ```
 
-No code writes `MerkleRoots` yet (the daily roots are not built), `Certificates.BulkUploadId` names the upload a draft was imported from. `BulkUploadRows`, `BulkUploadRowErrors` and the imported drafts in `Certificates` are written by SQL bulk copy, and the audit entries of an import batch by one `INSERT … SELECT FROM OPENJSON`, not by EF Core: their column names in `BulkUploadRepository` and `AuditLogWriter` must follow the model.
+`MerkleRoots` is append-only and written after a healthy ledger check (S14). `Certificates.BulkUploadId` names the upload a draft was imported from. `BulkUploadRows`, `BulkUploadRowErrors` and the imported drafts in `Certificates` are written by SQL bulk copy, and the audit entries of an import batch by one `INSERT … SELECT FROM OPENJSON`, not by EF Core: their column names in `BulkUploadRepository` and `AuditLogWriter` must follow the model.
 
 ## Rules inside the database
 

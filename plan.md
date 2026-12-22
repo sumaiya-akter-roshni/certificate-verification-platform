@@ -337,7 +337,8 @@ Each person builds the pages for their own models.
 
 - [ ] Change of the signing key (#25), with a rule for certificates of a stolen key (R-07). A key vault is only needed
       for a real installation (R-06).
-- [ ] Page of daily ledger roots (#26) and receipt (#21).
+- [ ] Page of daily ledger roots (#26) and receipt (#21). The roots themselves are built (S14): every healthy check publishes them at
+      `GET /api/v1/public/ledger/roots`. Still missing: the page (T7).
 - [ ] Phone scanning, also offline (#19, #20), as decided in Q2.
 
 **Done when:** each story passes its acceptance criteria, or the team writes "not in this version" here.
@@ -377,7 +378,7 @@ Checked on 2026-12-22.
 |--------------|------------|------------|
 | #63 SQL Server, revocation, audit log; #64 forms before the page is ready | Both are part of #65 | Close them when #65 is merged |
 | #59 bulk upload template, #46 test data generator | Parts of step 6 | Merged with #11, with the commits of `tithi584` |
-| #61 Merkle root calculator | Part of #26 in step 12 | Merge |
+| #61 Merkle root calculator | Part of #26 in step 12 | In S14, with the commit of `tithi584`. Close #61 when S14 is merged |
 | #53, #54 Blazor pages | New pages in the old public portal, which is deleted | Close. The same content is in `web/` |
 | #52 HTTPS for an own server | For the Docker setup | Useful for a real installation, not for this demo |
 

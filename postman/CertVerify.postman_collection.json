@@ -4242,6 +4242,84 @@
           ]
         },
         {
+          "name": "Daily ledger roots",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test('Is a page of days', () => pm.expect(page).to.have.all.keys('items', 'page', 'pageSize', 'totalCount'));",
+                  "pm.test('Every root is a hash of its days entries', () => page.items.forEach(r => {",
+                  "    pm.expect(r.rootHash).to.match(/^[0-9a-f]{64}$/);",
+                  "    pm.expect(r.lastSequence - r.firstSequence + 1).to.eql(r.entryCount);",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/ledger/roots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "ledger",
+                "roots"
+              ]
+            },
+            "description": "Anyone. The Merkle root of each finished day (Bangladesh time), newest first, 20 a page (`?page=2`). A root is made after the nightly check, from the entry hashes FirstSequence to LastSequence in order: pairs are hashed with SHA-256, and a last hash without a partner is paired with itself. Today's entries get their root after the next night.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK (example)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/ledger/roots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "ledger",
+                    "roots"
+                  ]
+                },
+                "description": "Anyone. The Merkle root of each finished day (Bangladesh time), newest first, 20 a page (`?page=2`). A root is made after the nightly check, from the entry hashes FirstSequence to LastSequence in order: pairs are hashed with SHA-256, and a last hash without a partner is paired with itself. Today's entries get their root after the next night.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"day\": \"2026-12-22\",\n      \"rootHash\": \"5d2c9f1e0b7a6d4c3b2a1908f7e6d5c4b3a29180f7e6d5c4b3a2918070f6e5d4\",\n      \"firstSequence\": 3,\n      \"lastSequence\": 5,\n      \"entryCount\": 3\n    },\n    {\n      \"day\": \"2026-12-21\",\n      \"rootHash\": \"a8f3e2d1c0b9a8f7e6d5c4b3a2918070f6e5d4c3b2a19080f7e6d5c4b3a29180\",\n      \"firstSequence\": 1,\n      \"lastSequence\": 2,\n      \"entryCount\": 2\n    }\n  ],\n  \"page\": 1,\n  \"pageSize\": 20,\n  \"totalCount\": 2\n}"
+            }
+          ]
+        },
+        {
           "name": "One ledger entry",
           "event": [
             {

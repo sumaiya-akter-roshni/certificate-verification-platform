@@ -252,7 +252,7 @@ erDiagram
 
 `CERTIFICATE_NUMBER_COUNTER` and `MERKLE_ROOT` have no lines because they are not linked to other tables by a foreign key. They are helper tables.
 
-**Not written by the code yet:** `Certificates.BulkUploadId` stays empty until the import (US-13) is built. `MERKLE_ROOT` also exists, but no code writes to it: the daily Merkle root is *(planned)*. All other tables are written by the code.
+Every table is written by the code.
 
 ---
 
@@ -316,7 +316,7 @@ Identity also creates four helper tables for claims, external logins and tokens 
 |---|---|---|
 | `LEDGER_ENTRY` → `LedgerEntries` | One row for every **Issued** and **Revoked** event. | This is the tamper-evident chain. The table is created with `WITH (LEDGER = ON (APPEND_ONLY = ON))`, so SQL Server refuses every `UPDATE` and `DELETE`, also for the owner of the database. `PreviousHash` of the first row is 32 zero bytes. See the hash rule below the table. |
 | `LEDGER_CHECK` → `LedgerChecks` | One row per integrity check: time, good entries, hash of the last good entry, and the first broken entry with its problem. | Append-only, like the ledger. A check constraint says that `Problem` and `BrokenSequence` are both empty (healthy) or both filled. `CheckedById` is empty for the nightly job. The next check must still find the same hash at the same place, so a chain rewritten from the start is noticed too. |
-| `MERKLE_ROOT` → `MerkleRoots` | One summary hash per day of ledger entries. | *(planned)*. The table exists, but no code writes to it. Its publication is also planned (FR-LED-04, a "Could" item). |
+| `MERKLE_ROOT` → `MerkleRoots` | One Merkle root per finished day (Bangladesh time) of ledger entries. | Append-only, like the ledger. Written after a healthy check, for every finished day that has entries and no root yet, so a day has at most one root and it never changes. `RootHash` is 32 bytes; a check constraint says that `EntryCount` = `LastSequence` − `FirstSequence` + 1. Anyone can read it at `GET /api/v1/public/ledger/roots` (FR-LED-04). |
 | `AUDIT_LOG` → `AuditLogs` | Every staff action and every failed login: login, create, update, submit, approve, reject, revoke, download, CSV export, ledger check. Key rotation will be added when it is built. | Append-only, like the ledger. `UserId` is empty when the email was unknown. `Details` holds a JSON text. The certificate history page reads from here. |
 | `VERIFICATION_LOG` → `VerificationLogs` | Every public verification attempt. | **Not** append-only: it is an ordinary table. `IpHash` is a keyed HMAC-SHA256 of the visitor's IP, not the IP itself. It is calculated with the secret `Verification:IpHashKey`. Without that key `IpHash` stays empty, but the row is still written. `CertificateId` is empty when no certificate matched. The mobile app (planned) does not write here while offline. |
 
@@ -327,6 +327,8 @@ Identity also creates four helper tables for claims, external logins and tokens 
 `PayloadHash` is the `CanonicalHash` of the certificate for an **Issued** entry. For a **Revoked** entry it is the SHA-256 of the label `DEB-REVOCATION-1` with the certificate ID, the ID of who revoked it, the revocation time (UTC ticks) and the reason. No personal data is in the ledger: only hashes and the certificate number. Changing any old row breaks every hash after it. The formats must never change once real certificates exist.
 
 The API adds ledger rows one at a time, with an application lock (`CertVerify.Ledger`). A writer that waits more than 10 seconds gets `ledger-busy`.
+
+**The daily root rule.** The leaves are the `EntryHash` values of one day, in order of `Sequence`. Two neighbours are joined as SHA-256(left ‖ right); a last hash without a neighbour is joined with itself; this repeats until one hash is left. A day with one entry has that entry's hash as its root. The count is published with the root, because a day with the hashes a, b, c and one with a, b, c, c would have the same root. A day is taken only when the healthy check began at least 10 minutes after the day ended and saw its last entry.
 
 **Ledger vs audit log:** the audit log answers "who did what". The ledger answers "has any issued or revoked record been changed". They do different jobs, so they are separate tables.
 
@@ -405,7 +407,7 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 | FR-VER-01 to 07 | `Certificates` (read), `Revocations` (read), `VerificationLogs` |
 | FR-REV-01 to 04 | `Revocations`, `Certificates.Status`, `LedgerEntries` |
 | FR-LED-01 to 03 | `LedgerEntries`, `LedgerChecks` |
-| FR-LED-04 | *(planned)* `MerkleRoots` |
+| FR-LED-04 | `MerkleRoots` |
 | FR-LED-05 to 06 | `AuditLogs` |
 
 ---

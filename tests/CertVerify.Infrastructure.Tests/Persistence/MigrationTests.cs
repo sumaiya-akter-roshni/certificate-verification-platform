@@ -55,7 +55,7 @@ public class MigrationTests(DatabaseFixture database)
             SELECT CONCAT(t.name, '.', i.name) FROM sys.tables t JOIN sys.indexes i ON i.object_id = t.object_id WHERE t.ledger_type = 3 AND i.name IS NOT NULL
             """).ToListAsync();
 
-        var appendOnly = new[] { typeof(LedgerEntry), typeof(LedgerCheck), typeof(AuditLog) };
+        var appendOnly = new[] { typeof(LedgerEntry), typeof(LedgerCheck), typeof(AuditLog), typeof(DailyMerkleRoot) };
         var expected = appendOnly.Select(t => db.GetService<IDesignTimeModel>().Model.FindEntityType(t)!).SelectMany(e =>
             e.GetProperties().Select(p => $"{e.GetTableName()}.{p.GetColumnName()} {p.GetColumnType()}{(p.IsColumnNullable() ? " null" : "")}")
                 .Concat(e.GetIndexes().Select(i => $"{e.GetTableName()}.{i.GetDatabaseName()}"))

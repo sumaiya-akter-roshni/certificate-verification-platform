@@ -9,12 +9,12 @@
 
 | File | What it is |
 |---|---|
-| `postman/CertVerify.postman_collection.json` | 78 requests in 10 folders, each with its own tests |
+| `postman/CertVerify.postman_collection.json` | 79 requests in 10 folders, each with its own tests |
 | `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords and 2FA keys |
 
-**Last run on this code:** 89 requests sent (the 78, plus the automatic logins and the repeated look at an import) and 143 checks, 0 failures.
+**Last run, before the request "Daily ledger roots" was added:** 89 requests sent (the 78, plus the automatic logins and the repeated look at an import) and 143 checks, 0 failures.
 
-The collection covers every endpoint of the API under `/api` and `/.well-known` (50 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
+The collection covers every endpoint of the API under `/api` and `/.well-known` (51 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
 
 | Folder | What it shows |
 |---|---|
