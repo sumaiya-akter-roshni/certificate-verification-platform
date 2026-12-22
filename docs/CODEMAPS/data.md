@@ -1,8 +1,8 @@
-<!-- Last updated: 2026-12-22, commit 39b5265 -->
+<!-- Last updated: 2026-12-22, commit b408a72 -->
 
 # Data codemap
 
-SQL Server 2025 through EF Core 10. Context: `src/CertVerify.Infrastructure/Persistence/CertVerifyDbContext.cs`. 21 tables: 14 for the application and 7 for ASP.NET Core Identity.
+SQL Server 2025 through EF Core 10. Context: `src/CertVerify.Infrastructure/Persistence/CertVerifyDbContext.cs`. 22 tables: 15 for the application and 7 for ASP.NET Core Identity.
 
 ## Tables
 
@@ -16,11 +16,11 @@ Certificates >-- Exams, Institutions, SigningKeys, BulkUploads
              --< LedgerEntries      (hash chain; Sequence is the key)
              --< VerificationLogs   (no certificate when the answer is Invalid)
 
-BulkUploads --< BulkUploadRowErrors
+BulkUploads --< BulkUploadRows (>-- Exams, Institutions), BulkUploadRowErrors
 Alone: CertificateNumberCounters (last number per year), MerkleRoots
 ```
 
-No code writes these tables yet: `BulkUploads`, `BulkUploadRowErrors` and `MerkleRoots` (bulk upload and the daily roots are not built).
+No code writes `MerkleRoots` yet (the daily roots are not built), and `Certificates.BulkUploadId` stays empty until the bulk import is built. `BulkUploadRows` and `BulkUploadRowErrors` are written by SQL bulk copy, not by EF Core: their column names in `BulkUploadRepository` must follow the model.
 
 ## Rules inside the database
 

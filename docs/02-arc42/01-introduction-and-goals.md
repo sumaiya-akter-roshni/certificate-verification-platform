@@ -18,7 +18,7 @@ gives every certificate a signature that anyone can check at once.
 - A nightly job checks the whole ledger and emails Super Admins when it is broken.
 - An Auditor reads the audit log and exports it as CSV. Every staff member sees the history of a certificate.
 
-Not built yet: bulk upload (only its template is built), key rotation, the daily ledger roots page and the mobile app. The
+Not built yet: the bulk import and batch approval (the template, the upload and its preview are built), key rotation, the daily ledger roots page and the mobile app. The
 hosting on MonsterASP.NET is decided but not done. The full list with its state is in the
 [RTM](../05-rtm/README.md); the requirements come from `docs/01_SRS_and_User_Stories.md`.
 

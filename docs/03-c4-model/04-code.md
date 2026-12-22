@@ -79,7 +79,7 @@ classDiagram
 | SigningKey | Entity | C# class | A public key and its state; never the private key |
 | LedgerEntry | Entity | C# class, SQL Server ledger table (append-only) | One link of the hash chain |
 | Revocation | Entity | C# class | Who revoked, when and why. Written by the revoke use case; at most one for each certificate |
-| BulkUpload, BulkUploadRowError | Entity | C# class | Upload progress. The tables exist; bulk upload is not built, so no code uses them yet |
+| BulkUpload, BulkUploadRow, BulkUploadRowError | Entity | C# class | One uploaded file with its counts, each row that passed every check, and the reason for each wrong cell. Written by the upload (US-12); the import will make drafts of the rows ([ADR-0015](../adr/0015-check-uploads-without-keeping-the-file.md)) |
 | VerificationLog | Entity | C# class | One public check, with a keyed hash of the IP |
 
 `LedgerCheck`, `DailyMerkleRoot`, `AuditLog` and `CertificateNumberCounter` have no foreign key to a

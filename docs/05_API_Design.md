@@ -17,7 +17,7 @@ In development the API also publishes its contract as OpenAPI, shown by Swagger 
 | Base path | `/api/v1`. Staff endpoints are on the **admin address** only. Public endpoints (`/api/v1/public/...`, `/.well-known/...`) are also on the **public address**. On the public address every other `/api` path gives 404. |
 | Versioning | The version is in the path (`/v1`). A breaking change means a new version. |
 | Format | JSON, UTF-8, property names in `camelCase`. Enum values are text, for example `Issued`, `SSC` or `Science`. Dates are `yyyy-MM-dd` (a `DateOnly`) or ISO 8601 UTC (`2026-12-17T04:42:00Z`). |
-| Body size | A JSON body may be up to 1 MB. A larger one gets `413`. |
+| Body size | A JSON body may be up to 1 MB. A larger one gets `413`. An upload may be up to 10 MB (section 2.8). |
 | Staff login | `Authorization: Bearer <access token>`. The access token is a JWT that lasts **15 minutes** (`expiresIn` = 900). |
 | Session | The refresh token lasts **7 days**. It is kept only in the cookie `__Host-refreshToken` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`). Each refresh gives a new refresh token, and the old one stops working. If an old one is used again, **every session of that person ends**. One exception: within 30 seconds of being replaced, the old token gets the newest token of its session (or nothing, if the session was signed out). That is a reload while the first answer was on its way. |
 | Login steps | The step after the password (the 2FA code, or the first set-up) must be finished within **5 minutes**. The invitation link lasts **3 days**. |
@@ -245,6 +245,11 @@ One answer with the state of the system:
 | Method | Path | Role | What it does |
 |---|---|---|---|
 | GET | `/bulk-uploads/template` | I, SA | The Excel template, `certificate-upload-template.xlsx`. |
+| POST | `/bulk-uploads?fileName=results.csv` | I, SA | Upload a filled-in file and check every row (US-12). The body is the file itself (`text/csv` or the .xlsx type), up to 10 MB. `201` with the upload and `Location`. |
+| GET | `/bulk-uploads?page=&pageSize=` | I, SA | The uploads, newest first, with their counts. |
+| GET | `/bulk-uploads/{id}` | I, SA | One upload: `fileName`, `status`, `totalRows`, `validRows`, `invalidRows`, `importedRows`, `uploadedAt`, `uploadedBy`. |
+| GET | `/bulk-uploads/{id}/errors?page=&pageSize=` | I, SA | The reason for each wrong cell: `{ rowNumber, column, message }`, by row and then by the column order of the template. |
+| GET | `/bulk-uploads/{id}/rows?page=&pageSize=` | I, SA | The rows that can become drafts, with the names of their exam and institute. |
 
 The template has three sheets. **Certificates** has only the headings: it is the sheet to fill in, and an upload reads only the first sheet. **Example** has the headings and one filled-in row. **Help** says what to enter in each column. The columns, in this order:
 
@@ -252,7 +257,31 @@ The template has three sheets. **Certificates** has only the headings: it is the
 
 The names are kept in one place, `UploadColumns` in the Application layer, so the template, the test files in `testdata/` and the upload all use the same list. `EIIN`, `RollNo`, `RegistrationNo` and `DateOfBirth` are text cells, so Excel keeps leading zeros and long numbers as typed.
 
-On the staff pages, an Issuer finds the button **Download the upload template** on the certificate list. Uploading a file, the preview, the import and the approval of a whole batch are not built yet (section 7).
+On the staff pages, an Issuer finds **Bulk upload** in the menu (`/staff/bulk-uploads/`), and the template button and an **Upload a file** link on the certificate list.
+
+**The upload.** The file is the whole request body, not a form, so Postman and the website send it as it is. Its name goes in `fileName`; a path such as `C:\fakepath\` and control or direction characters are taken out. The extension chooses how it is read (`.xlsx` or `.csv`), and the first bytes must agree: a renamed `.xls` or a workbook named `.csv` is refused. Only the first sheet of a workbook is read. Headings are found in any order and case; other columns are left alone. A blank row is skipped, and every row keeps the number Excel shows (the headings are row 1).
+
+Every row is checked with the rules of a draft typed by hand (the same validator), plus: the exam must be listed under **Exams and institutes**, the institute must exist and be active, and a roll may appear once in the file and must not belong to a saved certificate. The first row with a roll keeps it; a later one is a mistake that names the first. Nothing becomes a draft yet: the import (US-13) is not built.
+
+The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The valid rows go to `BulkUploadRows` and the reasons to `BulkUploadRowErrors`, by bulk copy, in the transaction of the upload and its audit entry (`BulkUpload`). Any Issuer or Super Admin may see every upload, as with the certificate list; the import will be for the person who uploaded the file.
+
+Errors of the upload, all with `errors.file` for `422`:
+
+| Answer | When |
+|---|---|
+| `422 validation` | No name or another extension ("Choose an .xlsx or .csv file."), content that does not match the extension, a file that cannot be read, an empty file or one with only the headings, a missing or doubled column (named), more than 10,000 rows, more than 50 columns, a cell of more than 1,000 characters (with its row, or "A cell or note in the file…" when the check before reading found it), more than 100,000 rows counting blank ones. Nothing is saved. |
+| `413 file-too-large` | Over 10 MB, by `Content-Length` before reading, or counted as a chunked body arrives. |
+| `408 upload-timeout` | The body took more than a minute to arrive. |
+| `429 files-being-checked` | Two files are being checked at that moment (`Retry-After: 60`). The host has 256 MB of memory. |
+| `429 too-many-uploads` | The person uploaded 30 files in the last hour (`RateLimits:UploadsPerHour`), with `Retry-After`. |
+
+Limits that protect the host, checked before ExcelDataReader reads the file, because it builds a whole cell, tag or list of rows first (a quoted CSV cell of 10 MB cost it 363 MB):
+
+- **Workbook:** it may unpack to 24 MB in all, 16 MB a part and 8 MB of shared strings, in at most 200 parts. No XML part may hold more than 64 KB from one `<` to the next (a tag and its text, or a comment), and every part must be UTF-8, as Excel, Google Sheets and LibreOffice write it.
+- **CSV:** no cell over 8,192 characters as written, no row over 16,384 cells (the most Excel has), and the 100,000 rows above. The check follows ExcelDataReader's quote rules and gives it the separator it found (`,` `;` tab `|` `#`: the one that splits the headings into the most cells).
+- At most 10,000 reasons are kept for one upload; the counts stay exact.
+
+A real file of 10,000 rows is far below all of them: 5 to 10 MB of sheet unpacked, read in under a second.
 
 ---
 
@@ -373,7 +402,7 @@ For a QR payload, a bad signature is Tampered and an unreadable payload is Inval
 | 404 | The item does not exist. Public verify never uses 404. |
 | 409 | Conflict: duplicate roll, wrong status for the action, email or EIIN already used. |
 | 412 | `If-Match` does not match, or a draft was changed by someone else. |
-| 413 | JSON body over 1 MB. |
+| 413 | JSON body over 1 MB, or an upload over 10 MB. |
 | 422 | Validation failed. Each field is in `errors`. |
 | 423 | Account locked. |
 | 428 | `PUT` without `If-Match`. |
@@ -428,7 +457,7 @@ These were in the first design. They are **not in the code**: no route exists, s
 
 | Planned | Was in the first design as | Status |
 |---|---|---|
-| Bulk upload of Excel or CSV files: upload, status, errors, import, approve | `/bulk-uploads…` (section 2.5 of the first design) | *(planned)*. Not built. The template download is built (section 2.8). |
+| Bulk import and the approval of a whole batch | `/bulk-uploads/{id}/import`, `/bulk-uploads/{id}/approve` (section 2.5 of the first design) | *(planned)*, US-13 and US-14. The template, the upload and the preview are built (section 2.8). |
 | Signing keys list and key rotation | `GET /signing-keys`, `POST /signing-keys/rotate` | *(planned)*. Not built. The key is changed by hand (runbook, section 6). |
 | Forgot password and reset | `POST /auth/password/forgot`, `/auth/password/reset` | *(planned)*. Not built. A lost phone needs a new invitation. |
 | Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |
@@ -437,4 +466,4 @@ These were in the first design. They are **not in the code**: no route exists, s
 | Published daily Merkle roots | `GET /public/ledger/roots` | *(planned)*. Not built. The ledger head and entry endpoints are built. |
 | Audit log filter by user id | `?userId=` | Not built. The filter is `user`, a name or email. |
 
-The admin address of Nginx already allows request bodies of up to 11 MB (`client_max_body_size 11m`), for the planned bulk upload. The API itself allows only 1 MB of JSON.
+The admin address of Nginx allows request bodies of up to 11 MB (`client_max_body_size 11m`), for the bulk upload. The API allows 1 MB for every other request and raises the limit to 10 MB for the upload only.

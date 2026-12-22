@@ -91,12 +91,12 @@
 
 ### 7.4 Bulk upload
 
-The tables `BulkUploads` and `BulkUploadRowErrors` exist but are empty. The template download is built (`GET /api/v1/bulk-uploads/template`), and so is a generator of test files (`tools/CertVerify.Tools.TestData`). The upload, the preview, the import and their pages are not built yet.
+The template download (`GET /api/v1/bulk-uploads/template`), a generator of test files (`tools/CertVerify.Tools.TestData`), and the upload with its preview and page (`/staff/bulk-uploads/`) are built. Every row is checked like a draft typed by hand; the valid rows and the reason for each wrong cell are kept in `BulkUploadRows` and `BulkUploadRowErrors` ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The import is not built yet.
 
 | The proposal asks for | Status | Requirement, issue |
 |---|---|---|
-| Template | **Open** | FR-BULK-01, [#11] |
-| Excel or CSV file; checks of format, columns, rows and duplicates; preview | **Open** | FR-BULK-02 to 04, [#12] |
+| Template | **Done** | FR-BULK-01, [#11] |
+| Excel or CSV file; checks of format, columns, rows and duplicates; preview | **Done** | FR-BULK-02 to 04, [#12] |
 | Import in one batch, summary, error report | **Open** | FR-BULK-05, 06, [#13] |
 
 ### 7.5 Hash and proof

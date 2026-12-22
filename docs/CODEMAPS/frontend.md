@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 39b5265 -->
+<!-- Last updated: 2026-12-22, commit b408a72 -->
 
 # Frontend codemap
 
@@ -18,6 +18,7 @@ All pages are in one Next.js app, `web/`, built to static files (`output: "expor
 | `/staff/audit-log/` | `audit-log.tsx` (filters, paging, CSV export) | Auditor, Super Admin |
 | `/staff/accounts/` | `staff-accounts.tsx` (list, invite, roles, switch on or off, invite again) | Super Admin |
 | `/staff/master-data/` | `master-data.tsx` (exams and institutes) | Super Admin |
+| `/staff/bulk-uploads/`, `?id={id}` | `bulk-uploads.tsx`: the template, the upload form with a drop zone, the list of uploads; one upload with its counts, the reasons by row and column, and the valid rows | Issuer, Super Admin |
 
 `staff-frame.tsx` is around every staff page except the login and the invitation: it loads who is signed in (`useStaff()`), and shows the menu (`lib/staff-roles.ts`) and "Sign out". The menu shows only the pages that exist and that the person may use.
 

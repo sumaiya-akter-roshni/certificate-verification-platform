@@ -63,7 +63,7 @@ Then each person can explain a complete part of the system.
 |-----------------|--------|---------|-------|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | Built |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built** |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Tables exist; template and test files built; the rest is step 6 |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Template, test files, upload and preview built (6a). The upload and preview were written from the `ALPHAMAN-0` account, with `tithi584` as co-author; the import is 6b |
 
 "Tables exist" means that the model class and its table are there. The endpoint, handler, DTO and mapper are not.
 
@@ -71,11 +71,11 @@ Then each person can explain a complete part of the system.
 
 | Tier | Revocation (step 4) | AuditLog (step 5) | BulkUpload (step 6) |
 |------|---------------------|-------------------|---------------------|
-| 1. Presentation, `src/CertVerify.Api/` | `RevokeRequest`, `RevokedResponse` and the endpoint in `Certificates/CertificateEndpoints.cs` | new `Auditing/AuditLogEndpoints.cs` | new `BulkUploads/BulkUploadEndpoints.cs` |
-| 2. Business Logic, `src/CertVerify.Application/` | new `Certificates/RevokeCertificateHandler.cs` | new in `Auditing/`: `AuditLogFilter`, `AuditLogItem`, `IAuditLogReader` | new `BulkUploads/`: handlers, row checks, `BulkUploadDetails`, `RowErrorItem` |
-| 2. Mapper, AutoMapper | `Revocation` → `RevokedResponse` in `ApiProfile` | new `Mapping/AuditLogProfile.cs` | new `Mapping/BulkUploadProfile.cs` |
+| 1. Presentation, `src/CertVerify.Api/` | `RevokeRequest`, `RevokedResponse` and the endpoint in `Certificates/CertificateEndpoints.cs` | new `Auditing/AuditLogEndpoints.cs` | `BulkUploads/BulkUploadEndpoints.cs`, `BulkUploads/UploadGate.cs` |
+| 2. Business Logic, `src/CertVerify.Application/` | new `Certificates/RevokeCertificateHandler.cs` | new in `Auditing/`: `AuditLogFilter`, `AuditLogItem`, `IAuditLogReader` | `BulkUploads/`: `UploadFileHandler`, `BulkRowChecks`, `BulkUploadSummary`, `RowError`, `PreviewRow` |
+| 2. Mapper, AutoMapper | `Revocation` → `RevokedResponse` in `ApiProfile` | new `Mapping/AuditLogProfile.cs` | `Mapping/BulkUploadProfile.cs` |
 | 2. Models, `src/CertVerify.Domain/` | `Certificates/Revocation.cs` | `Auditing/AuditLog.cs` | `BulkUploads/` |
-| 3. Data Access, `src/CertVerify.Infrastructure/` | `Certificates/CertificateRepository.cs` | new `Auditing/AuditLogReader.cs` | new `BulkUploads/BulkUploadRepository.cs` |
+| 3. Data Access, `src/CertVerify.Infrastructure/` | `Certificates/CertificateRepository.cs` | new `Auditing/AuditLogReader.cs` | `BulkUploads/`: `BulkUploadRepository`, `BulkUploadReader`, `UploadFileReader` |
 
 The owners of the other steps are suggestions. Change them in the table of the step.
 
@@ -215,8 +215,9 @@ Three pull requests:
 
 - [x] **6a.1** Template download, and the test data generator with its files in `testdata/`, on one list of
       columns (`UploadColumns`). Pull requests #59 and #46 by `tithi584`, merged with #11.
-- [ ] **6a.2** Upload of `.xlsx` or `.csv` up to 10 MB; check every row; preview with the reason
-      for each wrong row. The file is checked by its content, not only by its name. Read only the first sheet
+- [x] **6a.2** Upload of `.xlsx` or `.csv` up to 10 MB; check every row; preview with the reason
+      for each wrong row (#12). Built without file storage or a background job: the file is checked in the request
+      and its valid rows are kept ([ADR-0015](docs/adr/0015-check-uploads-without-keeping-the-file.md)). The file is checked by its content, not only by its name. Read only the first sheet
       (the template's Example sheet must never be imported; the test files name their sheet "Students"), find the
       columns by the headings in `UploadColumns`, and take a number or a text in every cell: a pasted roll number
       is a number even in a text column.
@@ -225,8 +226,8 @@ Three pull requests:
       [document 05](docs/05_API_Design.md).
 - [ ] **6c** Approve a whole batch. It runs the normal approval once for each certificate, one after another. Rows
       that the Approver created are skipped and counted.
-- [ ] The work runs inside the API as a background service. The status of the `BulkUpload` row is the job list, so
-      work continues after a restart. Read the file in small parts: the host allows 256 MB of memory.
+- [ ] The import runs inside the API. A file is checked in the request (6a.2, under a second for 10,000 rows), so only
+      the import may need a background service; the status of the `BulkUpload` row would be its job list.
 - [ ] Postman: template, upload, status, errors, import, submit, approve.
 
 **Tests first:** missing column; empty file; duplicate rows; a restart in the middle → nothing twice and nothing
