@@ -12,9 +12,10 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 | How does the system work **today**? | [03 System architecture](03_System_Architecture.md) and the [code maps](CODEMAPS/architecture.md) |
 | How does it fit together, and how is it hosted? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
 | Why was it decided this way? | [Decision records](adr/README.md) |
+| Where is it online, and how do I try it? | [18 Live site summary](18_Live_Site_Summary.md) |
 | How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
 
-**Two ways to run it.** With Docker everything runs on one computer or server; this works today. The course demo is prepared for MonsterASP.NET (API and database) and Vercel (pages), but it is not online yet. Each page says which one it describes.
+**Two ways to run it.** With Docker everything runs on one computer or server; this works today. The course demo is online: the pages on Vercel, the API on Render, and the database on MonsterASP.NET. [Document 18](18_Live_Site_Summary.md) gives the present state. Each page says which one it describes.
 
 ## The five pillars
 
@@ -45,6 +46,7 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 | 15 | [Three-tier architecture](15_Three_Tier_Architecture_Plan.md): how the finished system works | Design |
 | 16 | [Proposal traceability](16_Proposal_Traceability.md): every module of the proposal | Background |
 | 17 | [Assignment requirements](17_Assignment_Requirements.md): every point of the assignment | Proof |
+| 18 | [Live site summary](18_Live_Site_Summary.md): where it runs, what was checked, how to publish a new version | Guide |
 
 For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the short [code maps](CODEMAPS/architecture.md).
 
@@ -59,3 +61,4 @@ For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the s
 | 2026-12-22 | `b408a72` | Bulk upload and preview (US-12): API design, ERD, ADR-0015, RTM, codemaps, plan |
 | 2026-12-22 | `46c0ed0` | Bulk import (US-13): API design, ADR-0016, architecture §6.4, ERD, RTM, codemaps, plan, test counts |
 | 2026-12-22 | `4eca3d9` | Batch approval (US-14): API design, ADR-0017, architecture §6.4 and §6.5, ERD, RTM, codemaps, plan, test counts |
+| 2026-12-22 | `6751995` | The live site: document 18, ADR-0020 and every page about hosting; proposal traceability, plan, test counts |

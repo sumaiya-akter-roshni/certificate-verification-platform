@@ -99,6 +99,7 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | `Ledger:CheckEveryNight` | no | true | Run the nightly ledger check inside the API |
 | `Database:StartupRetries` | no | 3 | How often the start tries the database again, after 2, 4 and 8 seconds, before it goes on without it |
 | `ReverseProxy:KnownNetworks` | behind a proxy on another machine | only this machine | Networks whose `X-Forwarded-For` is believed |
+| `ReverseProxy:Secret` | behind Vercel, **secret** | none | The visitor's address is believed from a proxy that sends this text along |
 | `AUTOMAPPER_LICENSE_KEY` (environment only) | no | a warning in the log | Licence key of AutoMapper |
 
 ### Other parts
@@ -106,6 +107,8 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | Part | Setting |
 |---|---|
 | Pages (`web/`) | `API_URL` (environment variable, default `http://localhost:5283`): the address of the API that the pages call |
+| Pages for a demo | `NEXT_PUBLIC_DEMO` = 1 while they are built: a banner on every page, and no search engines |
+| Pages on Vercel | `API_ORIGIN` and `ORIGIN_SECRET`, see [document 15, section 8.3](15_Three_Tier_Architecture_Plan.md#83-settings) |
 
 <!-- /AUTO-GENERATED -->
 

@@ -84,4 +84,4 @@ Two changes were decided on 22 December 2026, and both are in the code now:
 - The web pages are **Next.js**, as in the original proposal. The public pages and the staff pages are built to static files, and the API sends them.
 - The database is **SQL Server 2025**, through EF Core 10.
 
-The hosting plan is **decided, but not done**: the API and the database on MonsterASP.NET, and the pages on Vercel. [Document 15](15_Three_Tier_Architecture_Plan.md) describes it. The steps are in [plan.md](../plan.md).
+The hosting is **online since 22 December 2026**: the pages on Vercel, the API on Render ([ADR-0020](adr/0020-api-on-render.md)), and the database on MonsterASP.NET. [Document 15](15_Three_Tier_Architecture_Plan.md) describes it, and [document 18](18_Live_Site_Summary.md) gives the present state. The steps are in [plan.md](../plan.md).

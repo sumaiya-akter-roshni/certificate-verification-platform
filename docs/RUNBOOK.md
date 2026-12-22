@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** For the person who runs the platform: check it, update it, act when something is wrong
 
-This page describes the Docker set-up that exists today. The start and the daily commands are in [12_Deployment.md](12_Deployment.md), and backup and restore are in [10_Backup_and_Restore.md](10_Backup_and_Restore.md). Section 8 covers the planned hosting.
+This page describes the Docker set-up that exists today. The start and the daily commands are in [12_Deployment.md](12_Deployment.md), and backup and restore are in [10_Backup_and_Restore.md](10_Backup_and_Restore.md). Section 8 covers the hosting: Render, MonsterASP.NET and Vercel.
 
 ---
 
@@ -131,14 +131,13 @@ Problems at the first start are in [document 12, section 6](12_Deployment.md#6-i
 
 ---
 
-## 8. Planned: MonsterASP.NET
+## 8. Hosting: Render, MonsterASP.NET and Vercel
 
-Not live. Nothing in this section has been done.
+The platform has been online since 22 December 2026. The API runs on Render ([ADR-0020](adr/0020-api-on-render.md)), the database on MonsterASP.NET, and the pages on Vercel. The present state is in [document 18](18_Live_Site_Summary.md). [Document 15](15_Three_Tier_Architecture_Plan.md), section 8, has the set-up, and its MonsterASP.NET steps are the way back. For the operator, these things differ from a Docker set-up:
 
-[Document 15](15_Three_Tier_Architecture_Plan.md) plans one website on MonsterASP.NET's free plan. It is not done yet. For the operator, two things change:
-
-- **The nightly check.** The site sleeps after 3 hours without visitors, and the free plan has no scheduled tasks. The API runs the check itself when it is awake, so a scheduled GitHub Action opens the site once a night.
-- **Backups.** The free plan makes none. Export the database by hand, before every update and at least once a week.
+- **The nightly check.** On Render the API sleeps after 15 minutes without a request. It runs the check itself while it is awake, or at the next start. The GitHub Action `ledger-copy.yml` wakes it once a night, in a repository whose variable `API_URL` holds the address of the API.
+- **The alarm e-mail.** Render blocks outgoing mail ports, so no alarm e-mail is sent when the ledger is broken. Look at the dashboard or at the log of the service in Render.
+- **Backups.** The MonsterASP.NET free plan makes none. Export the database by hand, before every update and at least once a week.
 
 Install Microsoft's free tool once, and allow remote access for the database user in the control panel:
 

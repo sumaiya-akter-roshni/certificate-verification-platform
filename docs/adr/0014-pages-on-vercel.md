@@ -1,7 +1,7 @@
 # ADR-0014: Vercel sends the pages and passes the API calls on
 
 **Date:** 2026-12-22, for the course demo. The team confirms it by merging the pull request
-**Status:** accepted, not online yet
+**Status:** accepted and online
 **Changes:** [ADR-0010](0010-use-nextjs-static-files.md) and [ADR-0011](0011-host-demo-on-monsterasp.md), for the demo only. With Docker, the API still sends the pages itself
 **Deciders:** project team
 
@@ -45,4 +45,4 @@ Vercel cannot make the content policy that the API makes for each page. `web/scr
 - The QR codes contain the address on Vercel. It must be final before the first certificate.
 - Vercel's free plan is for personal, non-commercial projects. A real installation uses Docker or an own plan.
 - If `ORIGIN_SECRET` is missing, all visitors share one request limit.
-- Not tried on Vercel itself yet: that the login cookie, the `Origin` header and the visitor's address arrive unchanged. This is checked at the first deployment.
+- Checked on Vercel on 22 December 2026: the `Origin` header arrives unchanged, so a session call from another website is refused (403). The login cookie and the visitor's address were not part of that check.

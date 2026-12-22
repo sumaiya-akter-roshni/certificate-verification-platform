@@ -14,6 +14,6 @@ The main choices and why they fit the goals.
 | Staff tokens stay out of browser scripts | The access token is kept only in memory; the refresh token is in an HttpOnly cookie | [ADR-0013](../adr/0013-jwt-refresh-tokens-and-2fa.md) |
 | Private data stays private | The payload carries a salted digest of the private fields, not the fields | [ADR-0001](../adr/0001-no-blockchain.md) |
 | One website for everything | Next.js built to static files that the API serves, for the public and the staff pages | [ADR-0010](../adr/0010-use-nextjs-static-files.md) |
-| Run a free demo for the course | SQL Server in the code; one website on MonsterASP.NET (decided, not built) | [ADR-0009](../adr/0009-use-sql-server.md), [ADR-0011](../adr/0011-host-demo-on-monsterasp.md) |
+| Run a free demo for the course | SQL Server in the code; the API on Render, the database on MonsterASP.NET, the pages on Vercel (online) | [ADR-0009](../adr/0009-use-sql-server.md), [ADR-0011](../adr/0011-host-demo-on-monsterasp.md), [ADR-0020](../adr/0020-api-on-render.md) |
 
 **Evidence:** `src/CertVerify.Application/Certificates/ApproveCertificateHandler.cs`, `src/CertVerify.Application/PublicVerify/VerifyCertificateHandler.cs`, `src/CertVerify.Infrastructure/DependencyInjection.cs`, `web/lib/session.ts`

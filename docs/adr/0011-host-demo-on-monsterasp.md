@@ -1,7 +1,7 @@
 # ADR-0011: MonsterASP.NET's free plan for the course demo
 
 **Date:** 2026-12-21, accepted 2026-12-22, for the course demo. The team confirms it by merging the pull request
-**Status:** accepted, not online yet. The pages go to Vercel ([ADR-0014](0014-pages-on-vercel.md))
+**Status:** accepted and online, with a change: the API runs on Render ([ADR-0020](0020-api-on-render.md)). The database stays on MonsterASP.NET, and the pages go to Vercel ([ADR-0014](0014-pages-on-vercel.md))
 **Deciders:** project team
 
 ## Context

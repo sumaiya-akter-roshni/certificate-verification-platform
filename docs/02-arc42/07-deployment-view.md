@@ -13,8 +13,8 @@ tables as the database owner and creates the first accounts. `database-user` mak
 uses: it can read and write rows, but it cannot change tables or triggers. The `backup` container runs only
 on request. Diagrams: [C4 deployment](../03-c4-model/05-deployment.md).
 
-No production server is set up yet. The pages are also prepared for Vercel (`web/vercel.json`,
-`web/scripts/vercel-csp.mjs`), with `/api` passed on to the API. That hosting is **not deployed**.
+No own server is set up. The demo is online: the pages on Vercel (`web/vercel.json`,
+`web/scripts/vercel-csp.mjs`), with `/api` passed on to the API on Render ([ADR-0020](../adr/0020-api-on-render.md)), and the database on MonsterASP.NET.
 CI runs on every pull request (`.github/workflows/checks.yml`): API tests with an 80 % line-coverage
 gate, the website build, typecheck and browser tests, and a secret scan.
 
@@ -25,8 +25,9 @@ gate, the website build, typecheck and browser tests, and a secret scan.
 | Development | Works from the README | Web API on `https://localhost:7071` (`http://localhost:5283` without HTTPS); the pages on port 7171 with `npm run dev`, which passes `/api` calls to the API |
 | Whole platform in Docker | One Compose file, for a laptop or a server | `https://localhost` and `https://admin.localhost`, with a self-signed certificate |
 | Test | Created by the tests | Testcontainers starts SQL Server |
-| Production server | Not set up | `docs/12_Deployment.md` section 5 and `docs/09_Security_Checklist.md` section 4 list what is left |
-| Vercel (pages) | Prepared, not deployed | `web/vercel.json` |
+| Own server | Not set up | `docs/12_Deployment.md` section 5 and `docs/09_Security_Checklist.md` section 4 list what is left |
+| Vercel (pages) | Online, deployed by hand | `web/vercel.json` |
+| Render (API) | Online, free plan | `deploy/Dockerfile`, [ADR-0020](../adr/0020-api-on-render.md) |
 
 ## Build and run
 

@@ -32,8 +32,7 @@ Who and what the platform exchanges data with.
   public verification, staff login and staff accounts by invitation, exams and institutes, search and dashboard.
 - **Not a separate app:** phones scan on the website, at `/scan/` ([ADR-0019](../adr/0019-scan-page-instead-of-a-phone-app.md)). What is still open is in the
   [RTM](../05-rtm/README.md#gaps).
-- **Online:** the demo on MonsterASP.NET ([ADR-0011](../adr/0011-host-demo-on-monsterasp.md)) and the pages on Vercel ([ADR-0014](../adr/0014-pages-on-vercel.md)).
-  The Vercel settings for the pages are in the repository, but nothing is deployed there.
+- **Online:** the API on Render ([ADR-0020](../adr/0020-api-on-render.md)), the database on MonsterASP.NET ([ADR-0011](../adr/0011-host-demo-on-monsterasp.md)) and the pages on Vercel ([ADR-0014](../adr/0014-pages-on-vercel.md)). The present state is in [document 18](../18_Live_Site_Summary.md).
 - **Outside:** blockchain, student accounts, payments, links to other boards' systems, the design of
   the paper certificate.
 
