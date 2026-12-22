@@ -9,7 +9,8 @@ const PORT = 4173;
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
-  use: { baseURL: `http://localhost:${PORT}` },
+  // The site's service worker would answer before page.route() sees a request. Its own test lets it run.
+  use: { baseURL: `http://localhost:${PORT}`, serviceWorkers: "block" },
   projects: process.env.ALL_BROWSERS
     ? (["chromium", "firefox", "webkit"] as const).map((browserName) => ({ name: browserName, use: { browserName } }))
     : [{ name: "chrome", use: { channel: "chrome" } }],
