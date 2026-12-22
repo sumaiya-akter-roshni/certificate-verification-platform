@@ -15,7 +15,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
               <span className="block text-sm text-muted">Dhaka Education Board</span>
             </span>
           </Link>
-          <nav aria-label="Site" className="no-print -mx-3 flex gap-1">
+          <nav aria-label="Site" className="no-print -mx-3 flex flex-wrap gap-x-1">
             <Link href="/scan/" className="nav-link">Scan a QR</Link>
             <Link href="/#how-it-works" className="nav-link">How it works</Link>
             <Link href="/ledger/" className="nav-link">Ledger roots</Link>
