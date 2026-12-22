@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 39b5265 -->
+<!-- Last updated: 2026-12-22, commit 4eca3d9 -->
 
 # Architecture codemap
 
@@ -43,7 +43,9 @@ tools/CertVerify.Tools.TestData    -> Application (only the upload column names)
 ```
 Issue    Issuer: create draft -> submit.  Approver: approve
          ApproveCertificateHandler, one transaction:
-         next number -> sign -> ledger entry -> audit row (saves all) -> commit
+         CertificateIssuer: next number -> sign -> ledger entry -> audit row (saves all) -> commit
+Batch    Approver: approve all of a file -> StartBatchApprovalHandler (a BatchApprovals row) -> BatchApprovalWorker
+         BatchApprovalStepHandler, one transaction per certificate: the same CertificateIssuer as above
 Revoke   Approver: reason + number typed again -> RevokeCertificateHandler, one transaction:
          Revoked status -> revocation row -> ledger entry -> audit row -> commit
 Verify   by QR token, certificate number + registration number, exam + roll + registration, or QR text
@@ -57,6 +59,7 @@ Nightly  DailyLedgerCheck (background service in Api, 02:00 Dhaka) -> CheckLedge
 
 - `src/CertVerify.Api/Program.cs` (with `setup-database`: migrate, create first accounts, stop)
 - `src/CertVerify.Api/Ledger/DailyLedgerCheck.cs` (the nightly check, started by the API)
+- `src/CertVerify.Api/BulkUploads/UploadWorker.cs` (the import and batch approval workers, started by the API)
 - `web/app/` (the staff and public pages, built to static files)
 
 More: [backend](backend.md), [frontend](frontend.md), [data](data.md), [dependencies](dependencies.md)

@@ -166,6 +166,36 @@ export interface BulkUpload {
 }
 
 /** One wrong cell. The row number counts as in Excel: the headings are row 1. The column is the heading of the file. */
+export type BatchApprovalStatus = "Approving" | "Completed" | "Failed";
+
+/**
+ * One "approve all" of an uploaded file (US-14). While it runs, approvedRows grows to totalRows; skippedRows are the
+ * waiting certificates that the Approver created, which they may not approve.
+ */
+export interface BatchApproval {
+  id: string;
+  bulkUploadId: string;
+  status: BatchApprovalStatus;
+  totalRows: number;
+  approvedRows: number;
+  skippedRows: number;
+  startedAt: string;
+  completedAt: string | null;
+  approverId: string;
+  approver: string | null;
+}
+
+/** An uploaded file with certificates waiting for approval. ownRows: the ones the reader created. approval: its newest "approve all". */
+export interface Batch {
+  id: string;
+  fileName: string;
+  uploadedBy: string | null;
+  uploadedAt: string;
+  pendingRows: number;
+  ownRows: number;
+  approval: BatchApproval | null;
+}
+
 export interface RowProblem {
   rowNumber: number;
   column: string;
@@ -270,6 +300,10 @@ export const listUploadRows = (id: string, page: number) => read<PagedList<Uploa
 export const getUploadErrorReport = (id: string) => call(uploadPath(id, "/errors.csv"), {}, (r) => r.blob());
 /** Starts the import; the answer is the upload as it starts. */
 export const importUpload = (id: string) => call(uploadPath(id, "/import"), { method: "POST" }, async (r) => (await r.json()) as BulkUpload);
+export const listBatches = (page: number) => read<PagedList<Batch>>(`/bulk-uploads/batches?page=${page}&pageSize=${PAGE_SIZE}`);
+/** Starts "approve all"; the answer is the approval as it starts. */
+export const approveBatch = (id: string) => call(uploadPath(id, "/approve"), { method: "POST" }, async (r) => (await r.json()) as BatchApproval);
+export const getBatchApproval = (id: string) => read<BatchApproval>(uploadPath(id, "/approval"));
 /** Sends every draft of a finished import for approval; the answer is how many were sent. */
 export const submitUpload = (id: string) =>
   call(uploadPath(id, "/submit"), { method: "POST" }, async (r) => ((await r.json()) as { submitted: number }).submitted);

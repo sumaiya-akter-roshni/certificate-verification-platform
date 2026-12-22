@@ -71,6 +71,8 @@ public static class DependencyInjection
         services.AddSingleton<IUploadFileReader, UploadFileReader>();
         services.AddScoped<IBulkUploadRepository, BulkUploadRepository>();
         services.AddScoped<IBulkUploadReader, BulkUploadReader>();
+        services.AddScoped<IBatchApprovalRepository, BatchApprovalRepository>();
+        services.AddScoped<IBatchApprovalReader, BatchApprovalReader>();
         services.AddOptions<SigningOptions>()
             .Bind(configuration.GetSection(SigningOptions.SectionName))
             .Validate(o => o.HasReadableFingerprints(), "Signing:TrustedFingerprints must be SHA-256 fingerprints (64 hex digits each), separated by commas.")

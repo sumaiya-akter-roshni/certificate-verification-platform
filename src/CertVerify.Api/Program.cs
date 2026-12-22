@@ -36,6 +36,10 @@ builder.Services.AddSingleton<IImportQueue>(services => services.GetRequiredServ
 builder.Services.AddSingleton(new ImportSettings(
     builder.Configuration.GetValue("BulkUploads:ImportBatchSize", ImportSettings.DefaultBatchSize),
     TimeSpan.FromSeconds(builder.Configuration.GetValue("BulkUploads:ImportRetrySeconds", ImportSettings.DefaultRetryAfter.TotalSeconds))));
+builder.Services.AddSingleton<ApprovalQueue>();
+builder.Services.AddSingleton<IApprovalQueue>(services => services.GetRequiredService<ApprovalQueue>());
+builder.Services.AddSingleton(new BatchApprovalSettings(
+    TimeSpan.FromSeconds(builder.Configuration.GetValue("BulkUploads:ApprovalRetrySeconds", BatchApprovalSettings.DefaultRetryAfter.TotalSeconds))));
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplication(typeof(ApiProfile).Assembly);
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -49,6 +53,11 @@ if (builder.Configuration.GetValue("Ledger:CheckEveryNight", defaultValue: true)
 if (builder.Configuration.GetValue("BulkUploads:ImportInBackground", defaultValue: true))
 {
     builder.Services.AddHostedService<BulkImportWorker>();
+}
+
+if (builder.Configuration.GetValue("BulkUploads:ApproveInBackground", defaultValue: true))
+{
+    builder.Services.AddHostedService<BatchApprovalWorker>();
 }
 
 var app = builder.Build();

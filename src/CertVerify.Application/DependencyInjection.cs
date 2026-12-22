@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateDraftHandler>();
         services.AddScoped<DeleteDraftHandler>();
         services.AddScoped<SubmitDraftHandler>();
+        services.AddScoped<CertificateIssuer>();
         services.AddScoped<ApproveCertificateHandler>();
         services.AddScoped<RejectCertificateHandler>();
         services.AddScoped<RevokeCertificateHandler>();
@@ -42,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<StartImportHandler>();
         services.AddScoped<ImportBatchHandler>();
         services.AddScoped<SubmitUploadHandler>();
+        services.AddScoped<StartBatchApprovalHandler>();
+        services.AddScoped<BatchApprovalStepHandler>();
         return services;
     }
 }

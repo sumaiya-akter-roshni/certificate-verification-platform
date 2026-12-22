@@ -2419,6 +2419,216 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "List the batches waiting for approval",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const batch = pm.response.json().items.find(b => b.id === pm.environment.get('bulkUploadId'));",
+                  "pm.test('The batch waits with its one certificate', () => pm.expect([batch.pendingRows, batch.ownRows]).to.eql([1, 0]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bulk-uploads/batches?page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bulk-uploads",
+                "batches"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Approver. The uploads with certificates waiting for approval, newest first. ownRows counts the ones you created, which you may not approve.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve the whole batch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+                  "const approval = pm.response.json();",
+                  "pm.test('Has started', () => pm.expect([approval.status, approval.totalRows, approval.skippedRows]).to.eql(['Approving', 1, 0]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bulk-uploads/{{bulkUploadId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bulk-uploads",
+                "{{bulkUploadId}}",
+                "approve"
+              ]
+            },
+            "description": "Approver, never the person who made the drafts. Every waiting certificate of the upload is approved in the background, one at a time, each numbered, signed and added to the ledger on its own. Certificates you created are left for another Approver and counted in skippedRows.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Follow the batch approval",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const approval = pm.response.json();",
+                  "const tries = Number(pm.environment.get('approvalTries') || 0) + 1;",
+                  "if (approval.status === 'Approving' && tries < 20) {",
+                  "    pm.environment.set('approvalTries', tries);",
+                  "    setTimeout(() => {}, 500);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.environment.unset('approvalTries');",
+                  "    pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "    pm.test('The approval has finished', () => pm.expect(approval.status).to.eql('Completed'));",
+                  "    pm.test('The certificate is approved', () => pm.expect(approval.approvedRows).to.eql(1));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bulk-uploads/{{bulkUploadId}}/approval",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bulk-uploads",
+                "{{bulkUploadId}}",
+                "approval"
+              ]
+            },
+            "description": "Approver. Asked again every half second until the approval has ended: approvedRows grows to totalRows.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "View the rows of the batch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Only the certificate of the batch, now issued', () => pm.expect(list.items.map(c => c.status)).to.eql(['Issued']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/certificates?bulkUploadId={{bulkUploadId}}&page=1&pageSize=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "certificates"
+              ],
+              "query": [
+                {
+                  "key": "bulkUploadId",
+                  "value": "{{bulkUploadId}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Approver. The certificates made from one upload, as the batch card's View rows shows them.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -6957,6 +7167,93 @@
                 {
                   "key": "token",
                   "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wrong role approves a batch",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bulk-uploads/{{bulkUploadId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bulk-uploads",
+                "{{bulkUploadId}}",
+                "approve"
+              ]
+            },
+            "description": "An Issuer may send drafts but never approve them, one at a time or all at once.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{issuerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve a batch with nothing waiting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Says why', () => pm.expect(pm.response.json().title).to.eql('No certificate of this batch is waiting for approval.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bulk-uploads/{{bulkUploadId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bulk-uploads",
+                "{{bulkUploadId}}",
+                "approve"
+              ]
+            },
+            "description": "Every certificate of the batch is issued already, so there is nothing to approve.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{approverToken}}",
                   "type": "string"
                 }
               ]

@@ -91,13 +91,14 @@
 
 ### 7.4 Bulk upload
 
-The template download (`GET /api/v1/bulk-uploads/template`), a generator of test files (`tools/CertVerify.Tools.TestData`), the upload with its preview and page (`/staff/bulk-uploads/`), and the import are built. Every row is checked like a draft typed by hand; the valid rows and the reason for each wrong cell are kept in `BulkUploadRows` and `BulkUploadRowErrors` ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The import makes a draft of each valid row in the background, with a progress bar and the counts of drafts made and rows skipped; the reasons download as a CSV file, and one action sends the drafts for approval ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)). Approving a whole batch is not built yet.
+The template download (`GET /api/v1/bulk-uploads/template`), a generator of test files (`tools/CertVerify.Tools.TestData`), the upload with its preview and page (`/staff/bulk-uploads/`), and the import are built. Every row is checked like a draft typed by hand; the valid rows and the reason for each wrong cell are kept in `BulkUploadRows` and `BulkUploadRowErrors` ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The import makes a draft of each valid row in the background, with a progress bar and the counts of drafts made and rows skipped; the reasons download as a CSV file, and one action sends the drafts for approval ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)). An Approver can then approve every waiting certificate of a file with one action; each certificate is still numbered, signed and added to the ledger on its own, and the Approver's own certificates are left for another Approver ([ADR-0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)).
 
 | The proposal asks for | Status | Requirement, issue |
 |---|---|---|
 | Template | **Done** | FR-BULK-01, [#11] |
 | Excel or CSV file; checks of format, columns, rows and duplicates; preview | **Done** | FR-BULK-02 to 04, [#12] |
 | Import in one batch, summary, error report | **Done** | FR-BULK-05, 06, [#13] |
+| Approve a whole batch, each certificate signed on its own | **Done** | FR-BULK-07, [#14] |
 
 ### 7.5 Hash and proof
 
@@ -216,7 +217,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Where it is, or what is missing |
 |---|---|---|
-| Rules, API, database, security, the four results | **Done** | 582 .NET tests in six projects and 101 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
+| Rules, API, database, security, the four results | **Done** | 616 .NET tests in six projects and 119 browser tests, [Contributing, section 5](CONTRIBUTING.md#5-tests) |
 | Run on every change | **Done** | `.github/workflows/checks.yml`, on every pull request. [#30] |
 | Browsers, phones, screen sizes | **Partly** | The browser tests run in Chromium, Firefox and WebKit (the engine of Safari), some at the width of a phone. Not tried on real phones |
 
@@ -276,6 +277,7 @@ These are not in the proposal:
 [#11]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11
 [#12]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12
 [#13]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13
+[#14]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/14
 [#15]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/15
 [#16]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/16
 [#17]: https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/17

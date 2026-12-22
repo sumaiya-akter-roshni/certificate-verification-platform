@@ -48,6 +48,8 @@ erDiagram
     USER ||--o{ BULK_UPLOAD : uploads
     BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW_ERROR : reports
     BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW : "keeps the valid rows"
+    BULK_UPLOAD ||--o{ BATCH_APPROVAL : "approved all at once"
+    USER ||--o{ BATCH_APPROVAL : "approves a whole file"
     EXAM ||--o{ BULK_UPLOAD_ROW : "result of"
     INSTITUTION ||--o{ BULK_UPLOAD_ROW : "students of"
 
@@ -198,6 +200,18 @@ erDiagram
         string Message
     }
 
+    BATCH_APPROVAL {
+        uniqueidentifier Id PK
+        uniqueidentifier BulkUploadId FK
+        uniqueidentifier ApproverId FK
+        smallint Status "Approving, Completed, Failed"
+        int TotalRows "waiting at the start, not the Approver's own"
+        int ApprovedRows
+        int SkippedRows "the Approver's own, left for another Approver"
+        datetimeoffset StartedAt
+        datetimeoffset CompletedAt
+    }
+
     LEDGER_ENTRY {
         bigint Sequence PK "1, 2, 3 ... no gaps"
         smallint EventType "Issued, Revoked"
@@ -307,6 +321,7 @@ Identity also creates four helper tables for claims, external logins and tokens 
 | `BULK_UPLOAD` → `BulkUploads` | One row per uploaded Excel or CSV file, with its counts and status. | Written by `POST /api/v1/bulk-uploads` (US-12); the import (US-13) moves the status to `Importing`, then `Completed` or `Failed`, and adds to `ImportedRows` and `SkippedRows` batch by batch ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)). The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): `FileHash` (SHA-256) proves which file it was. |
 | `BULK_UPLOAD_ROW` → `BulkUploadRows` | Each row of an upload that passed every check, ready to become a draft. | Written with the upload, by one SQL bulk copy in the same transaction. Key (`BulkUploadId`, `RowNumber`). The same fields and limits as a certificate draft. Deleted batch by batch as the import makes their drafts, or with their upload. |
 | `BULK_UPLOAD_ROW_ERROR` → `BulkUploadRowErrors` | The reason for each wrong cell, by row and column. | Written with the upload, by bulk copy; the import adds the reason of each row it skips (`EIIN` or `RollNo`). At most 10,000 for one upload. Index (`BulkUploadId`, `RowNumber`) for the preview. Deleted with their upload. |
+| `BATCH_APPROVAL` → `BatchApprovals` | One "approve all" of an upload by an Approver (US-14): how many certificates it set out to approve, how many it approved, and how many it left because the Approver created them. | Written by `POST /api/v1/bulk-uploads/{id}/approve`; the approval worker raises `ApprovedRows` in the transaction of each certificate and ends it as `Completed` or `Failed` ([ADR-0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)). A filtered unique index (`IX_BatchApprovals_OneRunning`, `Status = 0`) allows one running approval per upload. Deleted with their upload. |
 
 `Certificates.BulkUploadId` names the upload that an imported draft came from (US-13); it is empty for a draft typed by hand.
 
@@ -403,7 +418,7 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 | FR-AUTH-01 to 06 | `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `RefreshTokens` |
 | FR-CERT-01 to 10 | `Certificates`, `Exams`, `Institutions` |
 | FR-SIGN-01 to 08 | `Certificates`, `CertificateNumberCounters`, `SigningKeys` |
-| FR-BULK-01 to 07 | `BulkUploads`, `BulkUploadRows`, `BulkUploadRowErrors`, `Certificates.BulkUploadId` (the drafts of an import) |
+| FR-BULK-01 to 07 | `BulkUploads`, `BulkUploadRows`, `BulkUploadRowErrors`, `Certificates.BulkUploadId` (the drafts of an import), `BatchApprovals` (approve a whole batch) |
 | FR-VER-01 to 07 | `Certificates` (read), `Revocations` (read), `VerificationLogs` |
 | FR-REV-01 to 04 | `Revocations`, `Certificates.Status`, `LedgerEntries` |
 | FR-LED-01 to 03 | `LedgerEntries`, `LedgerChecks` |

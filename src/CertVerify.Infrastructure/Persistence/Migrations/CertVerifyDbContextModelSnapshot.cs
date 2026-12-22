@@ -65,6 +65,50 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("CertVerify.Domain.BulkUploads.BatchApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ApprovedRows")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ApproverId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BulkUploadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("SkippedRows")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("TotalRows")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverId");
+
+                    b.HasIndex("BulkUploadId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BatchApprovals_OneRunning")
+                        .HasFilter("[Status] = 0");
+
+                    b.HasIndex("BulkUploadId", "StartedAt");
+
+                    b.ToTable("BatchApprovals", (string)null);
+                });
+
             modelBuilder.Entity("CertVerify.Domain.BulkUploads.BulkUpload", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1014,6 +1058,21 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CertVerify.Domain.BulkUploads.BatchApproval", b =>
+                {
+                    b.HasOne("CertVerify.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ApproverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CertVerify.Domain.BulkUploads.BulkUpload", null)
+                        .WithMany()
+                        .HasForeignKey("BulkUploadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CertVerify.Domain.BulkUploads.BulkUpload", b =>

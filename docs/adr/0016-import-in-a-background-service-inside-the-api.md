@@ -13,7 +13,7 @@ Making a draft is more than a copy: the institute and the roll are checked again
 ## Decision
 
 - `POST /api/v1/bulk-uploads/{id}/import` only marks the upload `Importing` (with an `Import` audit entry) and answers `202 Accepted`. The status of the `BulkUploads` row is the job list: there is no queue table.
-- A `BackgroundService` in the API, `BulkImportWorker`, makes the drafts. It looks for uploads still `Importing` when the API starts and when a request wakes it (`IImportQueue`), never on a timer.
+- A `BackgroundService` in the API, `BulkImportWorker` (in [`UploadWorker.cs`](../../src/CertVerify.Api/BulkUploads/UploadWorker.cs), whose loop the approval of a whole batch shares since [ADR-0017](0017-approve-a-batch-one-certificate-at-a-time.md)), makes the drafts. It looks for uploads still `Importing` when the API starts and when a request wakes it (`IImportQueue`), never on a timer.
 - It takes 500 rows a batch (`BulkUploads:ImportBatchSize`). Each batch is one transaction ([`ImportBatchHandler`](../../src/CertVerify.Application/BulkUploads/ImportBatchHandler.cs)): lock the upload with `UPDLOCK`, check the rows again, write the drafts and the reasons with `SqlBulkCopy`, write their audit entries with one `INSERT … SELECT FROM OPENJSON`, delete the rows from `BulkUploadRows`, and count. A batch is saved whole or not at all, so a restart goes on from the next row.
 - A failed batch is tried again after 10 seconds (`BulkUploads:ImportRetrySeconds`). After 3 failures in a row the upload becomes `Failed`; the drafts made so far stay, and the uploader can start the import again.
 - The page asks for the counts every 1.5 seconds while the status is `Importing`.

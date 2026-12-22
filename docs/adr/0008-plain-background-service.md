@@ -29,4 +29,4 @@ A plain .NET `BackgroundService` in `CertVerify.Worker` runs the check. If a nig
 - There are no automatic retries. A failed check is tried again on the next night, or with **Check now**.
 
 **Risks**
-- Bulk import ([US-13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) may need a real queue. Look at this decision again then. Looked at again on 2026-12-22: it needs none, and runs as a second plain background service ([ADR-0016](0016-import-in-a-background-service-inside-the-api.md)).
+- Bulk import ([US-13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) may need a real queue. Look at this decision again then. Looked at again on 2026-12-22: it needs none, and runs as a second plain background service ([ADR-0016](0016-import-in-a-background-service-inside-the-api.md)). The approval of a whole batch (US-14) is a third, on the same loop ([ADR-0017](0017-approve-a-batch-one-certificate-at-a-time.md)).

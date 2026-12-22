@@ -49,6 +49,15 @@ internal static class BulkUploadEndpoints
         group.MapPost("/{id:guid}/submit", SubmitAsync).RequireAuthorization(StaffRoles.Issuer)
             .WithSummary("Issuer who uploaded the file: send every draft of the finished import for approval")
             .Produces<SubmittedResponse>().MayAnswer(403, 404, 409);
+        group.MapGet("/batches", BatchesAsync).RequireAuthorization(StaffRoles.Approver)
+            .WithSummary("Approver: the uploads with certificates waiting for approval, newest first, and how many of them you created")
+            .Produces<PagedResult<BatchSummary>>();
+        group.MapPost("/{id:guid}/approve", ApproveAsync).RequireAuthorization(StaffRoles.Approver)
+            .WithSummary("Approver: approve every waiting certificate of the upload that you did not create, each signed on its own, in the background")
+            .Produces<BatchApprovalSummary>(StatusCodes.Status202Accepted).MayAnswer(404, 409);
+        group.MapGet("/{id:guid}/approval", ApprovalAsync).RequireAuthorization(StaffRoles.Approver)
+            .WithSummary("Approver: how far the newest approval of the whole upload is")
+            .Produces<BatchApprovalSummary>().MayAnswer(404);
 
         return app;
     }
@@ -180,6 +189,30 @@ internal static class BulkUploadEndpoints
     {
         var result = await handler.HandleAsync(id, ct);
         return result.Status == UploadActionStatus.Done ? TypedResults.Ok(new SubmittedResponse(result.Submitted)) : Refused(result.Status, result.Message);
+    }
+
+    private static async Task<IResult> BatchesAsync([AsParameters] PageQuery query, IBatchApprovalReader reader, ICurrentUser user, CancellationToken ct)
+    {
+        var (page, size) = PagedResult<BatchSummary>.Clamp(query.Page, query.PageSize);
+        return TypedResults.Ok(await reader.ListAsync(user.UserId!.Value, page, size, ct));
+    }
+
+    private static async Task<IResult> ApproveAsync(Guid id, StartBatchApprovalHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.Status == UploadActionStatus.Done
+            ? TypedResults.Accepted($"/api/v1/bulk-uploads/{id}/approval", result.Approval)
+            : Refused(result.Status, result.Message);
+    }
+
+    private static async Task<IResult> ApprovalAsync(Guid id, IBatchApprovalReader approvals, IBulkUploadReader uploads, CancellationToken ct)
+    {
+        if (await approvals.LatestAsync(id, ct) is { } approval)
+        {
+            return TypedResults.Ok(approval);
+        }
+
+        return ApiProblems.NotFound(await uploads.FindAsync(id, ct) is null ? NotFound : "This batch has not been approved yet.");
     }
 
     private static IResult Refused(UploadActionStatus status, string? message) => status switch

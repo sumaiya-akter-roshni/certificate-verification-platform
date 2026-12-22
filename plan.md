@@ -63,7 +63,7 @@ Then each person can explain a complete part of the system.
 |-----------------|--------|---------|-------|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | Built |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built** |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Template, test files, upload, preview (6a) and import (6b) built. The upload, preview and import were written from the `ALPHAMAN-0` account, with `tithi584` as co-author; the batch approval is 6c |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Template, test files, upload, preview (6a), import (6b) and batch approval (6c) built. The upload, preview, import and batch approval were written from the `ALPHAMAN-0` account, with `tithi584` as co-author |
 
 "Tables exist" means that the model class and its table are there. The endpoint, handler, DTO and mapper are not.
 
@@ -225,8 +225,10 @@ Three pull requests:
       `POST /api/v1/bulk-uploads/{id}/import`, `/submit` and `GET …/errors.csv` in
       [document 05](docs/05_API_Design.md). A background service in the API makes the drafts, 500 rows a transaction, and
       goes on after a restart ([ADR-0016](docs/adr/0016-import-in-a-background-service-inside-the-api.md)).
-- [ ] **6c** Approve a whole batch. It runs the normal approval once for each certificate, one after another. Rows
-      that the Approver created are skipped and counted.
+- [x] **6c** Approve a whole batch (#14): `POST /api/v1/bulk-uploads/{id}/approve`, `GET …/approval` and
+      `GET /api/v1/bulk-uploads/batches` in [document 05](docs/05_API_Design.md). A second background service runs the
+      normal approval once for each certificate, one transaction each, and goes on after a restart. Rows that the
+      Approver created are skipped and counted ([ADR-0017](docs/adr/0017-approve-a-batch-one-certificate-at-a-time.md)).
 - [x] The import runs inside the API. A file is checked in the request (6a.2, under a second for 10,000 rows), and
       only the import has a background service; the status of the `BulkUpload` row is its job list (10,000 drafts in
       2.5 s on a laptop).
@@ -316,7 +318,7 @@ Each person builds the pages for their own models.
 - [x] Login with 2FA. The access token stays in memory only, and only one tab renews it at a time.
 - [x] `sumaiya-akter-roshni`: list, new draft, details, approval queue, ledger panel.
 - [x] `ALPHAMAN-0`: revoke with confirmation, audit log with filters and export, history.
-- [ ] `tithi584`: upload, preview, import, batch approval.
+- [x] `tithi584`: upload, preview, import, batch approval (written from the `ALPHAMAN-0` account, with `tithi584` as co-author).
 - [x] The menu shows only pages that exist (R-15).
 - [x] Delete `AdminPortal` and `CertVerify.Portals.Tests`, also from `deploy/`, after browser tests cover the same cases.
 

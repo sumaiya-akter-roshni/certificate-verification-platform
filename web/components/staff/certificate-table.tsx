@@ -10,9 +10,11 @@ interface Props {
   pageLink?: (page: number) => string;
   emptyText: string;
   showSubmitted?: boolean;
+  /** The name of the page links, when the page has another list. */
+  pagerLabel?: string;
 }
 
-export function CertificateTable({ rows, pageLink, emptyText, showSubmitted = false }: Props) {
+export function CertificateTable({ rows, pageLink, emptyText, showSubmitted = false, pagerLabel }: Props) {
   const headings = ["Exam", "Roll", "Student", "Institute", "GPA", "Status", "Created by", showSubmitted ? "Submitted" : "Created"];
 
   return (
@@ -46,7 +48,7 @@ export function CertificateTable({ rows, pageLink, emptyText, showSubmitted = fa
           </table>
         </div>
       )}
-      {pageLink && <Pager list={rows} pageLink={pageLink} />}
+      {pageLink && <Pager list={rows} pageLink={pageLink} label={pagerLabel} />}
     </>
   );
 }

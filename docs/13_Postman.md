@@ -9,25 +9,25 @@
 
 | File | What it is |
 |---|---|
-| `postman/CertVerify.postman_collection.json` | 79 requests in 10 folders, each with its own tests |
+| `postman/CertVerify.postman_collection.json` | 85 requests in 10 folders, each with its own tests |
 | `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords and 2FA keys |
 
-**Last run, before the request "Daily ledger roots" was added:** 89 requests sent (the 78, plus the automatic logins and the repeated look at an import) and 143 checks, 0 failures.
+**Last run on this code:** 97 requests sent (the 85, plus the automatic logins and the repeated looks at an import and a batch approval) and 158 checks, 0 failures.
 
-The collection covers every endpoint of the API under `/api` and `/.well-known` (51 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
+The collection covers every endpoint of the API under `/api` and `/.well-known` (54 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
 
 | Folder | What it shows |
 |---|---|
 | 1. Login (Auth) | Password, 2FA, refresh and logout, step by step |
 | 2. Master data | Exams and institutes |
-| 3. Issue a certificate | Draft, edit, submit, approve, QR and PDF; the bulk upload template, a CSV upload, its mistakes, its valid rows, the list of uploads, the import (repeated every half second until it ends), the reasons as CSV and sending the drafts for approval |
+| 3. Issue a certificate | Draft, edit, submit, approve, QR and PDF; the bulk upload template, a CSV upload, its mistakes, its valid rows, the list of uploads, the import (repeated every half second until it ends), the reasons as CSV, sending the drafts for approval, and approving the whole batch as the Approver (repeated every half second until it ends) |
 | 4. Reject and delete | Send a draft back, delete it |
 | 5. Public verify (no login) | What anybody can check, without login |
 | 6. Revoke (cannot be undone) | Revoke an issued certificate for good |
 | 7. Ledger | Is the history unchanged? |
 | 8. Audit log | Who did what, and the CSV export |
 | 9. Administration (Super Admin) | Staff accounts, roles and switching accounts on and off |
-| 10. Refused requests | Wrong role, wrong fields, duplicate roll number and other errors |
+| 10. Refused requests | Wrong role, wrong fields, duplicate roll number, a batch approved by the wrong role or with nothing waiting, and other errors |
 
 **You do not copy tokens.** Before each request the collection logs in with the right account, also with 2FA, and keeps the token until it expires.
 
