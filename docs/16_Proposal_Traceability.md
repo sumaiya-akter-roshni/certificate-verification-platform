@@ -158,7 +158,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 |---|---|---|
 | Scanner, result, proof status | **Open** | FR-MOB-01 to 03, 05, [#19] |
 | Entry by hand; messages for unreadable and fake codes | **Open** | FR-MOB-04, 06, [#20] |
-| Share the result | **Open** | FR-VER-07, [#21] |
+| Share the result | **Done** on the website (print, save as PDF, share sheet or copy); the mobile app is open | FR-VER-07, [#21] |
 | Message for an expired code | **Not needed**: a code does not expire | |
 | Picture of the certificate | **No story** | |
 

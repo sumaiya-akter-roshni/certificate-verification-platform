@@ -41,7 +41,7 @@ Infrastructure 86, Api 378, test data tool 13), 122 browser tests passed (each i
 | FR-18 | A revoked certificate shows Revoked and its date, never the reason | SRS US-18, FR-REV-04 | [§6 Verify](../02-arc42/06-runtime-view.md#verify-a-certificate) | `src/CertVerify.Application/PublicVerify/VerifyCertificateHandler.cs`, `src/CertVerify.Application/PublicVerify/VerificationAnswer.cs` | `tests/CertVerify.Api.IntegrationTests/Certificates/RevokeTests.cs` | Implemented |
 | FR-19 | A Verifier can scan a QR on a phone offline; the result says that revocation was not checked | SRS US-19, FR-MOB-01 to 03, 05 | [ADR-0002](../adr/0002-signed-qr-code.md) | `src/CertVerify.Verification/` (shared check only; no app) | None (no automated test) | Not implemented |
 | FR-20 | The phone app explains bad QR codes and supports manual entry | SRS US-20, FR-MOB-04, 06 | [§3 Scope](../02-arc42/03-context-and-scope.md#scope) | None | None (no automated test) | Not implemented |
-| FR-21 | A Verifier can download or share a receipt of the check | SRS US-21, FR-VER-07 | [§3 Scope](../02-arc42/03-context-and-scope.md#scope) | None | None (no automated test) | Not implemented |
+| FR-21 | A Verifier can download or share a receipt of the check | SRS US-21, FR-VER-07 | [§3 Scope](../02-arc42/03-context-and-scope.md#scope) | `web/components/receipt-actions.tsx`, `web/components/verify-result.tsx`, `web/app/globals.css` | `web/tests/public-site.spec.ts` | Implemented |
 | FR-22 | An Approver can revoke an issued certificate with a reason; it cannot be undone | SRS US-22, FR-REV-01 to 04 | [C4 Level 4](../03-c4-model/04-code.md) | `src/CertVerify.Application/Certificates/RevokeCertificateHandler.cs`, `src/CertVerify.Api/Certificates/CertificateEndpoints.cs`, `web/components/staff/revoke-panel.tsx` | `tests/CertVerify.Api.IntegrationTests/Certificates/RevokeTests.cs`, `web/tests/staff-audit.spec.ts` | Implemented |
 | FR-23 | The ledger is checked every night and on demand; a broken ledger alerts Super Admins | SRS US-23, FR-LED-01 to 03 | [§6 Nightly check](../02-arc42/06-runtime-view.md#nightly-ledger-check) | `src/CertVerify.Api/Ledger/DailyLedgerCheck.cs`, `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs`, `src/CertVerify.Application/Ledger/CheckLedgerHandler.cs`, `src/CertVerify.Api/Ledger/LedgerEndpoints.cs` | `tests/CertVerify.Api.IntegrationTests/Ledger/LedgerCheckTests.cs`, `tests/CertVerify.Domain.Tests/Ledger/LedgerChainVerifierTests.cs`, `web/tests/staff-pages.spec.ts` | Implemented |
 | FR-24 | An Auditor can filter the audit log and export it | SRS US-24, FR-LED-05 to 06 | [§8 Logging](../02-arc42/08-crosscutting-concepts.md#logging-and-monitoring) | `src/CertVerify.Api/Auditing/AuditLogEndpoints.cs`, `src/CertVerify.Infrastructure/Auditing/AuditLogReader.cs`, `web/components/staff/audit-log.tsx` | `tests/CertVerify.Api.IntegrationTests/Auditing/AuditLogTests.cs`, `web/tests/staff-audit.spec.ts` | Implemented |
@@ -74,8 +74,8 @@ Infrastructure 86, Api 378, test data tool 13), 122 browser tests passed (each i
 | Measure | Count |
 |---------|-------|
 | Requirements | 42 (30 FR, 12 NFR) |
-| With an automated test | 30 |
-| Implemented / Partial / Not implemented / Unverified / Removed | 29 / 2 / 10 / 1 / 0 |
+| With an automated test | 36 |
+| Implemented / Partial / Not implemented / Unverified / Removed | 35 / 2 / 4 / 1 / 0 |
 
 ## Proposal and assignment
 
@@ -87,7 +87,7 @@ This matrix follows the SRS. Two other pages answer the same question from anoth
 ## Gaps
 
 - **Not implemented, Must in the SRS:** FR-19, FR-20 (mobile app). FR-11 to FR-14, the template, the upload with its preview, the import and approving a whole batch, are built.
-- **Not implemented, Should or Could:** FR-21 (Could). NFR-10 and NFR-12 have no priority in the SRS.
+- **Not implemented, Should or Could:** none. NFR-10 and NFR-12 have no priority in the SRS.
 - **Partial:** FR-26 (the API publishes the Merkle root of each finished day at `GET /api/v1/public/ledger/roots`; the public page is not built (T7), and the nightly copy of ADR-0012 starts only when the site is online), NFR-11 (the backup is not scheduled by the code, and `/health` does not check the signing key).
 - **Different from the SRS wording:** FR-16 finds a certificate by number only together with its registration number (fix R-09 in [arc42 §11](../02-arc42/11-risks-and-technical-debt.md)).
 - **Not a code point:** NFR-08 needs a GitHub branch rule that requires green checks. That is a repository setting and cannot be seen in the code.

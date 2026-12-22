@@ -1,5 +1,6 @@
 import type { VerifyOutcome, VerifyResult } from "@/lib/api";
 import { dhakaTime, formatDate } from "@/lib/format";
+import { ReceiptActions } from "./receipt-actions";
 
 // \uFE0E: show the sign as text in our colour, not as an emoji.
 export const RESULT_VIEWS: Record<VerifyResult, { icon: string; colors: string; text: string }> = {
@@ -65,7 +66,7 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
     : [];
 
   return (
-    <article className="overflow-hidden rounded-xl border border-line bg-white">
+    <article className="receipt overflow-hidden rounded-xl border border-line bg-white">
       <section aria-labelledby="result-heading" className={`flex gap-4 border-b-2 px-6 py-6 sm:px-8 ${view.colors}`}>
         <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-current text-2xl leading-none font-bold">
           {view.icon}
@@ -91,6 +92,7 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
         Checked at {dhakaTime(outcome.checkedAt)} (Dhaka time)
         {outcome.keyId && <> · Signed with key <code className="font-mono text-ink">{outcome.keyId}</code></>}
       </p>
+      {c && <ReceiptActions answer={outcome} certificateNo={c.certificateNo} />}
     </article>
   );
 }

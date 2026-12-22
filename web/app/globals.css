@@ -179,6 +179,10 @@
   .no-print {
     display: none !important;
   }
+  /* A receipt (US-21): with a result on the page, only the result is printed, under the name of the site. */
+  main:has(.receipt) *:not(.receipt, .receipt *, :has(.receipt)) {
+    display: none !important;
+  }
   body {
     background: white;
   }
