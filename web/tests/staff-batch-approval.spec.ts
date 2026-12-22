@@ -27,7 +27,8 @@ const reads = (calls: { method: string; path: string }[], path: string) => calls
 /** The one line that a screen reader reads out when an approval starts or ends. It is on the page from the start, so a change is heard. */
 const news = (page: Page) => page.getByRole("main").getByRole("status").and(page.locator(".sr-only"));
 const mainAlert = (page: Page) => page.getByRole("main").getByRole("alert");
-const card = (page: Page) => page.getByRole("region", { name: "class 10.csv" });
+/** A card is an article with the name of its file, not a landmark of its own. */
+const card = (page: Page, name = "class 10.csv") => page.getByRole("article", { name });
 
 test("an Approver approves every waiting certificate of a file and follows it to its end", async ({ page }) => {
   const looks = [run("Approving", 1), run("Approving", 2), run("Completed", 3)];
@@ -132,7 +133,7 @@ test("a refused start says why and shows the file as it is now", async ({ page }
   await card(page).getByRole("button", { name: "Approve all 3" }).click();
   await card(page).getByRole("button", { name: "Approve and sign 3 certificates" }).click();
 
-  await expect(mainAlert(page)).toHaveText("This batch is being approved already.");
+  await expect(mainAlert(page)).toHaveText("class 10.csv: This batch is being approved already.");
   await expect(card(page).getByText("Approving: 1 of 3 certificates…")).toBeVisible();
   expect(reads(api.calls, BATCHES)).toHaveLength(2);
 });
@@ -199,4 +200,136 @@ test("an address with a broken file id shows every certificate", async ({ page }
   await expect(page.getByRole("link", { name: "123456" })).toBeVisible();
   await expect(page.getByText("Only the certificates of one uploaded file.")).toHaveCount(0);
   expect(reads(api.calls, "/certificates").at(-1)?.path).not.toContain("bulkUploadId");
+});
+
+test("a card is not a landmark, and each list has its own page links", async ({ page }) => {
+  const many = <T,>(items: T[]) => ({ items, page: 1, pageSize: 20, totalCount: 25 });
+  await fakeStaffApi(page, ["Approver"], { [`GET ${BATCHES}`]: { json: many([batch]) }, "GET /certificates": { json: many(pending.items) } });
+  await page.goto("/staff/approvals/");
+
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByRole("region", { name: "class 10.csv" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Pages of files" }).getByRole("link", { name: "Next" })).toHaveAttribute("href", "/staff/approvals/?files=2");
+  await expect(page.getByRole("navigation", { name: "Pages of certificates" }).getByRole("link", { name: "Next" })).toHaveAttribute("href", "/staff/approvals/?page=2");
+});
+
+test("a page of files past the end says so, not that nothing waits", async ({ page }) => {
+  await fakeStaffApi(page, ["Approver"], { [`GET ${BATCHES}`]: { json: { items: [], page: 2, pageSize: 20, totalCount: 1 } } });
+  await page.goto("/staff/approvals/?files=2");
+
+  await expect(page.getByText("There is nothing on this page.")).toBeVisible();
+  await expect(page.getByText("No uploaded file is waiting for approval.")).toHaveCount(0);
+});
+
+test("one waiting certificate is approved with a button that says so", async ({ page }) => {
+  await fakeStaffApi(page, ["Approver"], { [`GET ${BATCHES}`]: { json: list([{ ...batch, pendingRows: 1 }]) } });
+  await page.goto("/staff/approvals/");
+
+  await card(page).getByRole("button", { name: "Approve 1 certificate" }).click();
+  await expect(card(page).getByRole("button", { name: "Approve and sign 1 certificate" })).toBeVisible();
+});
+
+test("Escape closes the question, and Cancel cannot be pressed while the approval starts", async ({ page }) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await fakeStaffApi(page, ["Approver"], {
+    [`GET ${BATCHES}`]: { json: list([batch]) },
+    [`POST ${APPROVE}`]: async () => {
+      await answered;
+      return { status: 202, json: run("Approving", 0) };
+    },
+    [`GET ${APPROVAL}`]: { json: run("Approving", 1) },
+  });
+  await page.goto("/staff/approvals/");
+
+  await card(page).getByRole("button", { name: "Approve all 3" }).click();
+  await page.keyboard.press("Escape");
+  await expect(card(page).getByRole("button", { name: "Approve and sign 3 certificates" })).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Approve all 3" })).toBeFocused();
+
+  await card(page).getByRole("button", { name: "Approve all 3" }).click();
+  await card(page).getByRole("button", { name: "Approve and sign 3 certificates" }).click();
+  await expect(card(page).getByRole("button", { name: "Cancel" })).toBeDisabled();
+  answer();
+  await expect(card(page)).toBeFocused();
+});
+
+test("an approval that has ended by the time the API answers is reported at once", async ({ page }) => {
+  let isDone = false;
+  const api = await fakeStaffApi(page, ["Approver"], {
+    [`GET ${BATCHES}`]: () => ({ json: list(isDone ? [] : [batch]) }),
+    [`POST ${APPROVE}`]: () => {
+      isDone = true;
+      return { status: 202, json: run("Completed", 3) };
+    },
+  });
+  await page.goto("/staff/approvals/");
+
+  await card(page).getByRole("button", { name: "Approve all 3" }).click();
+  await card(page).getByRole("button", { name: "Approve and sign 3 certificates" }).click();
+
+  await expect(news(page)).toHaveText("class 10.csv: 3 certificates approved and signed.");
+  await expect(page.getByRole("region", { name: "Batches" })).toBeFocused();
+  expect(reads(api.calls, BATCHES)).toHaveLength(2);
+});
+
+test("an approval that ends elsewhere on the page leaves the focus where the person is", async ({ page }) => {
+  const other = { ...batch, id: "66666666-6666-6666-6666-666666666666", fileName: "class 9.csv" };
+  await fakeStaffApi(page, ["Approver"], {
+    [`GET ${BATCHES}`]: { json: list([{ ...batch, approval: run("Approving", 2) }, other]) },
+    [`GET ${APPROVAL}`]: { json: run("Completed", 3) },
+  });
+  await page.goto("/staff/approvals/");
+  await card(page, "class 9.csv").getByRole("button", { name: "Approve all 3" }).focus();
+
+  await expect(news(page)).toHaveText("class 10.csv: 3 certificates approved and signed.", { timeout: 10_000 });
+  await expect(card(page, "class 9.csv").getByRole("button", { name: "Approve all 3" })).toBeFocused();
+});
+
+test("a refused start whose file is gone afterwards keeps the focus on the list", async ({ page }) => {
+  let isGone = false;
+  await fakeStaffApi(page, ["Approver"], {
+    [`GET ${BATCHES}`]: () => ({ json: list(isGone ? [] : [batch]) }),
+    [`POST ${APPROVE}`]: () => {
+      isGone = true; // another Approver approved them all meanwhile
+      return problem(409, "invalid-status", "No certificate of this batch is waiting for approval.");
+    },
+  });
+  await page.goto("/staff/approvals/");
+
+  await card(page).getByRole("button", { name: "Approve all 3" }).click();
+  await card(page).getByRole("button", { name: "Approve and sign 3 certificates" }).click();
+
+  await expect(mainAlert(page)).toHaveText("class 10.csv: No certificate of this batch is waiting for approval.");
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Batches" })).toBeFocused();
+});
+
+test("progress that could not be loaded before does not stop a new approval from being followed", async ({ page }) => {
+  const other = { ...batch, id: "66666666-6666-6666-6666-666666666666", fileName: "class 9.csv" };
+  let isRefused = false;
+  let isStarted = false;
+  await fakeStaffApi(page, ["Approver"], {
+    [`GET ${BATCHES}`]: () => ({ json: list([{ ...batch, approval: isRefused ? run("Failed", 0) : run("Approving", 0) }, other]) }),
+    [`GET ${APPROVAL}`]: () => (isStarted ? { json: { ...run("Approving", 2), startedAt: "2026-12-22T03:00:00+00:00" } } : problem(500, "server-error", "Something went wrong.")),
+    [`POST /bulk-uploads/${other.id}/approve`]: () => {
+      isRefused = true; // the list is loaded again, and the first file's approval has stopped meanwhile
+      return problem(409, "invalid-status", "This batch is being approved already.");
+    },
+    [`POST ${APPROVE}`]: () => {
+      isStarted = true;
+      return { status: 202, json: { ...run("Approving", 0), startedAt: "2026-12-22T03:00:00+00:00" } };
+    },
+  });
+  await page.goto("/staff/approvals/");
+  await expect(card(page).getByText("The progress could not be loaded: Something went wrong.")).toBeVisible({ timeout: 15_000 });
+
+  await card(page, "class 9.csv").getByRole("button", { name: "Approve all 3" }).click();
+  await card(page, "class 9.csv").getByRole("button", { name: "Approve and sign 3 certificates" }).click();
+  await expect(card(page).getByRole("button", { name: "Approve all 3" })).toBeVisible();
+  await expect(card(page).getByText("The progress could not be loaded")).toHaveCount(0);
+
+  await card(page).getByRole("button", { name: "Approve all 3" }).click();
+  await card(page).getByRole("button", { name: "Approve and sign 3 certificates" }).click();
+  await expect(card(page).getByText("Approving: 2 of 3 certificates…")).toBeVisible({ timeout: 10_000 });
 });
