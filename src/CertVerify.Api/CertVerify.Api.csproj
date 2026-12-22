@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CertVerify.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CertVerify.WebDefaults\CertVerify.WebDefaults.csproj" />
     <ProjectReference Include="..\CertVerify.Application\CertVerify.Application.csproj" />
     <ProjectReference Include="..\CertVerify.Infrastructure\CertVerify.Infrastructure.csproj" />
