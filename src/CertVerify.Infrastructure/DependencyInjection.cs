@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<ISigningService, LocalSigningService>();
         services.AddScoped<IIssuedRecordReader, IssuedRecordReader>();
         services.AddScoped<IPublicKeys, PublicKeys>();
+        services.AddScoped<ISigningKeys, SigningKeys>();
         services.AddScoped<IVerificationLog, VerificationLogWriter>();
         services.AddOptions<PublicVerifyOptions>().Bind(configuration.GetSection(PublicVerifyOptions.SectionName));
         services.AddSingleton<IQrCodeImages, QrCodeImages>();

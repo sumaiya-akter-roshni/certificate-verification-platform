@@ -62,7 +62,7 @@ public class SigningKeyRotationTests(ApiFactory api) : IClassFixture<ApiFactory>
         // 3. The public key list has both.
         var published = await anyone.GetFromJsonAsync<JsonElement>("/.well-known/certificate-keys");
         Assert.Equal(
-            [ApiFactory.CertificateKid, NewKid],
+            [NewKid, ApiFactory.CertificateKid],
             published.GetProperty("keys").EnumerateArray().Select(k => k.GetProperty("kid").GetString()).Order());
 
         // Who rotated, from which key to which.
