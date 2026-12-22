@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** bulk upload (only its template is built) and the mobile app. "Before" and "replaces" below mean the system before these changes.
+**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** the bulk import and batch approval (the template, the upload and its preview are built) and the mobile app. "Before" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
@@ -114,7 +114,7 @@ The new features added more:
 | Audit log with filters and export | `/staff/audit-log/` | **Built** |
 | Staff accounts, invitation | `/staff/accounts/`, `/staff/invite/` | **Built** |
 | Exams and institutes | `/staff/master-data/` | **Built** |
-| Bulk upload | `/staff/uploads/`, `/staff/upload/?id={id}` | Not built: step 6 of the [plan](../plan.md) |
+| Bulk upload | `/staff/bulk-uploads/`, `/staff/bulk-uploads/?id={id}` | **Built**: upload and preview (US-12). The import is step 6 of the [plan](../plan.md) |
 
 Static files cannot have one page for each certificate, so the certificate page reads the ID from `?id=`. The address `/v/{token}` must stay as it is, because it is printed in every QR code. The API sends the same file for every token (section 4).
 

@@ -15,6 +15,8 @@ export interface Call {
   method: string;
   path: string;
   body: unknown;
+  /** The body exactly as it was sent, to compare a file byte by byte. */
+  bytes: Buffer | null;
   headers: Record<string, string>;
 }
 
@@ -50,7 +52,7 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace("/api/v1", "");
-    const call = { method: request.method(), path: path + url.search, body: readBody(route), headers: request.headers() };
+    const call = { method: request.method(), path: path + url.search, body: readBody(route), bytes: request.postDataBuffer(), headers: request.headers() };
     api.calls.push(call);
 
     if (path === "/auth/refresh") {
@@ -73,7 +75,18 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
   return api;
 }
 
-const readBody = (route: Route): unknown => (route.request().postData() ? route.request().postDataJSON() : null);
+/** JSON as an object, any other body (a CSV file) as its text. */
+function readBody(route: Route): unknown {
+  const text = route.request().postData();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
 
 const send = (route: Route, { status = 200, json, body, headers }: Answer) =>
   route.fulfill({ status, headers, ...(json === undefined ? { body } : { json }) });

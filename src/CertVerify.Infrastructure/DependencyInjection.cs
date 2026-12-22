@@ -1,5 +1,6 @@
 using CertVerify.Application.Auditing;
 using CertVerify.Application.Auth;
+using CertVerify.Application.BulkUploads;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Dashboard;
 using CertVerify.Application.MasterData;
@@ -9,6 +10,7 @@ using CertVerify.Application.PublicVerify;
 using CertVerify.Application.Ledger;
 using CertVerify.Application.Signing;
 using CertVerify.Application.Users;
+using CertVerify.Infrastructure.BulkUploads;
 using CertVerify.Infrastructure.Certificates;
 using CertVerify.Infrastructure.Dashboard;
 using CertVerify.Infrastructure.Documents;
@@ -65,6 +67,9 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<IDashboardReader, DashboardReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        services.AddSingleton<IUploadFileReader, UploadFileReader>();
+        services.AddScoped<IBulkUploadRepository, BulkUploadRepository>();
+        services.AddScoped<IBulkUploadReader, BulkUploadReader>();
         services.AddOptions<SigningOptions>()
             .Bind(configuration.GetSection(SigningOptions.SectionName))
             .Validate(o => o.HasReadableFingerprints(), "Signing:TrustedFingerprints must be SHA-256 fingerprints (64 hex digits each), separated by commas.")

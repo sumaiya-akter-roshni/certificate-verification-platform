@@ -23,6 +23,7 @@ public class CertVerifyDbContext(DbContextOptions<CertVerifyDbContext> options)
     public DbSet<SigningKey> SigningKeys => Set<SigningKey>();
     public DbSet<Revocation> Revocations => Set<Revocation>();
     public DbSet<BulkUpload> BulkUploads => Set<BulkUpload>();
+    public DbSet<BulkUploadRow> BulkUploadRows => Set<BulkUploadRow>();
     public DbSet<BulkUploadRowError> BulkUploadRowErrors => Set<BulkUploadRowError>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<LedgerCheck> LedgerChecks => Set<LedgerCheck>();

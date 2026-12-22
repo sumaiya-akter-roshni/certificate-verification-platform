@@ -14,8 +14,8 @@
 | A2 | Should have authentication and authorization | **Met** | Password, 2FA, JWT and four roles (section 3) |
 | A3 | Should have proper DTO and mapper | **Met** | Request and response DTOs, 4 AutoMapper profiles (section 4) |
 | A4 | 3-tier architecture is a must | **Met** | Tiers in separate projects, checked by tests (section 5) |
-| R1 | Each user must have at least 2 models | **Partly** | 16 models exist. One of three people has started the feature of theirs; most of it is still open (section 6) |
-| R2 | A complete Postman collection | **Met** | 66 requests for all 42 endpoints. Run on 22 December 2026: 116 checks, 0 failed (section 7) |
+| R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people have built theirs from their own accounts; the third feature is half built, mostly not from its owner's account (section 6) |
+| R2 | A complete Postman collection | **Met** | 73 requests for all 47 endpoints. Run on 22 December 2026: 130 checks, 0 failed (section 7) |
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
 
@@ -37,6 +37,7 @@ All 462 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and t
 | `/api/v1/public`, `/.well-known` | 7 | Verify without login, the end of the ledger, the public keys |
 | `/api/v1/ledger` | 2 | Check that no record was changed |
 | `/api/v1/audit-logs`, `/api/v1/audit-logs.csv` | 2 | Read and export who did what |
+| `/api/v1/bulk-uploads` | 6 | The template; upload a file and check every row; list the uploads, one upload, its mistakes and its valid rows |
 
 In development, Swagger shows all of them at `/swagger`. Every endpoint is explained in [document 05](05_API_Design.md).
 
@@ -135,7 +136,7 @@ We read "each user" as **each member of the team**.
 |---|---|---|---|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | **Built** |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built**: 4 endpoints, staff pages, tests and Postman requests |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Started.** Their template endpoint and their test data generator are merged, with their commits ([#11](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11)). The upload, the preview and the import, the code that uses the two models, are still open: [plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14) |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Half built, mostly not from their account.** Their template endpoint and test data generator are merged with their own commits ([#11](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11)). The upload and the preview ([#12](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12)) use their two models and their test files, but were written from the `ALPHAMAN-0` account, with `tithi584` named as co-author. By the rule below that does not count as theirs. The import ([#13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) is open: [plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14) |
 
 **This is the one required point that is not finished.** A model counts for a person when they built it: endpoint, handler, DTO, mapper, data access, tests and Postman requests, committed from their own account.
 
@@ -149,9 +150,9 @@ If the teacher means each **login role** instead, every role already works with 
 | Auditor | `AuditLog`, `LedgerCheck`, `Certificate` |
 
 <details>
-<summary>All 16 models</summary>
+<summary>All 17 models</summary>
 
-`ApplicationUser`, `ApplicationRole`, `RefreshToken`, `Institution`, `Exam`, `Certificate`, `CertificateNumberCounter`, `SigningKey`, `Revocation`, `BulkUpload`, `BulkUploadRowError`, `LedgerEntry`, `LedgerCheck`, `DailyMerkleRoot`, `AuditLog`, `VerificationLog`. Tables and relations: [document 02](02_Database_Design_ERD.md).
+`ApplicationUser`, `ApplicationRole`, `RefreshToken`, `Institution`, `Exam`, `Certificate`, `CertificateNumberCounter`, `SigningKey`, `Revocation`, `BulkUpload`, `BulkUploadRow`, `BulkUploadRowError`, `LedgerEntry`, `LedgerCheck`, `DailyMerkleRoot`, `AuditLog`, `VerificationLog`. Tables and relations: [document 02](02_Database_Design_ERD.md).
 
 </details>
 
@@ -163,10 +164,10 @@ Files: `postman/CertVerify.postman_collection.json` and `postman/CertVerify.post
 
 | Checked on 22 December 2026 | Result |
 |---|---|
-| Endpoints in the API / in the collection | 42 / 42 |
-| Requests in the collection | 65, in 10 folders |
-| Requests sent, with the automatic logins | 75 |
-| Checks passed / failed | **116 / 0** |
+| Endpoints in the API / in the collection | 47 / 47 |
+| Requests in the collection | 73, in 10 folders |
+| Requests sent, with the automatic logins | 83 |
+| Checks passed / failed | **130 / 0** |
 
 The run used a new, empty database and the command line runner `newman`. A test, `PostmanCollectionTests`, fails when an endpoint is missing in the collection. So every new feature must add its requests.
 

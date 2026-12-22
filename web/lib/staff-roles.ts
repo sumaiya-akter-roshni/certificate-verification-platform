@@ -22,6 +22,7 @@ export interface MenuItem {
 export const MENU: MenuItem[] = [
   { href: "/staff/", title: "Dashboard" },
   { href: "/staff/certificates/", title: "Certificates" },
+  { href: "/staff/bulk-uploads/", title: "Bulk upload", role: "Issuer" },
   { href: "/staff/approvals/", title: "Approval queue", role: "Approver" },
   { href: "/staff/audit-log/", title: "Audit log", role: "Auditor" },
   { href: "/staff/accounts/", title: "Staff accounts", role: "SuperAdmin" },

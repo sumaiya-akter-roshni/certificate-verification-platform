@@ -1,7 +1,9 @@
 using AutoMapper;
+using CertVerify.Application.BulkUploads;
 using CertVerify.Application.Certificates;
 using CertVerify.Application.Mapping;
 using CertVerify.Application.MasterData;
+using CertVerify.Domain.BulkUploads;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Exams;
 using CertVerify.Domain.Institutions;
@@ -19,6 +21,23 @@ public class MappingTests
 
     [Fact]
     public void Every_dto_field_has_a_source() => _configuration.AssertConfigurationIsValid();
+
+    [Fact]
+    public void A_checked_row_of_an_upload_is_kept_with_the_id_of_its_upload()
+    {
+        var uploadId = Guid.NewGuid();
+        var exam = new ExamItem(Guid.NewGuid(), ExamType.Ssc, 2026, "SSC 2026");
+        var fields = new DraftFields(exam.Id, Guid.NewGuid(), "000501", "2122334455", "BusinessStudies", 4.83m, "Nusrat Jahan", "Abdul Karim", "Salma Begum", new DateOnly(2010, 5, 14));
+
+        var row = Mapper.Map<BulkUploadRow>(new ValidRow(7, exam, fields), o => o.Items[BulkUploadProfile.UploadId] = uploadId);
+        var error = Mapper.Map<BulkUploadRowError>(new RowError(8, "GPA", "Enter the GPA."), o => o.Items[BulkUploadProfile.UploadId] = uploadId);
+
+        Assert.Equal((uploadId, 7, exam.Id, fields.InstitutionId!.Value), (row.BulkUploadId, row.RowNumber, row.ExamId, row.InstitutionId));
+        Assert.Equal(("000501", "2122334455", StudentGroup.BusinessStudies, 4.83m), (row.RollNo, row.RegistrationNo, row.StudentGroup, row.Gpa));
+        Assert.Equal(("Nusrat Jahan", "Abdul Karim", "Salma Begum", new DateOnly(2010, 5, 14)), (row.StudentName, row.FatherName, row.MotherName, row.DateOfBirth));
+        Assert.Equal((uploadId, 8, "GPA", "Enter the GPA."), (error.BulkUploadId, error.RowNumber, error.ColumnName, error.Message));
+        Assert.Equal(new RowError(8, "GPA", "Enter the GPA."), Mapper.Map<RowError>(error));
+    }
 
     [Fact]
     public void Form_fields_are_trimmed_and_written_to_the_certificate()

@@ -11,11 +11,14 @@ export interface Problem {
 const GENERIC = "Something went wrong. Please try again.";
 
 export async function readProblem(response: Response): Promise<Problem> {
-  if (response.status === 429) {
+  // A body that is not JSON, or is JSON null, counts as no body.
+  const body: { type?: string; title?: string; errors?: Record<string, string[]> } = (await response.json().catch(() => null)) ?? {};
+  const isOwnProblem = !!body.type?.includes("/errors/");
+  if (response.status === 429 && !isOwnProblem) {
+    // The rate limit of the server answers without a body. An endpoint's own 429 (an upload) says why.
     return { status: 429, code: "", message: "Too many attempts. Wait a minute and try again.", errors: {} };
   }
-  const body: { type?: string; title?: string; errors?: Record<string, string[]> } = await response.json().catch(() => ({}));
-  const isServerFault = response.status >= 500 && !body.type?.includes("/errors/");
+  const isServerFault = response.status >= 500 && !isOwnProblem;
   return {
     status: response.status,
     code: body.type?.split("/").at(-1) ?? "",

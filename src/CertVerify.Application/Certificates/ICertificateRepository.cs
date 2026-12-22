@@ -11,6 +11,9 @@ public interface ICertificateRepository
     /// <summary>True if another certificate (any status) already uses this exam and roll.</summary>
     Task<bool> RollExistsAsync(Guid examId, string rollNo, Guid? exceptId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Which of these exams and rolls a certificate (any status) already uses.</summary>
+    Task<IReadOnlySet<(Guid ExamId, string RollNo)>> FindSavedRollsAsync(IReadOnlyCollection<(Guid ExamId, string RollNo)> rolls, CancellationToken cancellationToken = default);
+
     /// <summary>Loads a certificate to change it. Saving fails with a concurrency error if someone else changed it meanwhile.</summary>
     Task<Certificate?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken = default);
 

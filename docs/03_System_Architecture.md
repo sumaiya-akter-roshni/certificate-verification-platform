@@ -103,7 +103,7 @@ flowchart TB
 | Web API | ASP.NET Core 10 | All business rules, the staff and public endpoints ([05](05_API_Design.md)), the login, the nightly ledger check, and the static pages. Only the API reaches the database. |
 | Database | SQL Server 2025 (Express, in Docker) | All tables of the ERD ([02](02_Database_Design_ERD.md)). |
 | Redis *(planned)* | Redis | Shared request counters and a cache. Today the API counts requests in its own memory. |
-| MinIO / Blob *(planned)* | MinIO in development, Azure Blob later | Uploaded Excel or CSV files. The PDF and QR code are made on request and not stored. |
+| MinIO / Blob | Not needed | An uploaded file is checked as it arrives and not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The PDF and QR code are made on request and not stored. |
 | Key Vault *(planned)* | Azure Key Vault | Would hold the private key and do the signing. Today the key is a setting. |
 | Seq *(planned)* | Seq + Serilog | Central structured logs and alerts. Today every part logs to the console. |
 
@@ -371,9 +371,9 @@ sequenceDiagram
 
 The app must always tell the user when a result is offline, so they know revocation was not checked. The app is not in the repository yet; the public key list and the online check it uses are built.
 
-### 6.4 Bulk upload (planned, not built)
+### 6.4 Bulk upload (upload and preview built; import planned)
 
-The first design had a bulk import of Excel or CSV files: validation in a background job, a preview, then import as drafts. None of it is in the code. The flow is kept here for the next version.
+An Issuer uploads a filled-in template. The API checks it in the same request, with no file storage and no background job ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): the valid rows and the reasons are saved, and the file itself is not kept. The import, which makes drafts of the valid rows, is *(planned)* (US-13).
 
 ```mermaid
 sequenceDiagram
@@ -381,28 +381,22 @@ sequenceDiagram
     actor I as Issuer
     participant UI as Staff pages
     participant API as Web API
-    participant S as File storage (planned)
-    participant J as Background job (planned)
     participant DB as SQL Server
 
-    I->>UI: Upload .xlsx / .csv (max 10 MB)
-    UI->>API: POST /api/v1/bulk-uploads (planned)
-    API->>API: Check size, extension, file signature
-    API->>S: Store file
-    API->>DB: BulkUpload (Validating)
-    API->>J: Queue validation job
-    J->>S: Read file
-    J->>DB: Check every row, duplicates, save row errors
-    J->>DB: BulkUpload (Previewed)
-    UI->>API: Poll status, show preview
-    I->>UI: Confirm import of valid rows
-    UI->>API: POST /api/v1/bulk-uploads/{id}/import (planned)
-    API->>J: Queue import job
-    J->>DB: Insert valid rows as Drafts, one transaction per 500 rows
-    J->>DB: BulkUpload (Completed, counts)
+    I->>UI: Choose or drop an .xlsx / .csv file (max 10 MB)
+    UI->>API: POST /api/v1/bulk-uploads?fileName=… (the file is the body)
+    API->>API: Limits: 2 files at once, 30 an hour per person, 10 MB, 1 minute
+    API->>API: Extension and first bytes agree, and the file's shape is checked before it is read
+    API->>API: Read the first sheet and check every row like a typed draft
+    API->>DB: Exams, institutes, saved rolls
+    API->>DB: One transaction: BulkUpload (Previewed), audit entry, valid rows, reasons (bulk copy)
+    API-->>UI: 201 with the counts
+    UI->>API: GET /bulk-uploads/{id}/errors, /rows (pages of 20)
+    I->>UI: Reads each reason by row and column
+    Note over UI,API: Planned (US-13): POST /bulk-uploads/{id}/import makes drafts of the valid rows
 ```
 
-Bulk upload would only create **drafts**. They still go through submit and approval like any other certificate, so the maker–checker rule is never skipped.
+Bulk upload only ever creates **drafts**. They still go through submit and approval like any other certificate, so the maker–checker rule is never skipped.
 
 ### 6.5 Daily background jobs
 
@@ -410,7 +404,7 @@ Bulk upload would only create **drafts**. They still go through submit and appro
 |---|---|---|
 | Ledger integrity check | Every night at **02:00 Bangladesh time** | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, looks for missing entries, and compares the chain with the last healthy check. The result is saved and shown on the dashboard. If anything does not match, it sends an email to every active Super Admin (if the mail server is set) and writes a critical log line. |
 | Merkle root *(planned)* | Every night, 02:30 | Builds a Merkle root of that day's ledger entries, saves it and publishes it on a public page. |
-| Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and old uploaded files that were never imported. |
+| Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and the rows of uploads that were never imported. |
 
 The nightly check is `CertVerify.Api/Ledger/DailyLedgerCheck.cs`, a plain .NET background service (`BackgroundService`) in the API process. It looks at the clock about every 30 minutes at most. If the last 02:00 was missed, for example because the API was off, it runs at the next start. If the check fails, it tries again after 5 minutes. The setting `Ledger:CheckEveryNight` (default `true`) turns the job off. Hosting reasons for this design are in [ADR 0011](adr/0011-host-demo-on-monsterasp.md).
 
@@ -470,7 +464,7 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Stolen staff password | 2FA, account lockout after 5 failed logins for 15 minutes, a 15-minute access token, refresh tokens stored only as hashes, and each 2FA code works once. |
 | Private key theft | Today the key is a secret setting of the API, so whoever controls that server can copy it. Planned: a key vault, which never gives the key out, and changing the key ([issue #25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)). Old certificates keep verifying while their key's fingerprint is in the settings (`Signing:TrustedFingerprints`). |
 | Bots scraping or guessing certificate numbers | Rate limit of 30 public requests a minute per IP, random 12-character verification tokens, only public fields returned. |
-| Malicious upload file *(planned)* | Size limit, extension and file-signature check, files parsed in a background job, never executed. |
+| Malicious upload file | Issuers only. 10 MB, extension and first bytes must agree, at most 2 files checked at once and 30 an hour per person. Before ExcelDataReader reads a file, its shape is checked: zip sizes, no XML stretch over 64 KB, UTF-8 only, CSV cells and rows within limits. The file is never run or kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). |
 | Leaking personal data | Verification logs store a keyed hash of the IP, not the IP. Public answers never include parents' names, date of birth or the registration number. The staff endpoint for a full record is open to every signed-in staff member, not only the Issuer and Approver; see the note in [05](05_API_Design.md), section 2.4. |
 | Secrets in source code | Connection strings and keys come from environment variables or user secrets, never from the repository. |
 | Common web attacks | HTTPS only, HSTS (not in development or on `localhost`), security headers and a strict content policy on every answer, no CORS (the pages and the API have the same address), EF Core and parameters in every query (no SQL injection), no unescaped HTML in the pages, and refresh and logout refused for other sites. |

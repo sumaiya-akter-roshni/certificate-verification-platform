@@ -20,7 +20,7 @@ using CertVerify.WebDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// JSON bodies here are small. An endpoint that takes files must set its own limit with RequestSizeLimit.
+// JSON bodies here are small. An endpoint that takes files raises the limit for its own requests (BulkUploadEndpoints).
 const long MaxRequestBytes = 1024 * 1024;
 
 builder.AddWebSecurity();
@@ -29,6 +29,7 @@ builder.Services.Configure<IISServerOptions>(iis => iis.MaxRequestBodySize = Max
 builder.Services.AddApiDocumentation();
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddSingleton<UploadGate>();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplication(typeof(ApiProfile).Assembly);
 builder.Services.AddInfrastructure(builder.Configuration);

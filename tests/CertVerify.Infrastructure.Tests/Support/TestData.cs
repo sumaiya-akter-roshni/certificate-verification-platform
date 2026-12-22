@@ -99,7 +99,7 @@ internal static class TestData
 
     public static async Task<Guid> AddBulkUploadAsync(CertVerifyDbContext db, Guid uploadedById)
     {
-        var upload = new BulkUpload { Id = Guid.NewGuid(), FileName = "a.csv", StoragePath = "a.csv", FileHash = [1], UploadedById = uploadedById };
+        var upload = new BulkUpload { Id = Guid.NewGuid(), FileName = "a.csv", FileHash = [1], UploadedById = uploadedById };
         db.BulkUploads.Add(upload);
         await db.SaveChangesAsync();
         return upload.Id;

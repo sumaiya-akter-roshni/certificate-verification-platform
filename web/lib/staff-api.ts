@@ -144,6 +144,44 @@ export interface LedgerHealth {
   problem?: string;
 }
 
+export type BulkUploadStatus = "Validating" | "Previewed" | "Importing" | "Completed" | "Failed";
+
+/** One uploaded file and what the check found (US-12). */
+export interface BulkUpload {
+  id: string;
+  fileName: string;
+  status: BulkUploadStatus;
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  importedRows: number;
+  uploadedAt: string;
+  uploadedBy?: string | null;
+}
+
+/** One wrong cell. The row number counts as in Excel: the headings are row 1. The column is the heading of the file. */
+export interface RowProblem {
+  rowNumber: number;
+  column: string;
+  message: string;
+}
+
+/** A row that can become a draft, with the names of its exam and institute. */
+export interface UploadRow {
+  rowNumber: number;
+  exam: string;
+  eiin: string;
+  institution: string;
+  rollNo: string;
+  registrationNo: string;
+  studentGroup: string;
+  gpa: number;
+  studentName: string;
+  fatherName: string;
+  motherName: string;
+  dateOfBirth: string;
+}
+
 export const PAGE_SIZE = 20;
 
 export type Result<T> = { ok: true; value: T } | { ok: false; problem: Problem };
@@ -201,6 +239,33 @@ export const listAuditEntries = (filters: URLSearchParams, page: number) =>
 
 export const getAuditCsv = (filters: URLSearchParams) => call(`/audit-logs.csv?${filters}`, {}, (r) => r.blob());
 export const getUploadTemplate = () => call("/bulk-uploads/template", {}, (r) => r.blob());
+/**
+ * The file is the whole body. Its type comes from its name, because Windows calls a .csv file an Excel file.
+ * It is read into memory first (10 MB at most): a file that was moved or changed after it was chosen fails here,
+ * with a message, and not as a network error. (Playwright's WebKit also shows a test only such a body.)
+ */
+export async function uploadFile(file: File): Promise<Result<BulkUpload>> {
+  let body: ArrayBuffer;
+  try {
+    body = await file.arrayBuffer();
+  } catch {
+    return { ok: false, problem: { status: 0, code: "", message: "The file could not be read. Choose it again.", errors: {} } };
+  }
+  return call(
+    `/bulk-uploads?${new URLSearchParams({ fileName: file.name })}`,
+    { method: "POST", headers: { "Content-Type": UPLOAD_TYPES[fileKind(file.name) ?? ""] ?? "application/octet-stream" }, body },
+    async (r) => (await r.json()) as BulkUpload,
+  );
+}
+export const listUploads = (page: number) => read<PagedList<BulkUpload>>(`/bulk-uploads?page=${page}&pageSize=${PAGE_SIZE}`);
+export const getUpload = (id: string) => read<BulkUpload>(uploadPath(id));
+export const listUploadProblems = (id: string, page: number) => read<PagedList<RowProblem>>(uploadPath(id, `/errors?page=${page}&pageSize=${PAGE_SIZE}`));
+export const listUploadRows = (id: string, page: number) => read<PagedList<UploadRow>>(uploadPath(id, `/rows?page=${page}&pageSize=${PAGE_SIZE}`));
+
+/** The kinds of file the API reads, by the end of the name; anything else is undefined. */
+export const fileKind = (name: string) => /\.(xlsx|csv)$/i.exec(name)?.[1]?.toLowerCase() as "xlsx" | "csv" | undefined;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const UPLOAD_TYPES: Record<string, string> = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv" };
 
 export const listExams = () => read<ExamOption[]>("/exams");
 export const addExam = (type: string, year: number | null) => call("/exams", json("POST", { type, year }), nothing);
@@ -219,6 +284,7 @@ export const inviteStaff = (fields: { fullName: string; email: string; roles: st
 export const changeStaff = (id: string, change: { roles?: string[]; isActive?: boolean }) => call(staffPath(id), json("PATCH", change), nothing);
 export const inviteStaffAgain = (id: string) => call(staffPath(id, "/invite"), { method: "POST" }, async (r) => (await r.json()) as Invite);
 
+const uploadPath = (id: string, rest = "") => `/bulk-uploads/${encodeURIComponent(id)}${rest}`;
 const staffPath = (id: string, rest = "") => `/users/${encodeURIComponent(id)}${rest}`;
 
 const certificatePath = (id: string, rest = "") => `/certificates/${encodeURIComponent(id)}${rest}`;

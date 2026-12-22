@@ -47,6 +47,9 @@ erDiagram
 
     USER ||--o{ BULK_UPLOAD : uploads
     BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW_ERROR : reports
+    BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW : "keeps the valid rows"
+    EXAM ||--o{ BULK_UPLOAD_ROW : "result of"
+    INSTITUTION ||--o{ BULK_UPLOAD_ROW : "students of"
 
     CERTIFICATE ||--o{ LEDGER_ENTRY : "events of"
     CERTIFICATE |o--o{ VERIFICATION_LOG : "checked in"
@@ -160,7 +163,6 @@ erDiagram
     BULK_UPLOAD {
         uniqueidentifier Id PK
         string FileName
-        string StoragePath "where the file is kept"
         varbinary FileHash
         uniqueidentifier UploadedById FK
         smallint Status "Validating, Previewed, Importing, Completed, Failed"
@@ -170,6 +172,21 @@ erDiagram
         int ImportedRows
         datetimeoffset UploadedAt
         datetimeoffset CompletedAt
+    }
+
+    BULK_UPLOAD_ROW {
+        uniqueidentifier BulkUploadId PK, FK
+        int RowNumber PK "as in Excel: headings are row 1"
+        uniqueidentifier ExamId FK
+        uniqueidentifier InstitutionId FK
+        string RollNo
+        string RegistrationNo
+        smallint StudentGroup
+        decimal Gpa
+        string StudentName
+        string FatherName
+        string MotherName
+        date DateOfBirth
     }
 
     BULK_UPLOAD_ROW_ERROR {
@@ -234,7 +251,7 @@ erDiagram
 
 `CERTIFICATE_NUMBER_COUNTER` and `MERKLE_ROOT` have no lines because they are not linked to other tables by a foreign key. They are helper tables.
 
-**Not written by the code yet:** `BULK_UPLOAD` and `BULK_UPLOAD_ROW_ERROR` exist in the database, but no code writes to them. Bulk upload is *(planned)*. `MERKLE_ROOT` also exists, but no code writes to it: the daily Merkle root is *(planned)*. All other tables are written by the code.
+**Not written by the code yet:** `Certificates.BulkUploadId` stays empty until the import (US-13) is built. `MERKLE_ROOT` also exists, but no code writes to it: the daily Merkle root is *(planned)*. All other tables are written by the code.
 
 ---
 
@@ -282,14 +299,15 @@ Identity also creates four helper tables for claims, external logins and tokens 
 | `SIGNING_KEY` → `SigningKeys` | The Board's public keys and their key IDs (`Kid`). | **The private key is never stored in the database.** `KeyVaultKeyRef` says where it is: the text `local` today, because the API reads the key from the setting `Signing:PrivateKeyPem`. A key vault is *(planned)*. `Kid` is unique. A filtered unique index allows only one row with `Status` = Active (`IX_SigningKeys_OneActive`). Retired keys stay, so old certificates still verify. |
 | `REVOCATION` → `Revocations` | Who revoked a certificate, when and why. | Written by the revoke endpoint in the same transaction as the ledger entry. `CertificateId` is unique, so a certificate is revoked at most once. Revocation cannot be undone. |
 
-### 3.5 Bulk upload (not built yet)
+### 3.5 Bulk upload (upload and preview built; import planned)
 
 | Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `BULK_UPLOAD` → `BulkUploads` | One row per uploaded Excel or CSV file, with its progress. | *(planned)*. The table exists, but no code writes to it. The file itself will be kept outside the database. `FileHash` will prove which file was imported. |
-| `BULK_UPLOAD_ROW_ERROR` → `BulkUploadRowErrors` | Why each bad row was rejected. | *(planned)*. The table exists, but no code writes to it. Its rows are deleted with their upload. |
+| `BULK_UPLOAD` → `BulkUploads` | One row per uploaded Excel or CSV file, with its counts and status. | Written by `POST /api/v1/bulk-uploads` (US-12). The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): `FileHash` (SHA-256) proves which file it was. |
+| `BULK_UPLOAD_ROW` → `BulkUploadRows` | Each row of an upload that passed every check, ready to become a draft. | Written with the upload, by one SQL bulk copy in the same transaction. Key (`BulkUploadId`, `RowNumber`). The same fields and limits as a certificate draft. Deleted with their upload. |
+| `BULK_UPLOAD_ROW_ERROR` → `BulkUploadRowErrors` | The reason for each wrong cell, by row and column. | Written with the upload, by bulk copy. At most 10,000 for one upload. Index (`BulkUploadId`, `RowNumber`) for the preview. Deleted with their upload. |
 
-`Certificates.BulkUploadId` is a column that exists today, and it is always empty until bulk upload is built.
+`Certificates.BulkUploadId` exists today and stays empty until the import (US-13) is built.
 
 ### 3.6 Integrity and logs
 
@@ -323,7 +341,7 @@ Enums are stored as `smallint` and mapped to C# enums in EF Core. The API shows 
 | `ExamType` | 1 SSC, 2 HSC |
 | `StudentGroup` | 1 Science, 2 Humanities, 3 BusinessStudies |
 | `SigningKeyStatus` | 0 Active, 1 Retired, 2 Compromised |
-| `BulkUploadStatus` | 0 Validating, 1 Previewed, 2 Importing, 3 Completed, 4 Failed (*planned*) |
+| `BulkUploadStatus` | 0 Validating, 1 Previewed (written today), 2 Importing, 3 Completed, 4 Failed (*planned* with the import) |
 | `LedgerEventType` | 1 Issued, 2 Revoked |
 | `LedgerProblem` | 1 MissingEntry, 2 BrokenLink, 3 ChangedEntry, 4 CertificateMismatch, 5 HistoryRewritten |
 | `VerificationChannel` | 1 Web, 2 QrLink, 3 Mobile |
@@ -382,7 +400,7 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 | FR-AUTH-01 to 06 | `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `RefreshTokens` |
 | FR-CERT-01 to 10 | `Certificates`, `Exams`, `Institutions` |
 | FR-SIGN-01 to 08 | `Certificates`, `CertificateNumberCounters`, `SigningKeys` |
-| FR-BULK-01 to 07 | *(planned)* `BulkUploads`, `BulkUploadRowErrors`, `Certificates.BulkUploadId` |
+| FR-BULK-01 to 07 | `BulkUploads`, `BulkUploadRows`, `BulkUploadRowErrors`; *(planned)* `Certificates.BulkUploadId` |
 | FR-VER-01 to 07 | `Certificates` (read), `Revocations` (read), `VerificationLogs` |
 | FR-REV-01 to 04 | `Revocations`, `Certificates.Status`, `LedgerEntries` |
 | FR-LED-01 to 03 | `LedgerEntries`, `LedgerChecks` |

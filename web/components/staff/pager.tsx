@@ -17,8 +17,8 @@ export function Pager({ list: { page, pageSize, totalCount }, pageLink }: { list
   );
 }
 
-/** The page number in the address; anything else than 1, 2, 3… is page 1. */
+/** The page number in the address; anything else than 1, 2, 3… (not 1e2 or 0x10) is page 1. */
 export function readPage(value: string | null) {
-  const page = Number(value);
-  return Number.isInteger(page) && page > 0 ? page : 1;
+  const page = /^\d{1,6}$/.test(value ?? "") ? Number(value) : 0;
+  return page > 0 ? page : 1;
 }

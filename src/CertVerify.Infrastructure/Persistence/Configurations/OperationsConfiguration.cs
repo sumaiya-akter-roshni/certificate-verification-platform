@@ -1,6 +1,8 @@
 using CertVerify.Domain.Auditing;
 using CertVerify.Domain.BulkUploads;
 using CertVerify.Domain.Certificates;
+using CertVerify.Domain.Exams;
+using CertVerify.Domain.Institutions;
 using CertVerify.Domain.Ledger;
 using CertVerify.Domain.VerificationLogs;
 using CertVerify.Infrastructure.Identity;
@@ -15,8 +17,26 @@ internal sealed class BulkUploadConfiguration : IEntityTypeConfiguration<BulkUpl
     {
         builder.ToTable("BulkUploads");
         builder.Property(b => b.FileName).HasMaxLength(260);
-        builder.Property(b => b.StoragePath).HasMaxLength(500);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(b => b.UploadedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>The columns have the sizes of <see cref="CertificateConfiguration"/>, so every row kept here fits a certificate.</summary>
+internal sealed class BulkUploadRowConfiguration : IEntityTypeConfiguration<BulkUploadRow>
+{
+    public void Configure(EntityTypeBuilder<BulkUploadRow> builder)
+    {
+        builder.ToTable("BulkUploadRows", table => table.HasCheckConstraint("CK_BulkUploadRows_GpaRange", "[Gpa] BETWEEN 0 AND 5"));
+        builder.HasKey(r => new { r.BulkUploadId, r.RowNumber });
+        builder.Property(r => r.RollNo).HasMaxLength(20);
+        builder.Property(r => r.RegistrationNo).HasMaxLength(20);
+        builder.Property(r => r.StudentName).HasMaxLength(150);
+        builder.Property(r => r.FatherName).HasMaxLength(150);
+        builder.Property(r => r.MotherName).HasMaxLength(150);
+        builder.Property(r => r.Gpa).HasPrecision(3, 2);
+        builder.HasOne<BulkUpload>().WithMany().HasForeignKey(r => r.BulkUploadId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Exam>().WithMany().HasForeignKey(r => r.ExamId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Institution>().WithMany().HasForeignKey(r => r.InstitutionId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -28,6 +48,9 @@ internal sealed class BulkUploadRowErrorConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.ColumnName).HasMaxLength(100);
         builder.Property(e => e.Message).HasMaxLength(500);
         builder.HasOne<BulkUpload>().WithMany().HasForeignKey(e => e.BulkUploadId).OnDelete(DeleteBehavior.Cascade);
+
+        // The preview pages through the reasons of one upload by row.
+        builder.HasIndex(e => new { e.BulkUploadId, e.RowNumber });
     }
 }
 

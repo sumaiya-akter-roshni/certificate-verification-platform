@@ -92,11 +92,6 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.Property<short>("Status")
                         .HasColumnType("smallint");
 
-                    b.Property<string>("StoragePath")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<int>("TotalRows")
                         .HasColumnType("int");
 
@@ -114,6 +109,67 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.HasIndex("UploadedById");
 
                     b.ToTable("BulkUploads", (string)null);
+                });
+
+            modelBuilder.Entity("CertVerify.Domain.BulkUploads.BulkUploadRow", b =>
+                {
+                    b.Property<Guid>("BulkUploadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RowNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("DateOfBirth")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ExamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FatherName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("Gpa")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("decimal(3,2)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MotherName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RegistrationNo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("RollNo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<short>("StudentGroup")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("BulkUploadId", "RowNumber");
+
+                    b.HasIndex("ExamId");
+
+                    b.HasIndex("InstitutionId");
+
+                    b.ToTable("BulkUploadRows", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BulkUploadRows_GpaRange", "[Gpa] BETWEEN 0 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("CertVerify.Domain.BulkUploads.BulkUploadRowError", b =>
@@ -142,7 +198,7 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BulkUploadId");
+                    b.HasIndex("BulkUploadId", "RowNumber");
 
                     b.ToTable("BulkUploadRowErrors", (string)null);
                 });
@@ -270,7 +326,8 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                         .HasFilter("[VerificationToken] IS NOT NULL");
 
                     b.HasIndex("ExamId", "RollNo")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Certificates_ExamId_RollNo");
 
                     b.HasIndex("Status", "CreatedAt");
 
@@ -955,6 +1012,27 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.HasOne("CertVerify.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CertVerify.Domain.BulkUploads.BulkUploadRow", b =>
+                {
+                    b.HasOne("CertVerify.Domain.BulkUploads.BulkUpload", null)
+                        .WithMany()
+                        .HasForeignKey("BulkUploadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CertVerify.Domain.Exams.Exam", null)
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CertVerify.Domain.Institutions.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("InstitutionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

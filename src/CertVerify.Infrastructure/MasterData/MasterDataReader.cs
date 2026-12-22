@@ -48,6 +48,20 @@ internal sealed class MasterDataReader(CertVerifyDbContext db, IMapper mapper) :
     public Task<bool> IsActiveInstitutionAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Institutions.AnyAsync(i => i.Id == id && i.IsActive, cancellationToken);
 
+    public async Task<IReadOnlyList<InstitutionItem>> FindInstitutionsAsync(IReadOnlyCollection<string> eiins, CancellationToken cancellationToken = default)
+    {
+        var found = new List<InstitutionItem>();
+        foreach (var part in eiins.Chunk(QueryLists.PartSize))
+        {
+            found.AddRange(await db.Institutions.AsNoTracking()
+                .Where(i => part.Contains(i.Eiin))
+                .ProjectTo<InstitutionItem>(mapper.ConfigurationProvider)
+                .ToListAsync(cancellationToken));
+        }
+
+        return found;
+    }
+
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)
              .Replace("%", "\\%", StringComparison.Ordinal)

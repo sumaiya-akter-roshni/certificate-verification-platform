@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 39b5265 -->
+<!-- Last updated: 2026-12-22, commit b408a72 -->
 
 # Dependencies codemap
 
@@ -22,6 +22,7 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 | `Microsoft.AspNetCore.OpenApi` | 10.0.12 | Api | the OpenAPI page in Development |
 | `QuestPDF` | 2026.9.2 | Infrastructure | certificate PDF |
 | `QRCoder` | 1.9.0 | Infrastructure | QR images |
+| `ExcelDataReader` | 3.9.0 | Infrastructure | reads an uploaded .xlsx or .csv file. MIT. Its CSV rules are copied in `CsvShape`: check them again when it is updated |
 | `MailKit` | 5.1.1 | Infrastructure | email |
 | `AutoMapper` | 16.3.0 | Application | entity to DTO |
 | `FluentValidation` | 12.2.0 | Application | input rules |

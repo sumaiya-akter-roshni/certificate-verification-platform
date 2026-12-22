@@ -20,4 +20,7 @@ public interface IMasterDataReader
     Task<InstitutionItem?> FindInstitutionAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<bool> IsActiveInstitutionAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The institutions with these EIINs, closed ones too. An EIIN nobody has is left out.</summary>
+    Task<IReadOnlyList<InstitutionItem>> FindInstitutionsAsync(IReadOnlyCollection<string> eiins, CancellationToken cancellationToken = default);
 }
