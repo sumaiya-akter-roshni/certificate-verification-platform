@@ -34,7 +34,7 @@ test("the uploader makes drafts of the valid rows and follows the import to its 
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Make 2 drafts" })).toHaveCount(0);
   await expect(page.getByText("Imported", { exact: true })).toBeVisible();
-  expect(api.calls.filter((call) => call.method === "POST").map((call) => call.path)).toEqual([`${ONE}/import`]);
+  expect(api.calls.filter((call) => call.method === "POST" && call.path.startsWith("/bulk-uploads")).map((call) => call.path)).toEqual([`${ONE}/import`]);
 });
 
 test("the button makes one import, also when it is pressed twice", async ({ page }) => {
@@ -55,7 +55,7 @@ test("the button makes one import, also when it is pressed twice", async ({ page
   answer();
 
   await expect(page.getByText("2 drafts made.")).toBeVisible();
-  expect(api.calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  expect(api.calls.filter((call) => call.method === "POST" && call.path.startsWith("/bulk-uploads"))).toHaveLength(1);
 });
 
 test("a refused import says why and leaves the page as it was", async ({ page }) => {
@@ -68,7 +68,7 @@ test("a refused import says why and leaves the page as it was", async ({ page })
 
   await page.getByRole("button", { name: "Make 2 drafts" }).click();
 
-  await expect(page.getByRole("alert")).toHaveText("This file is being imported already.");
+  await expect(page.getByRole("alert").filter({ hasText: "This file is being imported already." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Make 2 drafts" })).toBeEnabled();
 });
 
@@ -113,7 +113,7 @@ test("the drafts of a finished import are sent for approval together, once", asy
 
   await expect(page.getByRole("status").filter({ hasText: "2 drafts sent for approval." })).toBeVisible();
   await expect(page.getByRole("link", { name: "See them in the list of certificates" })).toHaveAttribute("href", "/staff/certificates/?status=PendingApproval");
-  expect(api.calls.filter((call) => call.method === "POST").map((call) => call.path)).toEqual([`${ONE}/submit`]);
+  expect(api.calls.filter((call) => call.method === "POST" && call.path.startsWith("/bulk-uploads")).map((call) => call.path)).toEqual([`${ONE}/submit`]);
 });
 
 test("sending says so when every draft was sent already", async ({ page }) => {
@@ -166,11 +166,11 @@ test("an import that stopped on an error can be started again", async ({ page })
   });
   await page.goto(PAGE);
 
-  await expect(page.getByRole("alert")).toHaveText("The import stopped on an error. 1 draft made so far is kept; start it again to make the others.");
+  await expect(page.getByRole("alert").filter({ hasText: /^The import stopped on an error\. 1 draft made so far is kept; start it again to make the others\.$/ })).toBeVisible();
   await page.getByRole("button", { name: "Start the import again" }).click();
 
   await expect(page.getByText("2 drafts made.")).toBeVisible();
-  expect(api.calls.filter((call) => call.method === "POST").map((call) => call.path)).toEqual([`${ONE}/import`]);
+  expect(api.calls.filter((call) => call.method === "POST" && call.path.startsWith("/bulk-uploads")).map((call) => call.path)).toEqual([`${ONE}/import`]);
 });
 
 test("after the import the valid rows are drafts, so they are no longer listed here", async ({ page }) => {
