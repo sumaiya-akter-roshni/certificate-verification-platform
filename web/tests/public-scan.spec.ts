@@ -121,6 +121,34 @@ test("offline, a key the phone does not know is Tampered", async ({ page, baseUR
   await expect(page.getByRole("heading", { name: "Tampered" })).toBeVisible();
 });
 
+test("offline, a date that does not exist is shown as it is", async ({ page, baseURL }) => {
+  await qrReads(page, `${baseURL}/v/AbC_123#${signedQr({ ...payload, iss: "9999-99-99" })}`);
+  await openScanWithKeys(page);
+  await offline(page);
+  await scanPhoto(page);
+
+  await expect(page.getByText("9999-99-99", { exact: true })).toBeVisible();
+});
+
+test("a camera that starts after a photo was chosen is turned off again", async ({ page }) => {
+  await qrReads(page, undefined);
+  await page.addInitScript(() => {
+    const test = window as unknown as { startCamera: () => void; cameraStops: number };
+    test.cameraStops = 0;
+    const camera = new Promise((resolve) => (test.startCamera = () => resolve({ getTracks: () => [{ stop: () => test.cameraStops++ }] })));
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: () => camera } });
+  });
+  await openScanWithKeys(page);
+  await page.getByRole("button", { name: "Scan with the camera" }).click();
+  await scanPhoto(page);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Could not read the QR.");
+
+  await page.evaluate(() => (window as unknown as { startCamera: () => void }).startCamera());
+  await expect.poll(() => page.evaluate(() => (window as unknown as { cameraStops: number }).cameraStops)).toBe(1);
+  await expect(page.getByRole("button", { name: "Stop the camera" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Could not read the QR.");
+});
+
 test("offline without saved keys, it says what to do", async ({ page, baseURL }) => {
   await qrReads(page, `${baseURL}/v/AbC_123#${signedQr()}`);
   await keysServed(page, 503);

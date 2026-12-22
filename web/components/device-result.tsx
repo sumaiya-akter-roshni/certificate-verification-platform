@@ -27,7 +27,7 @@ export function DeviceResultView({ check, noServer }: { check: Checked; noServer
     ["Exam", `${c.exam} ${c.year} · ${groupName(c.grp)}`],
     ["Institute", `EIIN ${c.inst}`],
     ["GPA", c.gpa],
-    ["Issued on", /^\d{4}-\d{2}-\d{2}$/.test(c.iss) ? formatDate(c.iss) : c.iss],
+    ["Issued on", /^\d{4}-\d{2}-\d{2}$/.test(c.iss) && !Number.isNaN(Date.parse(c.iss)) ? formatDate(c.iss) : c.iss],
   ];
 
   return (

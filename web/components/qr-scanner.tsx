@@ -63,6 +63,8 @@ export function QrScanner() {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream>(null);
   const timer = useRef<number>(undefined);
+  // Goes up with every step the person takes. What finishes after the next step is dropped.
+  const step = useRef(0);
 
   useEffect(() => {
     keepPagesOffline();
@@ -75,11 +77,16 @@ export function QrScanner() {
   }, []);
 
   const show = async (text: string | undefined) => {
+    const mine = ++step.current;
     setReading({ kind: "checking" });
-    setReading(await check(text));
+    const next = await check(text);
+    if (mine === step.current) {
+      setReading(next);
+    }
   };
 
   function stopCamera() {
+    step.current++;
     window.clearTimeout(timer.current);
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
@@ -87,18 +94,27 @@ export function QrScanner() {
   }
 
   const startCamera = async () => {
+    const mine = ++step.current;
     setReading(undefined);
     if (!navigator.mediaDevices?.getUserMedia) {
       setReading({ kind: "problem", problem: "no-camera" });
       return;
     }
+    let camera: MediaStream;
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
     } catch (error) {
-      const isBlocked = error instanceof DOMException && error.name === "NotAllowedError";
-      setReading({ kind: "problem", problem: isBlocked ? "camera-blocked" : "no-camera" });
+      if (mine === step.current) {
+        const isBlocked = error instanceof DOMException && error.name === "NotAllowedError";
+        setReading({ kind: "problem", problem: isBlocked ? "camera-blocked" : "no-camera" });
+      }
       return;
     }
+    if (mine !== step.current) {
+      camera.getTracks().forEach((track) => track.stop()); // the person left the page or chose a photo while it started
+      return;
+    }
+    stream.current = camera;
     setIsCameraOn(true);
   };
 
@@ -110,8 +126,12 @@ export function QrScanner() {
     }
     element.srcObject = stream.current;
     void element.play().catch(() => undefined);
+    const mine = step.current;
     const look = async () => {
       const text = element.readyState >= 2 ? await readQr(element, false) : undefined;
+      if (mine !== step.current) {
+        return; // the camera was stopped while this picture was read
+      }
       if (text === undefined) {
         timer.current = window.setTimeout(look, SCAN_EVERY_MS);
         return;
@@ -130,6 +150,7 @@ export function QrScanner() {
       return;
     }
     stopCamera();
+    const mine = step.current;
     setReading({ kind: "checking" });
     let text: string | undefined;
     try {
@@ -139,7 +160,9 @@ export function QrScanner() {
     } catch {
       text = undefined; // not a picture the browser can open
     }
-    await show(text);
+    if (mine === step.current) {
+      await show(text);
+    }
   };
 
   return (

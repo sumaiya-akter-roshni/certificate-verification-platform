@@ -24,8 +24,10 @@ export default function QrResultPage() {
   }, []);
 
   useEffect(() => {
-    let isCurrent = true;
+    // Goes up with every check: a slow answer to an earlier link never replaces the newer one.
+    let latest = 0;
     const check = async () => {
+      const mine = ++latest;
       setOutcome(undefined);
       setDevice(undefined);
       const answer = await verifyByLink(window.location);
@@ -33,7 +35,7 @@ export default function QrResultPage() {
       const local = (answer === "offline" || answer === "failed") && window.location.hash.length > 1
         ? await checkOnDevice(window.location.hash.slice(1))
         : undefined;
-      if (isCurrent) {
+      if (mine === latest) {
         setDevice(typeof local === "object" ? { check: local, noServer: answer as NoServer } : undefined);
         setOutcome(answer);
       }
@@ -42,7 +44,7 @@ export default function QrResultPage() {
     // Another QR link opened in the same tab may change only the part after "#".
     window.addEventListener("hashchange", check);
     return () => {
-      isCurrent = false;
+      latest++;
       window.removeEventListener("hashchange", check);
     };
   }, []);

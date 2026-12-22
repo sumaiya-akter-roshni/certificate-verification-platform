@@ -13,12 +13,13 @@ internal static class StaticSite
 {
     private const string NotFoundFile = "404.html";
     private const string QrPage = "/v";
+    private const string ServiceWorker = "/sw.js";
     private static readonly string[] NotPages = ["/api", "/health", "/.well-known", "/swagger", "/openapi"];
     private static readonly object PolicyKey = new();
 
     private sealed record Page(byte[] Html, string ContentSecurityPolicy);
 
-    /// <summary>The policy of the page that is being sent, or null when the answer is not one of our pages.</summary>
+    /// <summary>The policy of the page or service worker that is being sent, or null for every other answer.</summary>
     public static string? PagePolicy(HttpContext http) => http.Items[PolicyKey] as string;
 
     public static void UseStaticSite(this WebApplication app)
@@ -39,6 +40,10 @@ internal static class StaticSite
                 // The names of these files change with their content.
                 var isHashed = context.Context.Request.Path.StartsWithSegments("/_next/static");
                 context.Context.Response.Headers.CacheControl = isHashed ? "public, max-age=31536000, immutable" : "no-cache";
+                if (context.Context.Request.Path == ServiceWorker)
+                {
+                    context.Context.Items[PolicyKey] = ContentPolicies.ServiceWorker;
+                }
             },
         });
 

@@ -24,6 +24,7 @@ public sealed class StaticSiteTests : IClassFixture<ApiFactory>, IDisposable
         Write("404.html", "<title>Unknown</title>");
         Write("404/index.html", "<title>Unknown</title>");
         Write("_next/static/a.js", "1");
+        Write("sw.js", "1");
         _app = api.WithWebHostBuilder(web => web.UseEnvironment("Production").UseWebRoot(_root));
         _client = _app.CreateClient(new() { BaseAddress = new Uri("https://site.test"), AllowAutoRedirect = false });
     }
@@ -71,6 +72,13 @@ public sealed class StaticSiteTests : IClassFixture<ApiFactory>, IDisposable
         Assert.Contains($"script-src 'self' 'sha256-{Hash(HomeScript)}';", home);
         Assert.Contains($"script-src 'self' 'sha256-{Hash(QrScript)}';", qr);
         Assert.DoesNotContain("unsafe", home + qr);
+    }
+
+    [Fact]
+    public async Task The_service_worker_may_get_our_own_files_and_other_files_nothing()
+    {
+        Assert.Equal("default-src 'self'; frame-ancestors 'none'", Policy(await _client.GetAsync("/sw.js")));
+        Assert.Contains("default-src 'none'", Policy(await _client.GetAsync("/_next/static/a.js")));
     }
 
     [Fact]
