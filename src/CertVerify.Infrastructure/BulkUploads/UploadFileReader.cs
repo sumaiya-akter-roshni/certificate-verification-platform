@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO.Compression;
 using System.Text;
 using CertVerify.Application.BulkUploads;
 using ExcelDataReader;
@@ -14,18 +13,6 @@ namespace CertVerify.Infrastructure.BulkUploads;
 internal sealed partial class UploadFileReader(ILogger<UploadFileReader> logger) : IUploadFileReader
 {
     /// <summary>
-    /// A workbook is a zip file. A real upload of 10,000 rows unpacks to a few megabytes (see the tests); one that would
-    /// unpack to more than these is refused before it is unpacked. The reader keeps all shared strings in memory as
-    /// .NET text, two bytes a letter, so they have the smallest limit.
-    /// </summary>
-    public const long MaxUnpackedBytes = 24L * 1024 * 1024;
-    public const long MaxPartBytes = 16L * 1024 * 1024;
-    public const long MaxSharedStringsBytes = 8L * 1024 * 1024;
-    public const int MaxParts = 200;
-
-    private const string SharedStrings = "xl/sharedStrings.xml";
-
-    /// <summary>
     /// A CSV file without a byte order mark that is not UTF-8 is read as Windows-1252, the code page Excel saves
     /// CSV files in. .NET has that code page only through this provider, and the reader's settings look it up as soon
     /// as they are created, for a workbook too: without it every upload would fail.
@@ -38,9 +25,25 @@ internal sealed partial class UploadFileReader(ILogger<UploadFileReader> logger)
         var configuration = new ExcelReaderConfiguration { LeaveOpen = true };
         try
         {
-            if (kind == UploadFileKind.Xlsx && !UnpacksSmallEnough(content))
+            // ExcelDataReader builds a whole cell, tag or list of rows before this reader can measure it, so the file
+            // is checked first; the check also finds the separator of a CSV file, and ExcelDataReader takes it.
+            if (kind == UploadFileKind.Xlsx)
             {
-                return new SheetReadResult(null, SheetProblem.Unreadable);
+                var problem = WorkbookParts.Check(content);
+                if (problem != SheetProblem.None)
+                {
+                    return new SheetReadResult(null, problem);
+                }
+            }
+            else
+            {
+                var shape = CsvShape.Of(content, maxRows);
+                if (shape.Problem != SheetProblem.None)
+                {
+                    return new SheetReadResult(null, shape.Problem, shape.RowNumber);
+                }
+
+                configuration.AutodetectSeparators = [shape.Separator];
             }
 
             using var reader = kind == UploadFileKind.Xlsx
@@ -142,36 +145,6 @@ internal sealed partial class UploadFileReader(ILogger<UploadFileReader> logger)
         bool flag => flag ? "TRUE" : "FALSE",
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "",
     };
-
-    /// <summary>
-    /// Checks the sizes the zip file gives for its parts, then goes back to the start of the file. The sizes cannot
-    /// lie: .NET unpacks a part only up to the size its header gives.
-    /// </summary>
-    private static bool UnpacksSmallEnough(Stream content)
-    {
-        var start = content.Position;
-        using (var zip = new ZipArchive(content, ZipArchiveMode.Read, leaveOpen: true))
-        {
-            if (zip.Entries.Count > MaxParts)
-            {
-                return false;
-            }
-
-            long total = 0;
-            foreach (var entry in zip.Entries)
-            {
-                total += entry.Length;
-                var partLimit = entry.FullName.Equals(SharedStrings, StringComparison.OrdinalIgnoreCase) ? MaxSharedStringsBytes : MaxPartBytes;
-                if (entry.Length > partLimit || total > MaxUnpackedBytes)
-                {
-                    return false;
-                }
-            }
-        }
-
-        content.Position = start;
-        return true;
-    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "An uploaded {Kind} file could not be read: {ExceptionType}: {Reason}")]
     private static partial void LogUnreadable(ILogger logger, UploadFileKind kind, string exceptionType, string reason);

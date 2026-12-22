@@ -15,7 +15,10 @@ public enum SheetProblem
     TooManyRows,
     /// <summary>More than <see cref="SheetLimits.MaxColumns"/> columns up to the last heading.</summary>
     TooManyColumns,
-    /// <summary>A cell longer than <see cref="SheetLimits.MaxCellLength"/>; <see cref="SheetReadResult.RowNumber"/> says where.</summary>
+    /// <summary>
+    /// A cell longer than <see cref="SheetLimits.MaxCellLength"/>; <see cref="SheetReadResult.RowNumber"/> says where, or is 0
+    /// when the check before reading found a far longer text and its row is not known yet.
+    /// </summary>
     CellTooLong,
     /// <summary>More rows, blank ones counted, than <see cref="SheetLimits.RowsReadPerAllowedRow"/> for each row that may be uploaded.</summary>
     TooManyBlankRows,
@@ -43,7 +46,7 @@ public sealed record UploadSheet(IReadOnlyList<string> Headings, IReadOnlyList<S
 /// <summary>The cells as text, in the order of the headings: a number as Excel shows it, a date as year-month-day.</summary>
 public sealed record SheetRow(int RowNumber, IReadOnlyList<string> Cells);
 
-/// <summary>The sheet, or the problem and, for a cell that is too long, the number of its row.</summary>
+/// <summary>The sheet, or the problem and, for a cell that is too long, the number of its row (0 when not known).</summary>
 public sealed record SheetReadResult(UploadSheet? Sheet, SheetProblem Problem = SheetProblem.None, int RowNumber = 0);
 
 /// <summary>Reads an uploaded .xlsx or .csv file (FR-BULK-02). Only the first sheet of a workbook is read.</summary>

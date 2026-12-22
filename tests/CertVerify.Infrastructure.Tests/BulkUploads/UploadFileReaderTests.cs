@@ -183,13 +183,13 @@ public class UploadFileReaderTests
     [Fact]
     public void A_workbook_that_would_unpack_to_far_more_than_a_real_upload_is_refused_before_reading()
     {
-        const int Part = (int)UploadFileReader.MaxPartBytes;
+        const int Part = (int)WorkbookParts.MaxPartBytes;
         var bombs = new[]
         {
-            Zip(("xl/sharedStrings.xml", new byte[UploadFileReader.MaxSharedStringsBytes + 1])),
+            Zip(("xl/sharedStrings.xml", new byte[WorkbookParts.MaxSharedStringsBytes + 1])),
             Zip(("xl/worksheets/sheet1.xml", new byte[Part + 1])),
-            Zip(("xl/worksheets/sheet1.xml", new byte[Part]), ("xl/worksheets/sheet2.xml", new byte[UploadFileReader.MaxUnpackedBytes - Part + 1])),
-            Zip([.. Enumerable.Range(0, UploadFileReader.MaxParts + 1).Select(i => ($"part{i}.xml", "a"u8.ToArray()))]),
+            Zip(("xl/worksheets/sheet1.xml", new byte[Part]), ("xl/worksheets/sheet2.xml", new byte[WorkbookParts.MaxUnpackedBytes - Part + 1])),
+            Zip([.. Enumerable.Range(0, WorkbookParts.MaxParts + 1).Select(i => ($"part{i}.xml", "a"u8.ToArray()))]),
         };
 
         Assert.All(bombs, bomb => Assert.Equal(SheetProblem.Unreadable, _reader.Read(new MemoryStream(bomb), UploadFileKind.Xlsx, 10).Problem));
@@ -225,9 +225,9 @@ public class UploadFileReaderTests
         });
         using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
 
-        Assert.True(zip.Entries.Sum(entry => entry.Length) < UploadFileReader.MaxUnpackedBytes / 2);
-        Assert.All(zip.Entries, entry => Assert.True(entry.Length < UploadFileReader.MaxPartBytes / 2, entry.FullName));
-        Assert.True(zip.GetEntry("xl/sharedStrings.xml")!.Length < UploadFileReader.MaxSharedStringsBytes / 2);
+        Assert.True(zip.Entries.Sum(entry => entry.Length) < WorkbookParts.MaxUnpackedBytes / 2);
+        Assert.All(zip.Entries, entry => Assert.True(entry.Length < WorkbookParts.MaxPartBytes / 2, entry.FullName));
+        Assert.True(zip.GetEntry("xl/sharedStrings.xml")!.Length < WorkbookParts.MaxSharedStringsBytes / 2);
         Assert.Equal(10_000, Read(content, UploadFileKind.Xlsx, maxRows: 10_000).Rows.Count);
     }
 

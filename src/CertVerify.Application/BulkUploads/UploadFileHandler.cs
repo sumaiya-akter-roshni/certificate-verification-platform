@@ -150,6 +150,9 @@ public sealed class UploadFileHandler(
     {
         SheetProblem.TooManyRows => string.Create(CultureInfo.InvariantCulture, $"The file has more than {MaxRows:N0} rows. Split it into smaller files."),
         SheetProblem.TooManyColumns => $"The file has more than {SheetLimits.MaxColumns} columns. The template has {UploadColumns.All.Count}.",
+        SheetProblem.CellTooLong when read.RowNumber == 0 => string.Create(
+            CultureInfo.InvariantCulture,
+            $"A cell or note in the file has more than {SheetLimits.MaxCellLength:N0} characters. No column of the template takes that many."),
         SheetProblem.CellTooLong => string.Create(
             CultureInfo.InvariantCulture,
             $"Row {read.RowNumber} has a cell of more than {SheetLimits.MaxCellLength:N0} characters. No column of the template takes that many."),
