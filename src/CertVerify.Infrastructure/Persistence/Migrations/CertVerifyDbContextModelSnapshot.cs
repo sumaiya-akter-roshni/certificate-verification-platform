@@ -89,6 +89,9 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                     b.Property<int>("InvalidRows")
                         .HasColumnType("int");
 
+                    b.Property<int>("SkippedRows")
+                        .HasColumnType("int");
+
                     b.Property<short>("Status")
                         .HasColumnType("smallint");
 

@@ -29,6 +29,9 @@ public sealed class BulkRowChecks(IValidator<DraftFields> validator, TimeProvide
 
     private static readonly string ExamTypes = UploadColumns.OneOf(Enum.GetNames<ExamType>().Select(type => type.ToUpperInvariant()));
 
+    /// <summary>The same words in the preview and in the import, which skips a row whose institute was switched off since.</summary>
+    public static string NotActive(string eiin) => $"The institute with the EIIN {eiin} is not active.";
+
     public RowChecks Check(IEnumerable<UploadRow> rows, IReadOnlyList<ExamItem> exams, IReadOnlyList<InstitutionItem> institutions)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -150,7 +153,7 @@ public sealed class BulkRowChecks(IValidator<DraftFields> validator, TimeProvide
         }
         else if (!institution.IsActive)
         {
-            problem = $"The institute with the EIIN {eiin} is not active.";
+            problem = NotActive(eiin);
         }
         else
         {
