@@ -14,6 +14,13 @@ public static class AuditActions
     public const string Reject = "Reject";
     public const string Revoke = "Revoke";
     public const string BulkUpload = "BulkUpload";
+
+    /// <summary>The Issuer started the import of an upload (US-13).</summary>
+    public const string Import = "Import";
+
+    /// <summary>The last row of an upload was imported or skipped.</summary>
+    public const string ImportCompleted = "ImportCompleted";
+
     public const string KeyRotation = "KeyRotation";
     public const string LedgerCheck = "LedgerCheck";
     public const string TwoFactorEnabled = "TwoFactorEnabled";
@@ -27,7 +34,7 @@ public static class AuditActions
 
     public static IReadOnlyList<string> All { get; } =
     [
-        Login, LoginFailed, Logout, Create, Update, Delete, Submit, Approve, Reject, Revoke, BulkUpload, KeyRotation, LedgerCheck,
+        Login, LoginFailed, Logout, Create, Update, Delete, Submit, Approve, Reject, Revoke, BulkUpload, Import, ImportCompleted, KeyRotation, LedgerCheck,
         TwoFactorEnabled, RefreshTokenReused, Download, Export,
     ];
 }

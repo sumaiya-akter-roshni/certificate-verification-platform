@@ -9,18 +9,18 @@
 
 | File | What it is |
 |---|---|
-| `postman/CertVerify.postman_collection.json` | 73 requests in 10 folders, each with its own tests |
+| `postman/CertVerify.postman_collection.json` | 78 requests in 10 folders, each with its own tests |
 | `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords and 2FA keys |
 
-**Last run on this code:** 83 requests sent (the 73, plus the automatic logins) and 130 checks, 0 failures.
+**Last run on this code:** 89 requests sent (the 78, plus the automatic logins and the repeated look at an import) and 143 checks, 0 failures.
 
-The collection covers every endpoint of the API under `/api` and `/.well-known` (47 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
+The collection covers every endpoint of the API under `/api` and `/.well-known` (50 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
 
 | Folder | What it shows |
 |---|---|
 | 1. Login (Auth) | Password, 2FA, refresh and logout, step by step |
 | 2. Master data | Exams and institutes |
-| 3. Issue a certificate | Draft, edit, submit, approve, QR and PDF; the bulk upload template, a CSV upload, its mistakes, its valid rows and the list of uploads |
+| 3. Issue a certificate | Draft, edit, submit, approve, QR and PDF; the bulk upload template, a CSV upload, its mistakes, its valid rows, the list of uploads, the import (repeated every half second until it ends), the reasons as CSV and sending the drafts for approval |
 | 4. Reject and delete | Send a draft back, delete it |
 | 5. Public verify (no login) | What anybody can check, without login |
 | 6. Revoke (cannot be undone) | Revoke an issued certificate for good |

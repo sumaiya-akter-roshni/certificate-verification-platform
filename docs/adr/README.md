@@ -19,10 +19,11 @@ One page for each big choice: what was decided, what else was possible, and what
 | [0013](0013-jwt-refresh-tokens-and-2fa.md) | Short JWT, refresh tokens that work once, and 2FA for all staff | accepted | 2026-12-17 |
 | [0014](0014-pages-on-vercel.md) | Vercel sends the pages and passes the API calls on | accepted, not online yet | 2026-12-22 |
 | [0015](0015-check-uploads-without-keeping-the-file.md) | Check an upload as it arrives, keep its rows, not the file | accepted | 2026-12-22 |
+| [0016](0016-import-in-a-background-service-inside-the-api.md) | Import the rows of an upload in a background service inside the API | accepted | 2026-12-22 |
 
 **0001 to 0008 and 0013 were written down later,** on 21 December 2026. Their dates come from the git history, and their reasons from documents [00](../00_Changes_From_Proposal.md) and [03](../03_System_Architecture.md) and from [pull request #43](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/43).
 
-**0009, 0010, 0012 and 0015 are built. 0011 and 0014 are prepared, but not online yet.** How they fit together is in [document 15](../15_Three_Tier_Architecture_Plan.md), and the steps are in the [plan](../../plan.md).
+**0009, 0010, 0012, 0015 and 0016 are built. 0011 and 0014 are prepared, but not online yet.** How they fit together is in [document 15](../15_Three_Tier_Architecture_Plan.md), and the steps are in the [plan](../../plan.md).
 
 ## Add a record
 

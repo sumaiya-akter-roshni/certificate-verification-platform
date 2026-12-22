@@ -41,6 +41,13 @@ internal sealed class BulkUploadReader(CertVerifyDbContext db, IMapper mapper) :
         return new PagedResult<RowError>(items, page, pageSize, total);
     }
 
+    public IAsyncEnumerable<RowError> AllErrorsAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.BulkUploadRowErrors.AsNoTracking()
+            .Where(e => e.BulkUploadId == id)
+            .OrderBy(e => e.RowNumber).ThenBy(ColumnOrder).ThenBy(e => e.Id)
+            .ProjectTo<RowError>(mapper.ConfigurationProvider)
+            .AsAsyncEnumerable();
+
     public async Task<PagedResult<PreviewRow>?> ListRowsAsync(Guid id, int page, int pageSize, CancellationToken cancellationToken = default)
     {
         if (!await db.BulkUploads.AnyAsync(u => u.Id == id, cancellationToken))
@@ -84,6 +91,6 @@ internal sealed class BulkUploadReader(CertVerifyDbContext db, IMapper mapper) :
     private IQueryable<BulkUploadSummary> Summaries(IQueryable<BulkUpload> uploads) =>
         from u in uploads.AsNoTracking()
         select new BulkUploadSummary(
-            u.Id, u.FileName, u.Status, u.TotalRows, u.ValidRows, u.InvalidRows, u.ImportedRows, u.UploadedAt,
-            db.Users.Where(user => user.Id == u.UploadedById).Select(user => user.FullName).FirstOrDefault());
+            u.Id, u.FileName, u.Status, u.TotalRows, u.ValidRows, u.InvalidRows, u.ImportedRows, u.SkippedRows, u.UploadedAt,
+            u.CompletedAt, u.UploadedById, db.Users.Where(user => user.Id == u.UploadedById).Select(user => user.FullName).FirstOrDefault());
 }

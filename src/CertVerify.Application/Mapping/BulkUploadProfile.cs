@@ -21,6 +21,13 @@ public sealed class BulkUploadProfile : Profile
         CreateMap<DraftFields, BulkUploadRow>(MemberList.None)
             .ForMember(r => r.StudentGroup, o => o.MapFrom(f => Enum.Parse<StudentGroup>(f.StudentGroup!, true)));
 
+        // An imported row becomes a draft: the handler sets who made it, when, and its state.
+        CreateMap<BulkUploadRow, Certificate>(MemberList.None)
+            .ForMember(c => c.Id, o => o.Ignore())
+            .ForMember(c => c.Status, o => o.Ignore())
+            .ForMember(c => c.CreatedAt, o => o.Ignore())
+            .ForMember(c => c.BulkUploadId, o => o.MapFrom(r => r.BulkUploadId));
+
         CreateMap<RowError, BulkUploadRowError>()
             .ForMember(e => e.Id, o => o.Ignore())
             .ForMember(e => e.BulkUploadId, o => o.MapFrom((_, _, _, context) => (Guid)context.Items[UploadId]))

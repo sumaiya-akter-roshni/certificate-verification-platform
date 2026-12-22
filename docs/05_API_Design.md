@@ -247,9 +247,12 @@ One answer with the state of the system:
 | GET | `/bulk-uploads/template` | I, SA | The Excel template, `certificate-upload-template.xlsx`. |
 | POST | `/bulk-uploads?fileName=results.csv` | I, SA | Upload a filled-in file and check every row (US-12). The body is the file itself (`text/csv` or the .xlsx type), up to 10 MB. `201` with the upload and `Location`. |
 | GET | `/bulk-uploads?page=&pageSize=` | I, SA | The uploads, newest first, with their counts. |
-| GET | `/bulk-uploads/{id}` | I, SA | One upload: `fileName`, `status`, `totalRows`, `validRows`, `invalidRows`, `importedRows`, `uploadedAt`, `uploadedBy`. |
+| GET | `/bulk-uploads/{id}` | I, SA | One upload: `fileName`, `status`, `totalRows`, `validRows`, `invalidRows`, `importedRows`, `skippedRows`, `uploadedAt`, `completedAt`, `uploadedById`, `uploadedBy`. |
 | GET | `/bulk-uploads/{id}/errors?page=&pageSize=` | I, SA | The reason for each wrong cell: `{ rowNumber, column, message }`, by row and then by the column order of the template. |
-| GET | `/bulk-uploads/{id}/rows?page=&pageSize=` | I, SA | The rows that can become drafts, with the names of their exam and institute. |
+| GET | `/bulk-uploads/{id}/rows?page=&pageSize=` | I, SA | The rows that can become drafts, with the names of their exam and institute. A row leaves this list when the import makes its draft. |
+| GET | `/bulk-uploads/{id}/errors.csv` | I, SA | Every reason of the preview and of the import as a CSV file for Excel (UTF-8 with a BOM): `Row,Column,Reason`. Named after the upload, as `results-errors.csv`; `Cache-Control: no-store`. |
+| POST | `/bulk-uploads/{id}/import` | I, SA (the uploader) | Make a draft of each valid row (US-13). `202 Accepted` with the upload (`status: Importing`) and `Location`; the drafts are made in the background. |
+| POST | `/bulk-uploads/{id}/submit` | I, SA (the uploader) | Send every draft of a finished import for approval: `{ "submitted": 2 }`. A draft sent already, by hand or before, is left as it is, so a second call gives `0`. |
 
 The template has three sheets. **Certificates** has only the headings: it is the sheet to fill in, and an upload reads only the first sheet. **Example** has the headings and one filled-in row. **Help** says what to enter in each column. The columns, in this order:
 
@@ -261,9 +264,9 @@ On the staff pages, an Issuer finds **Bulk upload** in the menu (`/staff/bulk-up
 
 **The upload.** The file is the whole request body, not a form, so Postman and the website send it as it is. Its name goes in `fileName`; a path such as `C:\fakepath\` and control or direction characters are taken out. The extension chooses how it is read (`.xlsx` or `.csv`), and the first bytes must agree: a renamed `.xls` or a workbook named `.csv` is refused. Only the first sheet of a workbook is read. Headings are found in any order and case; other columns are left alone. A blank row is skipped, and every row keeps the number Excel shows (the headings are row 1).
 
-Every row is checked with the rules of a draft typed by hand (the same validator), plus: the exam must be listed under **Exams and institutes**, the institute must exist and be active, and a roll may appear once in the file and must not belong to a saved certificate. The first row with a roll keeps it; a later one is a mistake that names the first. Nothing becomes a draft yet: the import (US-13) is not built.
+Every row is checked with the rules of a draft typed by hand (the same validator), plus: the exam must be listed under **Exams and institutes**, the institute must exist and be active, and a roll may appear once in the file and must not belong to a saved certificate. The first row with a roll keeps it; a later one is a mistake that names the first. Nothing becomes a draft until the import.
 
-The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The valid rows go to `BulkUploadRows` and the reasons to `BulkUploadRowErrors`, by bulk copy, in the transaction of the upload and its audit entry (`BulkUpload`). Any Issuer or Super Admin may see every upload, as with the certificate list; the import will be for the person who uploaded the file.
+The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)). The valid rows go to `BulkUploadRows` and the reasons to `BulkUploadRowErrors`, by bulk copy, in the transaction of the upload and its audit entry (`BulkUpload`). Any Issuer or Super Admin may see every upload, as with the certificate list; only the person who uploaded the file may import it and send its drafts.
 
 Errors of the upload, all with `errors.file` for `422`:
 
@@ -282,6 +285,27 @@ Limits that protect the host, checked before ExcelDataReader reads the file, bec
 - At most 10,000 reasons are kept for one upload; the counts stay exact.
 
 A real file of 10,000 rows is far below all of them: 5 to 10 MB of sheet unpacked, read in under a second.
+
+**The import (US-13).** `POST /{id}/import` changes the upload from `Previewed` (or `Failed`) to `Importing` and writes an `Import` audit entry, in one transaction, then wakes the import worker and answers `202` at once. The worker is a background service inside the API ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)). It takes 500 rows at a time (`BulkUploads:ImportBatchSize`, 1 to 10,000; the API does not start with another value), and each batch is one transaction:
+
+1. lock the upload (`UPDLOCK`), so two workers never take the same rows;
+2. check each row again: an institute switched off since the preview, or a roll saved since then, is **skipped** with its reason (`EIIN` or `RollNo`);
+3. make a `Draft` of every other row, in the name of the uploader, with a `Create` audit entry that names the upload and its row;
+4. write the drafts and the reasons by bulk copy, delete those rows from `BulkUploadRows`, and add to `importedRows` and `skippedRows`.
+
+After the last batch the upload is `Completed`, with `completedAt` and an `ImportCompleted` audit entry `{ imported, skipped, invalid }`. A page follows the import by reading `GET /{id}` every 1.5 seconds: `importedRows + skippedRows` grows to `validRows`.
+
+When the API restarts during an import, the worker finds every upload still `Importing` and goes on from the next row: a batch is saved whole or not at all, so no row is made twice or lost. A batch that fails is tried again after 10 seconds (`BulkUploads:ImportRetrySeconds`); after 3 failures in a row the upload becomes `Failed`, with nothing of the failed batch kept. Its drafts made so far are kept, and the uploader can start the import again. `BulkUploads:ImportInBackground: false` turns the worker off (a test uses it to stop an import half-way).
+
+The drafts are ordinary drafts: they can be opened, edited or deleted one by one. `POST /{id}/submit` sends the ones still `Draft` for approval in one statement, with one `Submit` audit entry each (`bulkUploadId`, `resubmitted`); each is approved and signed separately (US-14 will approve a whole batch).
+
+Errors of the import and of sending:
+
+| Answer | When |
+|---|---|
+| `404 not-found` | No upload with that id ("This upload does not exist."), also for `errors.csv`. |
+| `403 not-creator` | Another person uploaded the file: "Only the person who uploaded this file can import it." or "…can send its drafts." An Approver gets `403` with no body (the role is wrong). |
+| `409 invalid-status` | Import: "This file is being imported already.", "This file was imported already.", "No row of this file can become a draft." Send: "The import of this file has not finished." |
 
 ---
 
@@ -457,7 +481,7 @@ These were in the first design. They are **not in the code**: no route exists, s
 
 | Planned | Was in the first design as | Status |
 |---|---|---|
-| Bulk import and the approval of a whole batch | `/bulk-uploads/{id}/import`, `/bulk-uploads/{id}/approve` (section 2.5 of the first design) | *(planned)*, US-13 and US-14. The template, the upload and the preview are built (section 2.8). |
+| The approval of a whole batch | `/bulk-uploads/{id}/approve` (section 2.5 of the first design) | *(planned)*, US-14. The template, the upload, the preview, the import and sending the drafts are built (section 2.8). |
 | Signing keys list and key rotation | `GET /signing-keys`, `POST /signing-keys/rotate` | *(planned)*. Not built. The key is changed by hand (runbook, section 6). |
 | Forgot password and reset | `POST /auth/password/forgot`, `/auth/password/reset` | *(planned)*. Not built. A lost phone needs a new invitation. |
 | Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |

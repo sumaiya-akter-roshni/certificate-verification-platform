@@ -2,6 +2,7 @@ using CertVerify.Api.Auth;
 using CertVerify.Api.Setup;
 using CertVerify.Application.BulkUploads;
 using System.Globalization;
+using System.Text;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Users;
 using Microsoft.AspNetCore.Http.Features;
@@ -17,6 +18,9 @@ internal static class BulkUploadEndpoints
     private static readonly TimeSpan BodyTime = TimeSpan.FromMinutes(1);
 
     public sealed record PageQuery(int? Page, int? PageSize);
+
+    /// <summary>How many drafts the sending of a whole upload sent for approval.</summary>
+    public sealed record SubmittedResponse(int Submitted);
 
     public static IEndpointRouteBuilder MapBulkUploadEndpoints(this IEndpointRouteBuilder app)
     {
@@ -36,6 +40,15 @@ internal static class BulkUploadEndpoints
             .WithSummary("Issuer: the reason for each wrong cell, by row").Produces<PagedResult<RowError>>().MayAnswer(404);
         group.MapGet("/{id:guid}/rows", RowsAsync).RequireAuthorization(StaffRoles.Issuer)
             .WithSummary("Issuer: the rows that can become drafts, by row").Produces<PagedResult<PreviewRow>>().MayAnswer(404);
+        group.MapGet("/{id:guid}/errors.csv", ErrorReportAsync).RequireAuthorization(StaffRoles.Issuer)
+            .WithSummary("Issuer: the error report, every reason by row, as a CSV file for Excel")
+            .Produces(StatusCodes.Status200OK, contentType: "text/csv").MayAnswer(404);
+        group.MapPost("/{id:guid}/import", ImportAsync).RequireAuthorization(StaffRoles.Issuer)
+            .WithSummary("Issuer who uploaded the file: make drafts of its valid rows, in the background. Ask for the upload to follow it")
+            .Produces<BulkUploadSummary>(StatusCodes.Status202Accepted).MayAnswer(403, 404, 409);
+        group.MapPost("/{id:guid}/submit", SubmitAsync).RequireAuthorization(StaffRoles.Issuer)
+            .WithSummary("Issuer who uploaded the file: send every draft of the finished import for approval")
+            .Produces<SubmittedResponse>().MayAnswer(403, 404, 409);
 
         return app;
     }
@@ -153,5 +166,61 @@ internal static class BulkUploadEndpoints
     {
         var (page, size) = PagedResult<PreviewRow>.Clamp(query.Page, query.PageSize);
         return await reader.ListRowsAsync(id, page, size, ct) is { } rows ? TypedResults.Ok(rows) : ApiProblems.NotFound(NotFound);
+    }
+
+    private static async Task<IResult> ImportAsync(Guid id, StartImportHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.Status == UploadActionStatus.Done
+            ? TypedResults.Accepted($"/api/v1/bulk-uploads/{id}", result.Upload)
+            : Refused(result.Status, result.Message);
+    }
+
+    private static async Task<IResult> SubmitAsync(Guid id, SubmitUploadHandler handler, CancellationToken ct)
+    {
+        var result = await handler.HandleAsync(id, ct);
+        return result.Status == UploadActionStatus.Done ? TypedResults.Ok(new SubmittedResponse(result.Submitted)) : Refused(result.Status, result.Message);
+    }
+
+    private static IResult Refused(UploadActionStatus status, string? message) => status switch
+    {
+        UploadActionStatus.NotFound => ApiProblems.NotFound(NotFound),
+        UploadActionStatus.NotUploader => ApiProblems.NotCreator(message!),
+        _ => ApiProblems.InvalidStatus(message!),
+    };
+
+    /// <summary>
+    /// The reasons of the preview and of the import, as Excel opens them: UTF-8 with its mark, so Bangla shows, and
+    /// every text cell through <see cref="CsvCell"/>, so none runs as a formula.
+    /// </summary>
+    private static async Task<IResult> ErrorReportAsync(Guid id, IBulkUploadReader reader, HttpContext http, CancellationToken ct)
+    {
+        if (await reader.FindAsync(id, ct) is not { } upload)
+        {
+            return ApiProblems.NotFound(NotFound);
+        }
+
+        http.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Stream(
+            async body =>
+            {
+                await using var writer = new StreamWriter(body, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), leaveOpen: true) { NewLine = "\r\n" };
+                await writer.WriteLineAsync("Row,Column,Reason".AsMemory(), ct);
+                await foreach (var error in reader.AllErrorsAsync(id, ct))
+                {
+                    var line = string.Create(CultureInfo.InvariantCulture, $"{error.RowNumber},{CsvCell.Text(error.Column)},{CsvCell.Text(error.Message)}");
+                    await writer.WriteLineAsync(line.AsMemory(), ct);
+                }
+            },
+            "text/csv; charset=utf-8",
+            ReportName(upload.FileName));
+    }
+
+    /// <summary>The name of the upload without its extension, and only letters a file name may have on Windows.</summary>
+    private static string ReportName(string fileName)
+    {
+        var name = Path.GetFileNameWithoutExtension(fileName.Replace('\\', '/'));
+        var safe = new string(name.Select(c => char.IsControl(c) || "\\/:*?\"<>|".Contains(c, StringComparison.Ordinal) ? '_' : c).ToArray()).Trim();
+        return (safe.Length == 0 ? "upload" : safe) + "-errors.csv";
     }
 }
