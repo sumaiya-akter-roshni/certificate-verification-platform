@@ -9,12 +9,12 @@
 
 | File | What it is |
 |---|---|
-| `postman/CertVerify.postman_collection.json` | 85 requests in 10 folders, each with its own tests |
+| `postman/CertVerify.postman_collection.json` | 88 requests in 10 folders, each with its own tests |
 | `postman/CertVerify.postman_environment.json` | The address, the accounts, and empty places for the passwords and 2FA keys |
 
-**Last run on this code:** 97 requests sent (the 85, plus the automatic logins and the repeated looks at an import and a batch approval) and 158 checks, 0 failures.
+**Last run on this code:** 100 requests sent (the 88, plus the automatic logins and the repeated looks at an import and a batch approval) and 165 checks, 0 failures.
 
-The collection covers every endpoint of the API under `/api` and `/.well-known` (54 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
+The collection covers every endpoint of the API under `/api` and `/.well-known` (56 endpoints in total; the list is in [05_API_Design.md](05_API_Design.md)).
 
 | Folder | What it shows |
 |---|---|

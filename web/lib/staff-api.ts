@@ -324,6 +324,28 @@ export const addInstitution = (fields: { eiin: string; name: string; district: s
 export const setInstitutionActive = (id: string, isActive: boolean) =>
   call(`/institutions/${encodeURIComponent(id)}`, json("PATCH", { isActive }), nothing);
 
+export type SigningKeyStatus = "Active" | "Retired" | "Compromised";
+
+/** `isTrusted: false`: this server would show every certificate of the key as Tampered. */
+export interface SigningKey {
+  kid: string;
+  algorithm: string;
+  status: SigningKeyStatus;
+  createdAt: string;
+  retiredAt: string | null;
+  certificatesSigned: number;
+  isTrusted: boolean;
+}
+
+/** `serverKey.status` is null while the key this server holds is not in the list yet. */
+export interface SigningKeys {
+  keys: SigningKey[];
+  serverKey: { kid: string; fingerprint: string; status: SigningKeyStatus | null };
+}
+
+export const listSigningKeys = () => read<SigningKeys>("/signing-keys");
+export const rotateSigningKey = (kid: string) => call("/signing-keys/rotate", json("POST", { kid }), async (r) => (await r.json()) as SigningKeys);
+
 export const listStaff = (page: number) => read<PagedList<StaffMember>>(`/users?page=${page}&pageSize=${PAGE_SIZE}`);
 export const inviteStaff = (fields: { fullName: string; email: string; roles: string[] }) =>
   call("/users", json("POST", fields), async (r) => (await r.json()) as Invite);

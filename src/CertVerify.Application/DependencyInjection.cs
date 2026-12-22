@@ -7,6 +7,7 @@ using CertVerify.Application.Dashboard;
 using CertVerify.Application.Ledger;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
+using CertVerify.Application.Signing;
 using CertVerify.Application.Users;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ManageMasterDataHandler>();
         services.AddScoped<CheckLedgerHandler>();
         services.AddScoped<PublishDailyRootsHandler>();
+        services.AddScoped<RotateSigningKeyHandler>();
         services.AddScoped<ExportAuditLogHandler>();
         services.AddScoped<BulkRowChecks>();
         services.AddScoped<UploadFileHandler>();

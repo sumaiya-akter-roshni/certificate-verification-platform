@@ -6072,6 +6072,206 @@
               "body": "{\n  \"id\": \"3f0b7c52-6f0e-4f0a-9b1f-6a4f2f1c9d10\",\n  \"fullName\": \"Postman Person\",\n  \"email\": \"postman@certverify.test\",\n  \"roles\": [\n    \"Auditor\"\n  ],\n  \"state\": \"Off\",\n  \"createdAt\": \"2026-12-22T04:10:00+00:00\",\n  \"lastLoginAt\": null\n}"
             }
           ]
+        },
+        {
+          "name": "List the signing keys",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('This server\\'s key is the active key', () => pm.expect(body.serverKey.status).to.eql('Active'));",
+                  "pm.test('Every key says whether this server trusts it', () => body.keys.forEach(k => pm.expect(k.isTrusted).to.be.a('boolean')));",
+                  "pm.test('No private part is sent', () => pm.expect(pm.response.text()).not.to.include('PRIVATE'));",
+                  "pm.environment.set('serverKid', body.serverKey.kid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signing-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signing-keys"
+              ]
+            },
+            "description": "Every key of the Board, newest first, and the key this server holds (`serverKey`). `isTrusted: false` means its certificates would show Tampered. The private key is never shown.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/signing-keys",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "signing-keys"
+                  ]
+                },
+                "description": "Every key of the Board, newest first, and the key this server holds (`serverKey`). `isTrusted: false` means its certificates would show Tampered. The private key is never shown.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"keys\": [\n    {\n      \"kid\": \"deb-2026-01\",\n      \"algorithm\": \"ES256\",\n      \"status\": \"Active\",\n      \"createdAt\": \"2026-01-01T00:00:00+00:00\",\n      \"retiredAt\": null,\n      \"certificatesSigned\": 21400,\n      \"isTrusted\": true\n    }\n  ],\n  \"serverKey\": {\n    \"kid\": \"deb-2026-01\",\n    \"fingerprint\": \"3f1c\\u2026\",\n    \"status\": \"Active\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rotate in the key that is active already",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('The key is active already', () => pm.expect(pm.response.json().type).to.include('already-active'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signing-keys/rotate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signing-keys",
+                "rotate"
+              ]
+            },
+            "description": "A rotation makes the key this server holds the active key; type its key ID again. Here it is active already, so the API refuses. After a real key change (docs/RUNBOOK.md section 6) the answer is 200 with the new list.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kid\": \"{{serverKid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/signing-keys/rotate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "signing-keys",
+                    "rotate"
+                  ]
+                },
+                "description": "A rotation makes the key this server holds the active key; type its key ID again. Here it is active already, so the API refuses. After a real key change (docs/RUNBOOK.md section 6) the answer is 200 with the new list.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{adminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kid\": \"{{serverKid}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"type\": \"https://verify.example/errors/already-active\",\n  \"title\": \"Key deb-2026-01 is the active key already.\",\n  \"status\": 409\n}"
+            }
+          ]
         }
       ]
     },
@@ -7254,6 +7454,47 @@
                 {
                   "key": "token",
                   "value": "{{approverToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Wrong role lists the signing keys",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signing-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signing-keys"
+              ]
+            },
+            "description": "Only a Super Admin sees the keys.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditorToken}}",
                   "type": "string"
                 }
               ]

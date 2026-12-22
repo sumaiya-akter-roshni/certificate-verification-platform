@@ -8,6 +8,7 @@ using CertVerify.Api.Ledger;
 using CertVerify.Api.Mapping;
 using CertVerify.Api.MasterData;
 using CertVerify.Api.PublicVerify;
+using CertVerify.Api.Signing;
 using CertVerify.Api.Users;
 using CertVerify.Application;
 using CertVerify.Application.BulkUploads;
@@ -96,6 +97,7 @@ app.MapLedgerEndpoints();
 app.MapAuditLogEndpoints();
 app.MapDashboardEndpoints();
 app.MapUserEndpoints();
+app.MapSigningKeyEndpoints();
 app.MapPublicVerifyEndpoints();
 
 if (app.Environment.IsDevelopment())

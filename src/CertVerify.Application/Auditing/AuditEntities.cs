@@ -9,5 +9,6 @@ public static class AuditEntities
     public const string Exam = "Exam";
     public const string Institution = "Institution";
     public const string Ledger = "Ledger";
+    public const string SigningKey = "SigningKey";
     public const string User = "User";
 }

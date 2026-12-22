@@ -96,7 +96,7 @@ Treat this as a possible attack, not as a program error.
 ## 6. The signing key may be in the wrong hands
 
 1. Stop staff work, as in section 5, step 2.
-2. Tell the developers. Changing the key is not built yet ([US-25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)), so they must do it by hand.
+2. Change the key ([US-25](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/25)): make a new P-256 key, put it in the host's settings (`Signing:PrivateKeyPem`, and a new `Signing:Kid` such as `deb-2027-01`), name the old key's fingerprint as below, and start the API again. From then on approvals fail, until a Super Admin opens **Signing keys** in the staff pages, presses **Rotate key…** and types the new key ID. Then the old key becomes `Retired` and the audit log says who rotated. The API refuses while it does not trust the old key, so no certificate turns Tampered by mistake.
 3. Decide with the Board before the old key is marked `Compromised` in the table `SigningKeys`: from that moment **every** certificate signed with it shows **Tampered**. A key marked `Retired` signs nothing new, and its old certificates stay Authentic while its fingerprint is in the settings. Take the fingerprint of a stolen key out of the settings too.
 
 **After a key change,** the API trusts only the new key by itself. Name each older key of the Board by its fingerprint, or its certificates show Tampered. Make the fingerprint from your own copy of the key, never from the database:

@@ -35,5 +35,5 @@ internal sealed class TrustedKeys(LocalSigningKey localKey, IOptions<SigningOpti
     }
 
     /// <summary>SHA-256 of the public key (DER, SubjectPublicKeyInfo), as openssl shows it.</summary>
-    private static string Fingerprint(ECDsa key) => Convert.ToHexStringLower(SHA256.HashData(key.ExportSubjectPublicKeyInfo()));
+    internal static string Fingerprint(ECDsa key) => Convert.ToHexStringLower(SHA256.HashData(key.ExportSubjectPublicKeyInfo()));
 }
