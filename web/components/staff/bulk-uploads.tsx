@@ -10,7 +10,6 @@ import {
 } from "@/lib/staff-api";
 import { useDownload } from "@/lib/use-download";
 import { useLoad } from "@/lib/use-load";
-import { invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
 import { Pager, readPage } from "./pager";
@@ -20,6 +19,8 @@ const PAGE = "/staff/bulk-uploads/";
 const NUMBERS = new Set(["Row", "Rows", "Valid", "With problems", "GPA"]);
 const CHOOSE = "Choose an .xlsx or .csv file.";
 const TOO_LARGE = "The file is larger than 10 MB. Split it into smaller files.";
+/** An address with a page past the end of its list. */
+const NOTHING_HERE = "There is nothing on this page.";
 
 const STATUS_NAMES: Record<BulkUploadStatus, string> = {
   Validating: "Being checked",
@@ -68,15 +69,31 @@ function UploadDesk() {
 function UploadForm() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const isSending = useRef(false);
+  const isShown = useRef(true);
   const [file, setFile] = useState<File>();
-  const [error, setError] = useState<string>();
+  // A new object for each refusal, so the same message twice moves the focus again.
+  const [error, setError] = useState<{ text: string }>();
   const [isBusy, setBusy] = useState(false);
   const [isOver, setOver] = useState(false);
 
-  const choose = (chosen: File | undefined) => {
-    setFile(chosen);
-    setError(undefined);
-  };
+  useEffect(() => {
+    isShown.current = true;
+    // A file dropped beside the drop zone would make the browser leave the page to open it.
+    const keepPage = (event: globalThis.DragEvent) => {
+      if (!event.defaultPrevented && event.dataTransfer?.types.includes("Files")) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "none";
+      }
+    };
+    window.addEventListener("dragover", keepPage);
+    window.addEventListener("drop", keepPage);
+    return () => {
+      isShown.current = false;
+      window.removeEventListener("dragover", keepPage);
+      window.removeEventListener("drop", keepPage);
+    };
+  }, []);
 
   // After the state is drawn: while the file is sent, the field is disabled and cannot take the focus.
   useEffect(() => {
@@ -85,35 +102,51 @@ function UploadForm() {
     }
   }, [error]);
 
-  const refuse = (message: string) => setError(message);
+  const choose = (chosen: File | undefined) => {
+    setFile(chosen);
+    setError(undefined);
+  };
+  const refuse = (text: string) => setError({ text });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // A second press before the busy button is drawn, Enter twice for example, must not send the file again.
+    if (isSending.current) {
+      return;
+    }
     if (!file || !fileKind(file.name)) {
       return refuse(CHOOSE);
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       return refuse(TOO_LARGE);
     }
+    isSending.current = true;
     setBusy(true);
     const sent = await uploadFile(file);
-    setBusy(false);
-    if (sent.ok) {
-      router.push(`${PAGE}?id=${encodeURIComponent(sent.value.id)}`);
-    } else {
-      refuse(sent.problem.errors.file?.join(" ") ?? sent.problem.message);
+    if (!isShown.current) {
+      return; // the Issuer went to another page meanwhile; the upload is in the list
     }
+    if (sent.ok) {
+      router.push(`${PAGE}?id=${encodeURIComponent(sent.value.id)}`); // stays busy until the upload's page opens
+      return;
+    }
+    isSending.current = false;
+    setBusy(false);
+    refuse(sent.problem.errors.file?.join(" ") ?? sent.problem.message);
   };
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
     setOver(false);
     const dropped = event.dataTransfer.files[0];
-    if (dropped) {
-      choose(dropped);
-      if (input.current) {
-        input.current.files = event.dataTransfer.files; // so the field shows the dropped file, too
-      }
+    if (!dropped || isSending.current) {
+      return;
+    }
+    choose(dropped);
+    if (input.current) {
+      const one = new DataTransfer();
+      one.items.add(dropped);
+      input.current.files = one.files; // the field shows the dropped file, and only that one
     }
   };
 
@@ -122,37 +155,43 @@ function UploadForm() {
       <div
         onDragOver={(event) => {
           event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
           setOver(true);
         }}
-        onDragLeave={() => setOver(false)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setOver(false); // not when the pointer only moves onto the text inside
+          }
+        }}
         onDrop={drop}
         className={`rounded-lg border-2 border-dashed p-5 text-center ${isOver ? "border-action bg-surface" : "border-line-strong"}`}
       >
-        <p className="mb-3 font-medium">Drop the file here, or choose it</p>
-        <label htmlFor="file" className="sr-only">File to check</label>
+        <label htmlFor="file" className="mb-3 block font-medium">Drop the file here, or choose it</label>
         <input
           ref={input} id="file" name="file" type="file" accept=".xlsx,.csv" disabled={isBusy}
           onChange={(event) => choose(event.target.files?.[0])}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "file-error file-hint" : "file-hint"}
           className="mx-auto block max-w-full text-sm file:mr-3 file:rounded-md file:border file:border-line-strong file:bg-white file:px-3 file:py-2 file:text-ink"
-          {...invalid("file", error ? [error] : undefined)}
         />
-        <p className="mt-3 text-sm text-muted">{file ? <span>{file.name}</span> : "An .xlsx or .csv file of up to 10 MB and 10,000 rows."}</p>
+        <p id="file-hint" className="mt-3 text-sm break-all text-muted">{file ? <bdi>{file.name}</bdi> : "An .xlsx or .csv file of up to 10 MB and 10,000 rows."}</p>
       </div>
-      {error && <p id="file-error" className="mt-2 text-sm text-[#b42318]">{error}</p>}
+      {error && <p id="file-error" className="mt-2 text-sm text-[#b42318]">{error.text}</p>}
       <button type="submit" disabled={isBusy} className="button mt-4">{isBusy ? "Checking…" : "Check the file"}</button>
+      <p role="status" className="sr-only">{isBusy ? "Checking the file…" : ""}</p>
     </form>
   );
 }
 
 function UploadList({ list }: { list: PagedList<BulkUpload> }) {
   if (list.items.length === 0) {
-    return <p role="status" className="text-muted">No files uploaded yet.</p>;
+    return <p role="status" className="text-muted">{list.totalCount === 0 ? "No files uploaded yet." : NOTHING_HERE}</p>;
   }
   return (
     <Table label="Uploads" headings={["File", "Uploaded", "By", "Rows", "Valid", "With problems", "Status"]}>
       {list.items.map((upload) => (
         <tr key={upload.id} className="border-b border-line align-top hover:bg-paper">
-          <td className="px-3 py-2"><Link href={`${PAGE}?id=${encodeURIComponent(upload.id)}`} className="link break-all">{upload.fileName}</Link></td>
+          <td className="px-3 py-2"><Link href={`${PAGE}?id=${encodeURIComponent(upload.id)}`} className="link break-all"><bdi>{upload.fileName}</bdi></Link></td>
           <td className="px-3 py-2 whitespace-nowrap">{dhakaTime(upload.uploadedAt)}</td>
           <td className="px-3 py-2">{upload.uploadedBy ?? "No account"}</td>
           <td className="px-3 py-2 text-right">{formatNumber(upload.totalRows)}</td>
@@ -184,7 +223,7 @@ function OneUpload({ id }: { id: string }) {
   return (
     <>
       <Link href={PAGE} className="link">All uploads</Link>
-      <h1 className="mt-2 text-4xl break-all">{upload.fileName}</h1>
+      <h1 className="mt-2 text-4xl break-all"><bdi>{upload.fileName}</bdi></h1>
       <p className="mt-1 mb-5 text-muted">
         Uploaded by {upload.uploadedBy ?? "an account that was removed"} on {dhakaTime(upload.uploadedAt)}
         {" · "}<span className="font-medium text-ink">{STATUS_NAMES[upload.status] ?? upload.status}</span>
@@ -197,9 +236,9 @@ function OneUpload({ id }: { id: string }) {
       </dl>
 
       {upload.invalidRows === 0 ? (
-        <Message kind="success">No problems: every row can become a draft.</Message>
+        upload.totalRows > 0 && <Message kind="success">No problems: every row can become a draft.</Message>
       ) : (
-        <nav aria-label="Show" className="mb-4 flex flex-wrap gap-1">
+        <nav aria-label="Rows to show" className="mb-4 flex flex-wrap gap-1">
           {([["problems", `Rows with problems (${formatNumber(upload.invalidRows)})`], ["rows", `Valid rows (${formatNumber(upload.validRows)})`]] as const).map(([target, label]) => (
             <Link
               key={target} href={link(target)} aria-current={target === show ? "page" : undefined}
@@ -222,15 +261,19 @@ function Problems({ id, page, pageLink }: { id: string; page: number; pageLink: 
   }
   return (
     <>
-      <Table label="Problems" headings={["Row", "Column", "Problem"]}>
-        {data.items.map((mistake: RowProblem, index) => (
-          <tr key={`${mistake.rowNumber}-${index}`} className="border-b border-line align-top hover:bg-paper">
-            <td className="px-3 py-2 text-right">{mistake.rowNumber}</td>
-            <td className="px-3 py-2">{mistake.column}</td>
-            <td className="px-3 py-2">{mistake.message}</td>
-          </tr>
-        ))}
-      </Table>
+      {data.items.length === 0 ? (
+        <p role="status" className="text-muted">{NOTHING_HERE}</p>
+      ) : (
+        <Table label="Problems" headings={["Row", "Column", "Problem"]}>
+          {data.items.map((mistake: RowProblem, index) => (
+            <tr key={`${mistake.rowNumber}-${mistake.column}-${index}`} className="border-b border-line align-top hover:bg-paper">
+              <td className="px-3 py-2 text-right">{mistake.rowNumber}</td>
+              <td className="px-3 py-2">{mistake.column}</td>
+              <td className="max-w-xl px-3 py-2 break-words">{mistake.message}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
       <Pager list={data} pageLink={pageLink} />
     </>
   );
@@ -241,8 +284,16 @@ function Rows({ id, page, pageLink }: { id: string; page: number; pageLink: (pag
   if (!data) {
     return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />;
   }
-  if (data.items.length === 0) {
+  if (data.totalCount === 0) {
     return <p role="status" className="text-muted">No row can become a draft yet.</p>;
+  }
+  if (data.items.length === 0) {
+    return (
+      <>
+        <p role="status" className="text-muted">{NOTHING_HERE}</p>
+        <Pager list={data} pageLink={pageLink} />
+      </>
+    );
   }
   return (
     <>

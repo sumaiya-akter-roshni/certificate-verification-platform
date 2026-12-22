@@ -241,7 +241,8 @@ export const getAuditCsv = (filters: URLSearchParams) => call(`/audit-logs.csv?$
 export const getUploadTemplate = () => call("/bulk-uploads/template", {}, (r) => r.blob());
 /**
  * The file is the whole body. Its type comes from its name, because Windows calls a .csv file an Excel file.
- * Sent as bytes read first (10 MB at most), so a renewed session can send the same body again.
+ * It is read into memory first (10 MB at most): a file that was moved or changed after it was chosen fails here,
+ * with a message, and not as a network error. (Playwright's WebKit also shows a test only such a body.)
  */
 export async function uploadFile(file: File): Promise<Result<BulkUpload>> {
   let body: ArrayBuffer;
