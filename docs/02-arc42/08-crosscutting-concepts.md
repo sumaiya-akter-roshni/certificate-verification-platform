@@ -117,7 +117,7 @@ a real SQL Server in Docker (Testcontainers). Browser tests (Playwright, in Chro
 public pages with made-up API answers. CI fails when less than 80 % of the lines are tested. There are
 no load tests yet.
 Results on 22 December 2026, with US-25: 625 .NET tests passed (Domain 28, Verification 17, Application 103,
-Infrastructure 86, Api 378, test data tool 13), 122 browser tests passed in Chromium (CI runs them in Firefox and WebKit too),
+Infrastructure 86, Api 378, test data tool 13), 122 browser tests passed in each of Chromium, Firefox and WebKit,
 and the Postman collection (100 requests sent, 165 assertions) had 0 failures. Before US-25, 92.3 % of the lines were tested.
 Source: `tests/`, `web/tests/`, `.github/workflows/checks.yml`.
 

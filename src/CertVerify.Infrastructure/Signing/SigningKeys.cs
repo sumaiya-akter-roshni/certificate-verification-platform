@@ -31,7 +31,8 @@ internal sealed class SigningKeys(CertVerifyDbContext db, LocalSigningKey localK
         return new SigningKeyList(keys, ServerKey, rows.FirstOrDefault(r => r.Kid == localKey.Kid)?.Status);
     }
 
-    // HOLDLOCK as well: a second rotation, or a server that registers its key as it starts, waits for this one.
+    // HOLDLOCK as well: a second rotation waits for this one, then finds its key active. The registration at start-up
+    // does not take this lock; it runs before this server takes requests, and the host runs one server.
     public async Task<IReadOnlyList<SigningKey>> FindForRotationAsync(CancellationToken cancellationToken = default) =>
         await db.SigningKeys.FromSql($"SELECT * FROM SigningKeys WITH (UPDLOCK, HOLDLOCK)").ToListAsync(cancellationToken);
 

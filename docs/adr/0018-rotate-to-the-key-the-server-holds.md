@@ -29,5 +29,5 @@ So the API cannot make a key. It can only change which key in the `SigningKeys` 
 - Good: no private key passes through the API or the database. Old certificates keep verifying, and a rotation cannot break them by mistake.
 - Good: the page `/staff/signing-keys/` shows a warning while the server's key is not active, so a key change half done is seen.
 - Bad: a rotation needs a restart with new settings first; between the restart and the rotation, approvals fail.
-- Bad: with more than one API instance, each must hold the same key; the host runs one ([ADR-0011](0011-host-demo-on-monsterasp.md)).
+- Bad: with more than one API instance, each must hold the same key, and an instance that still holds the old key fails every approval until it gets the new one. The registration at start-up does not take the rotation's lock, so two instances starting during a rotation could collide on the unique indexes (the start-up then tries again). The host runs one instance ([ADR-0011](0011-host-demo-on-monsterasp.md)).
 - Bad: keys still have no validity period, and a compromised key still makes all its certificates Tampered (R-07).

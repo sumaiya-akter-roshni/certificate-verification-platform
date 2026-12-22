@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatDate, formatNumber } from "@/lib/format";
 import type { Problem } from "@/lib/problem";
 import { listSigningKeys, rotateSigningKey, type SigningKeys as KeyList } from "@/lib/staff-api";
@@ -14,25 +14,29 @@ const HEADINGS = ["Key ID", "Algorithm", "Status", "Created", "Retired", "Certif
 /** US-25: the Board's signing keys, and the rotation to the key this server holds (wireframe A11). */
 export function SigningKeys() {
   const { data, problem, reload } = useLoad("signing-keys", listSigningKeys);
+  // The answer of a rotation is the whole new list, so it replaces what was loaded.
   const [rotated, setRotated] = useState<KeyList>();
   const [result, setResult] = useState("");
+  const page = useRef<HTMLElement>(null);
   const keys = rotated ?? data;
 
   const onRotated = (list: KeyList, old: string | undefined) => {
     setRotated(list);
     setResult(`${list.serverKey.kid} is now the active key. New certificates are signed with it${old ? `; the certificates of ${old} stay valid` : ""}.`);
-    reload();
+    // The form and its button are gone, so focus stays on the page instead of falling to its top.
+    page.current?.focus();
   };
 
   return (
-    <>
-      <h1 className="text-4xl">Signing keys</h1>
+    <section ref={page} tabIndex={-1} aria-labelledby="signing-keys" className="outline-none">
+      <h1 id="signing-keys" className="text-4xl">Signing keys</h1>
       <p className="mt-1 mb-4 max-w-3xl text-muted">
         Every new certificate is signed with the active key. A retired key signs nothing new, and its certificates stay valid while
         this server trusts it. The private key is never stored here and cannot be shown or downloaded.
       </p>
 
-      {result && <Message kind="success">{result}</Message>}
+      <p role="status" className="sr-only">{result}</p>
+      {result && <Message kind="success" isLive={false}>{result}</Message>}
       {problem && !keys && <LoadProblem problem={problem} onRetry={reload} />}
       {!keys && !problem && <Loading />}
       {keys && (
@@ -67,7 +71,7 @@ export function SigningKeys() {
           )}
         </>
       )}
-    </>
+    </section>
   );
 }
 
@@ -94,6 +98,14 @@ function Rotate({ kid, old, onRotated }: { kid: string; old: string | undefined;
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const opener = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const isSending = useRef(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      field.current?.focus();
+    }
+  }, [isOpen]);
 
   const close = () => {
     setIsOpen(false);
@@ -103,18 +115,23 @@ function Rotate({ kid, old, onRotated }: { kid: string; old: string | undefined;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isBusy) {
+    // A ref, not the state: two quick presses of Enter come before the next render.
+    if (isSending.current) {
       return;
     }
+    isSending.current = true;
     setIsBusy(true);
     setProblem(undefined);
     const result = await rotateSigningKey(String(new FormData(event.currentTarget).get("kid") ?? ""));
+    isSending.current = false;
     setIsBusy(false);
     if (result.ok) {
       setIsOpen(false);
       onRotated(result.value, old);
     } else {
       setProblem(result.problem);
+      // The disabled button lost focus; the field is where the next try starts.
+      field.current?.focus();
     }
   };
 
@@ -135,7 +152,7 @@ function Rotate({ kid, old, onRotated }: { kid: string; old: string | undefined;
           </p>
           {problem && !errors && <Message kind="error">{problem.message}</Message>}
           <Field id={`${id}-kid`} label="Type the key ID of the new key" errors={errors}>
-            <input id={`${id}-kid`} name="kid" maxLength={50} autoComplete="off" spellCheck={false} placeholder={kid} className="field" {...invalid(`${id}-kid`, errors)} />
+            <input ref={field} id={`${id}-kid`} name="kid" maxLength={50} autoComplete="off" spellCheck={false} className="field" {...invalid(`${id}-kid`, errors)} />
           </Field>
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={close} disabled={isBusy} className="button-outline">Cancel</button>

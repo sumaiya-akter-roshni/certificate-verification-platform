@@ -9,7 +9,7 @@ issue** (FR-06 = US-06 = issue #6). FR-28 and later have no user story. The SRS 
 column. A test path means that the test exists and covers the row.
 
 Test results with US-25: 625 .NET tests passed (Domain 28, Verification 17, Application 103,
-Infrastructure 86, Api 378, test data tool 13), 122 browser tests passed in Chromium (CI runs Firefox and WebKit too), and the Postman collection
+Infrastructure 86, Api 378, test data tool 13), 122 browser tests passed (each in Chromium, Firefox, WebKit), and the Postman collection
 (100 requests sent, 165 assertions) had 0 failures. FR-25 was traced on that code.
 
 **Status legend:** `Implemented` (code exists and does what the requirement says) ·
