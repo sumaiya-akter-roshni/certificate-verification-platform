@@ -347,6 +347,39 @@ public class UploadFileReaderTests
         Assert.True(allocated < SmallAllocation, $"{allocated:N0} bytes");
     }
 
+    /// <summary>A &lt; inside a comment or a CDATA section does not end it, so it cannot hide a long text from the check.</summary>
+    [Theory]
+    [InlineData("comment")]
+    [InlineData("cdata")]
+    public void A_long_comment_or_cdata_section_is_refused_even_with_brackets_inside(string where)
+    {
+        var inside = string.Concat(Enumerable.Repeat("x<y ", 20_000));
+        var content = ChangePart(
+            Workbook(book =>
+            {
+                var sheet = book.AddWorksheet("Students");
+                sheet.Cell("A1").Value = "StudentName";
+                sheet.Cell("A2").Value = "Rahim";
+                sheet.Cell("A2").ShareString = false;
+            }),
+            "xl/worksheets/sheet1.xml",
+            xml => where == "comment"
+                ? xml.Insert(xml.IndexOf("?>", StringComparison.Ordinal) + 2, $"<!--{inside}-->")
+                : xml.Replace(">Rahim<", $"><![CDATA[{inside}]]><", StringComparison.Ordinal));
+
+        Assert.Equal(SheetProblem.CellTooLong, _reader.Read(new MemoryStream(content), UploadFileKind.Xlsx, 10).Problem);
+    }
+
+    /// <summary>In ISO-2022-JP the byte of &lt; can stand inside a Japanese letter, so only UTF-8 is taken.</summary>
+    [Fact]
+    public void A_workbook_part_that_names_another_encoding_is_refused()
+    {
+        var workbook = Workbook(book => book.AddWorksheet("Students").Cell("A1").Value = "StudentName");
+        var content = ChangePart(workbook, "xl/worksheets/sheet1.xml", xml => xml.Replace("utf-8", "iso-2022-jp", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal(SheetProblem.Unreadable, _reader.Read(new MemoryStream(content), UploadFileKind.Xlsx, 10).Problem);
+    }
+
     /// <summary>Excel writes the parts of a workbook in UTF-8; the check before reading counts bytes, so it refuses any other.</summary>
     [Fact]
     public void A_workbook_part_written_in_utf16_is_refused()
