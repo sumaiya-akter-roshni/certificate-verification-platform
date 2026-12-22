@@ -27,13 +27,14 @@ internal sealed class ImportQueue : IImportQueue
 /// It looks for work when it starts, so an import that a restart stopped goes on, and when <see cref="ImportQueue"/>
 /// wakes it.
 /// </summary>
-internal sealed class BulkImportWorker(IServiceScopeFactory scopes, ImportQueue queue, TimeProvider clock, ILogger<BulkImportWorker> logger)
+internal sealed class BulkImportWorker(
+    IServiceScopeFactory scopes, ImportQueue queue, ImportSettings settings, TimeProvider clock, ILogger<BulkImportWorker> logger)
     : BackgroundService
 {
     /// <summary>A batch that fails this many times in a row stops the import, which the Issuer can start again.</summary>
     internal const int TriesBeforeFailed = 3;
 
-    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(10);
+    private TimeSpan RetryAfter => settings.RetryAfter;
 
     private readonly Dictionary<Guid, int> _failures = [];
 
@@ -89,7 +90,8 @@ internal sealed class BulkImportWorker(IServiceScopeFactory scopes, ImportQueue 
             }
             while (more);
 
-            logger.LogInformation("Upload {UploadId} is imported.", id);
+            // Also when there was nothing to do: another server finished the upload, or it is no longer being imported.
+            logger.LogInformation("Upload {UploadId} has no rows left to import.", id);
             return true;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
