@@ -15,12 +15,14 @@ public class LedgerAndKeyRulesTests(DatabaseFixture database)
     [InlineData("LedgerEntries", "CreatedAt = SYSDATETIMEOFFSET()")]
     [InlineData("LedgerChecks", "EntriesChecked = 9")]
     [InlineData("AuditLogs", "Action = 'X'")]
+    [InlineData("MerkleRoots", "EntryCount = 9")]
     public async Task R6_ledger_and_audit_rows_cannot_be_changed_or_deleted_not_even_by_the_owner(string table, string change)
     {
         await using var db = database.CreateContext();
         await TestData.AddLedgerEntryAsync(db);
         db.LedgerChecks.Add(new LedgerCheck { CheckedAt = DateTimeOffset.UtcNow });
         db.AuditLogs.Add(new AuditLog { Action = "Test", EntityType = "Test", OccurredAt = DateTimeOffset.UtcNow });
+        db.MerkleRoots.Add(new DailyMerkleRoot { Day = TestData.UniqueDay(), RootHash = new byte[32], FirstSequence = 1, LastSequence = 1, EntryCount = 1 });
         await db.SaveChangesAsync();
 
         await DbAssert.SqlFailsAsync(() => TestSqlServer.ExecuteAsync(database.OwnerConnectionString, $"UPDATE {table} SET {change}"), DbAssert.AppendOnly);

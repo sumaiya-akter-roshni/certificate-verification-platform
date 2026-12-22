@@ -589,11 +589,17 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
 
                     b.Property<byte[]>("RootHash")
                         .IsRequired()
-                        .HasColumnType("varbinary(max)");
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)");
 
                     b.HasKey("Day");
 
-                    b.ToTable("MerkleRoots", (string)null);
+                    b.ToTable("MerkleRoots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MerkleRoots_Entries", "[EntryCount] > 0 AND [LastSequence] - [FirstSequence] + 1 = [EntryCount]");
+
+                            t.HasCheckConstraint("CK_MerkleRoots_RootHash", "DATALENGTH([RootHash]) = 32");
+                        });
                 });
 
             modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerCheck", b =>

@@ -448,7 +448,7 @@ The Approver's own certificates are left and counted (`skippedRows`), for anothe
 | Job | When | What it does |
 |---|---|---|
 | Ledger integrity check | Every night at **02:00 Bangladesh time** | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, looks for missing entries, and compares the chain with the last healthy check. The result is saved and shown on the dashboard. If anything does not match, it sends an email to every active Super Admin (if the mail server is set) and writes a critical log line. |
-| Merkle root *(planned)* | Every night, 02:30 | Builds a Merkle root of that day's ledger entries, saves it and publishes it on a public page. |
+| Daily Merkle roots | Right after a healthy ledger check | Builds the Merkle root of every finished day that has none yet, saves it and publishes it at `GET /api/v1/public/ledger/roots`. A broken ledger publishes nothing. The public page is *(planned)*. |
 | Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and the rows of uploads that were never imported. |
 | Bulk import | When an Issuer starts an import, and when the API starts | Makes drafts of the valid rows of each upload that is `Importing`, one batch at a time (`BulkImportWorker`, section 6.4). |
 | Batch approval | When an Approver approves a whole file, and when the API starts | Approves the waiting certificates of each upload with a running approval, one certificate a transaction (`BatchApprovalWorker`, section 6.4). Both workers share one loop, `UploadWorker`. |

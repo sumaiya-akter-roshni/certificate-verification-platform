@@ -17,6 +17,9 @@ internal static class TestData
 
     public static int Next() => Interlocked.Increment(ref _counter);
 
+    /// <summary>A day no other test uses, for the key of MerkleRoots.</summary>
+    public static DateOnly UniqueDay() => new DateOnly(2000, 1, 1).AddDays(Next());
+
     public static async Task<ApplicationUser> AddUserAsync(CertVerifyDbContext db)
     {
         var n = Next();

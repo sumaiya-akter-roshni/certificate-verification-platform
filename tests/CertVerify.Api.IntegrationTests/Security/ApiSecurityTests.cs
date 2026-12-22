@@ -36,6 +36,7 @@ public class ApiSecurityTests(ApiFactory api) : IClassFixture<ApiFactory>
         "POST /api/v1/auth/logout",
         "GET /api/v1/public/verify/{token}",
         "GET /api/v1/public/ledger/head",
+        "GET /api/v1/public/ledger/roots",
         "GET /api/v1/public/ledger/entries/{sequence:long}",
         "POST /api/v1/public/verify/number",
         "POST /api/v1/public/verify/search",

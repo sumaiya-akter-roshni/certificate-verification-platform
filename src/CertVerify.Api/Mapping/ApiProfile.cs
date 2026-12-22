@@ -55,6 +55,9 @@ internal sealed class ApiProfile : Profile
             .ForCtorParam(nameof(LedgerHeadResponse.Sequence), o => o.MapFrom(c => c.EntriesChecked))
             .ForCtorParam(nameof(LedgerHeadResponse.EntryHash), o => o.MapFrom(c => Convert.ToHexStringLower(c.LastEntryHash!)));
 
+        CreateMap<DailyMerkleRoot, DailyRootResponse>()
+            .ForCtorParam(nameof(DailyRootResponse.RootHash), o => o.MapFrom(r => Convert.ToHexStringLower(r.RootHash)));
+
         CreateMap<RecentVerification, RecentVerificationResponse>();
         CreateMap<IReadOnlyDictionary<CertificateStatus, int>, CertificateCounts>()
             .ForCtorParam(nameof(CertificateCounts.Draft), o => o.MapFrom(counts => counts.GetValueOrDefault(CertificateStatus.Draft)))

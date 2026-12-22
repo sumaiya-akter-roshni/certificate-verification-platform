@@ -19,7 +19,7 @@ The API publishes the last ledger number and its hash at a public address. A sch
 ### Daily Merkle root page ([US-26](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/26))
 - **Pros:** a verifier can check one certificate against the published value.
 - **Cons:** more code. Kept only in our own database, it has the same gap.
-- **Why not:** not first. It can be added on top later.
+- **Why not:** not first. It can be added on top later. *Added later in S14: the roots are published at `GET /api/v1/public/ledger/roots`; the nightly copy of this decision still protects them.*
 
 ### SQL Server's own digest storage
 - **Pros:** built in.

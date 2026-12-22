@@ -20,7 +20,7 @@ BulkUploads --< BulkUploadRows (>-- Exams, Institutions), BulkUploadRowErrors, B
 Alone: CertificateNumberCounters (last number per year), MerkleRoots
 ```
 
-No code writes `MerkleRoots` yet (the daily roots are not built), `Certificates.BulkUploadId` names the upload a draft was imported from. `BulkUploadRows`, `BulkUploadRowErrors` and the imported drafts in `Certificates` are written by SQL bulk copy, and the audit entries of an import batch by one `INSERT … SELECT FROM OPENJSON`, not by EF Core: their column names in `BulkUploadRepository` and `AuditLogWriter` must follow the model.
+`MerkleRoots` is append-only and written after a healthy ledger check (S14). `Certificates.BulkUploadId` names the upload a draft was imported from. `BulkUploadRows`, `BulkUploadRowErrors` and the imported drafts in `Certificates` are written by SQL bulk copy, and the audit entries of an import batch by one `INSERT … SELECT FROM OPENJSON`, not by EF Core: their column names in `BulkUploadRepository` and `AuditLogWriter` must follow the model.
 
 ## Rules inside the database
 
@@ -56,7 +56,8 @@ stolen write access can add a staff account (risk R-21 in [arc42 §11](../02-arc
 3. `20261221194306_UseTwoFactorCodesOnce`: adds `LastTwoFactorStep`, so an authenticator code works only once
 4. `20261221235345_KeepCheckedUploadRows`: adds `BulkUploadRows`, drops `BulkUploads.StoragePath` (US-12)
 5. `20261222004703_CountSkippedUploadRows`: adds `BulkUploads.SkippedRows` (US-13)
-6. `20261222013925_ApproveWholeBatches`: adds `BatchApprovals`, with a filtered unique index that allows one running approval per upload (US-14)
+6. `20261222015358_PublishDailyMerkleRoots`: makes `MerkleRoots` append-only, one root per finished day (S14)
+7. `20261222022015_ApproveWholeBatches`: adds `BatchApprovals`, with a filtered unique index that allows one running approval per upload (US-14)
 
 Start data (`Persistence/SeedData.cs`): 4 roles, 6 exams (SSC and HSC, 2024 to 2026), 4 sample institutes. A Super Admin
 can add exams and institutes in the staff pages, and close or reopen an institute.

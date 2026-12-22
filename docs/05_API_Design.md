@@ -342,6 +342,7 @@ These are on the public address and under `/api/v1/public`. They use the public 
 | POST | `/api/v1/public/verify/search` | `{ "examType": "SSC" or "HSC", "year": 2025, "rollNo": "…", "registrationNo": "…" }`. Every part is required. A wrong part gives the same `Invalid`, so the answer never says which part was wrong. |
 | POST | `/api/v1/public/verify/qr` | `{ "payload": "…", "channel": "web" or "mobile" }`. `payload` is the QR text: the whole link, or only the JWS after `#`. Up to 2048 characters. |
 | GET | `/api/v1/public/ledger/head` | The last entry of the last healthy check: `{ checkedAt, sequence, entryHash }`. Keep a copy: if it ever changes, the ledger was rewritten. `404` before the first check. |
+| GET | `/api/v1/public/ledger/roots` | The Merkle root of each finished day, newest first, 20 a page (`?page=`, `?pageSize=` up to 100): `{ items: [ { day, rootHash, firstSequence, lastSequence, entryCount } ], page, pageSize, totalCount }`. Today's entries get their root after the next night's check. The rule is in [document 02](02_Database_Design_ERD.md), section 3.6. |
 | GET | `/api/v1/public/ledger/entries/{sequence}` | The hash of one ledger entry: `{ sequence, entryHash }`. `404` if there is no such entry. |
 | GET | `/.well-known/certificate-keys` | The public keys of the Board as a JWK Set (`{ keys: [ { kid, kty, crv, use, alg, x, y } ] }`), so a QR can be checked without this API. Cached for one hour. |
 
@@ -509,7 +510,6 @@ These were in the first design. They are **not in the code**: no route exists, s
 | Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |
 | Short status for the mobile app | `GET /public/certificates/{no}/status` | *(planned)*. Not built. |
 | Verification receipt | `GET /public/verify/{token}/receipt.pdf` | *(planned)*. Not built. |
-| Published daily Merkle roots | `GET /public/ledger/roots` | *(planned)*. Not built. The ledger head and entry endpoints are built. |
 | Audit log filter by user id | `?userId=` | Not built. The filter is `user`, a name or email. |
 
 The admin address of Nginx allows request bodies of up to 11 MB (`client_max_body_size 11m`), for the bulk upload. The API allows 1 MB for every other request and raises the limit to 10 MB for the upload only.

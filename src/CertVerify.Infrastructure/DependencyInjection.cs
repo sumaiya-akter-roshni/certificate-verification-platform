@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ILedgerChecks, LedgerChecks>();
+        services.AddScoped<IMerkleRoots, MerkleRoots>();
         services.AddScoped<ILedgerAlert, LedgerAlertEmail>();
         services.AddScoped<IMasterDataReader, MasterDataReader>();
         services.AddScoped<IMasterDataRepository, MasterDataRepository>();

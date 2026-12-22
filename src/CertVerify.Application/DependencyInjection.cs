@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<ManageStaffHandler>();
         services.AddScoped<ManageMasterDataHandler>();
         services.AddScoped<CheckLedgerHandler>();
+        services.AddScoped<PublishDailyRootsHandler>();
         services.AddScoped<ExportAuditLogHandler>();
         services.AddScoped<BulkRowChecks>();
         services.AddScoped<UploadFileHandler>();

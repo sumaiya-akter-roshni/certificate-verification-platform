@@ -51,8 +51,9 @@ Approving one certificate ([`ApproveCertificateHandler`](../../src/CertVerify.Ap
 **Harder**
 - `ApprovedRows` is raised in the transaction of each certificate, so it always matches what was issued. `TotalRows` is counted at the start: it is higher when certificates are rejected meanwhile (the result says how many were left), and it grows when a certificate sent in the moment of the start is approved too, so `ApprovedRows` never passes it.
 - Two background services now run in the API, sharing one base class: a change to the loop affects both.
+- The worker approves one file after another: a second file waits until the first is finished. While a step keeps failing, the worker waits `BulkUploads:ApprovalRetrySeconds` (10 s) before it looks again, so an approval started in that time begins only then.
 
 **Risks**
-- 10,000 certificates take one transaction each. On a laptop, with SQL Server 2025 in Docker under x86 emulation, approving 10,000 took 195 s (about 20 ms a certificate). The shared host is not measured yet.
-- The API process used 358 MB at the peak of those 10,000 approvals (RSS on macOS, after a 10,000-row import in the same process). The host gives 256 MB, so this must be watched on the real site.
+- 10,000 certificates take one transaction each. On a laptop, with SQL Server 2025 in Docker under x86 emulation, approving 10,000 took 190 to 195 s in two runs (about 19 to 20 ms a certificate). The shared host is not measured yet.
+- The API process used 324 to 358 MB at the peak of those 10,000 approvals (RSS on macOS, after a 10,000-row import in the same process). The host gives 256 MB, so this must be watched on the real site.
 - A certificate that fails every time (for example through a bug in building its signed text) stops the run after 3 tries, and every new run stops at it again; it must then be approved or rejected by hand. No such certificate is known today: the foreign keys keep its exam and institute in place.

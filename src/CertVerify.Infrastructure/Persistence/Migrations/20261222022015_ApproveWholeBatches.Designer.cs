@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CertVerify.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(CertVerifyDbContext))]
-    [Migration("20261222013925_ApproveWholeBatches")]
+    [Migration("20261222022015_ApproveWholeBatches")]
     partial class ApproveWholeBatches
     {
         /// <inheritdoc />
@@ -592,11 +592,17 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
 
                     b.Property<byte[]>("RootHash")
                         .IsRequired()
-                        .HasColumnType("varbinary(max)");
+                        .HasMaxLength(32)
+                        .HasColumnType("varbinary(32)");
 
                     b.HasKey("Day");
 
-                    b.ToTable("MerkleRoots", (string)null);
+                    b.ToTable("MerkleRoots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MerkleRoots_Entries", "[EntryCount] > 0 AND [LastSequence] - [FirstSequence] + 1 = [EntryCount]");
+
+                            t.HasCheckConstraint("CK_MerkleRoots_RootHash", "DATALENGTH([RootHash]) = 32");
+                        });
                 });
 
             modelBuilder.Entity("CertVerify.Domain.Ledger.LedgerCheck", b =>
