@@ -85,6 +85,7 @@ random secrets to `deploy/.env`, which Git ignores.
 | `Email__RequireTls` | TLS for SMTP | No, on by default |
 | `Seed__AdminEmail`, `Seed__AdminPassword` | First Super Admin, created by `setup-database` or at start in development | For the first start |
 | `Seed__DemoPassword` | One demo account each for Issuer, Approver and Auditor | No; leave it empty on a real server |
+| `Seed__DemoCertificates` | `true`: `setup-database` adds 12 made-up certificates, signed with the server's key | No; only for a test site |
 | `AllowedHosts` | Host names the API answers to | Yes in production; the default is any host |
 | `AUTOMAPPER_LICENSE_KEY` | Licence of the AutoMapper library | No; without it a warning is logged |
 

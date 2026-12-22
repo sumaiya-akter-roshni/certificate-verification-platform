@@ -5,8 +5,9 @@ namespace CertVerify.Domain.Tests;
 /// <summary>3-tier rule: an endpoint (tier 1) asks the Application layer (tier 2), never the database code (tier 3).</summary>
 public class EndpointLayerTests
 {
-    // Only these start-up files connect the tiers: they register services, sign-in and the database set-up.
-    private static readonly string[] StartUp = ["Program.cs", "ApiAuthentication.cs", "DatabaseSetup.cs", "StaffSeeder.cs"];
+    // Only these start-up files connect the tiers: they register services, sign-in and the database set-up
+    // (setup-database, with its first accounts and made-up certificates for a test site).
+    private static readonly string[] StartUp = ["Program.cs", "ApiAuthentication.cs", "DatabaseSetup.cs", "StaffSeeder.cs", "DemoCertificates.cs"];
 
     [Fact]
     public void No_endpoint_uses_the_data_tier()

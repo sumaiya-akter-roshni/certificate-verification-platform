@@ -12,6 +12,10 @@ on:
         description: "First bring the tables up to date and create the first accounts (setup-database)"
         type: boolean
         default: false
+      demo-data:
+        description: "Also add made-up certificates for a test site (needs the secret SIGNING_PRIVATE_KEY_PEM and the variable SIGNING_KID: the site's own key)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,14 +49,19 @@ jobs:
           New-Item -ItemType Directory -Force publish/logs | Out-Null
 
       # As the database owner, from here: the API itself later signs in as a user that cannot change tables.
+      # The demo certificates are signed with the site's own key, so they verify on the site; without demo-data the
+      # step never sees that key.
       - name: Set up the database
-        if: inputs.setup-database
+        if: inputs.setup-database || inputs.demo-data
         working-directory: publish
         env:
           ConnectionStrings__CertVerify: ${{ secrets.DB_OWNER_CONNECTION_STRING }}
           Seed__AdminEmail: ${{ secrets.SEED_ADMIN_EMAIL }}
           Seed__AdminPassword: ${{ secrets.SEED_ADMIN_PASSWORD }}
           Seed__DemoPassword: ${{ secrets.SEED_DEMO_PASSWORD }}
+          Seed__DemoCertificates: ${{ inputs.demo-data }}
+          Signing__PrivateKeyPem: ${{ inputs.demo-data && secrets.SIGNING_PRIVATE_KEY_PEM || '' }}
+          Signing__Kid: ${{ inputs.demo-data && vars.SIGNING_KID || '' }}
         run: dotnet CertVerify.Api.dll setup-database
 
       - name: Install Web Deploy
