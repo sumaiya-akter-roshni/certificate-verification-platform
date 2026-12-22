@@ -159,8 +159,6 @@ internal sealed class BatchApprovalWorker(
     IServiceScopeFactory scopes, ApprovalQueue queue, BatchApprovalSettings settings, TimeProvider clock, ILogger<BatchApprovalWorker> logger)
     : UploadWorker(scopes, queue, settings.RetryAfter, clock, logger)
 {
-    private readonly TimeProvider _clock = clock;
-
     protected override string Job => "batch approval";
 
     protected override Task<IReadOnlyList<Guid>> WaitingAsync(IServiceProvider services, CancellationToken cancellationToken) =>
@@ -170,5 +168,5 @@ internal sealed class BatchApprovalWorker(
         services.GetRequiredService<BatchApprovalStepHandler>().HandleAsync(uploadId, cancellationToken);
 
     protected override Task MarkFailedAsync(IServiceProvider services, Guid uploadId, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IBatchApprovalRepository>().MarkFailedAsync(uploadId, _clock.GetUtcNow(), cancellationToken);
+        services.GetRequiredService<BatchApprovalStepHandler>().StopAsync(uploadId, BatchApprovalStepHandler.FailedTooOften, cancellationToken);
 }

@@ -29,9 +29,6 @@ public interface IBatchApprovalRepository
     /// </summary>
     Task<Guid?> NextWaitingAsync(BatchApproval approval, CancellationToken cancellationToken = default);
 
-    /// <summary>Stops the running "approve all" of the upload. What it approved stays approved.</summary>
-    Task MarkFailedAsync(Guid uploadId, DateTimeOffset now, CancellationToken cancellationToken = default);
-
     Task SaveAsync(CancellationToken cancellationToken = default);
 }
 

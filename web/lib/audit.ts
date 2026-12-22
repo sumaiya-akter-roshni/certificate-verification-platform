@@ -19,6 +19,7 @@ export const ACTIONS: Record<string, string> = {
   ImportCompleted: "Import of a file finished",
   ApproveBatch: "Approval of a whole file started",
   ApproveBatchCompleted: "Approval of a whole file finished",
+  ApproveBatchFailed: "Approval of a whole file stopped",
   KeyRotation: "Signing key changed",
   LedgerCheck: "Ledger checked",
   Export: "Audit log exported",

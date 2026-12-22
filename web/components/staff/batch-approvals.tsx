@@ -36,17 +36,29 @@ export function Batches({ page, pageLink, onEnded }: Props) {
   // Said once when an approval starts or ends, never at every look; the result also stays on the page.
   const [news, setNews] = useState("");
   const [result, setResult] = useState("");
+  // A refused start is said here, not on its card: the card may be gone once the list is loaded again.
+  const [error, setError] = useState("");
 
   const started = (batch: Batch, approval: BatchApproval) => {
     setResult("");
+    setError("");
     setNews(`Approving the ${certificates(approval.totalRows)} of ${batch.fileName}.`);
   };
-  const ended = (batch: Batch, approval: BatchApproval, isMine: boolean) => {
+  /** `hasFocus`: the person was on that card, which may now be gone; elsewhere their focus stays where it is. */
+  const ended = (batch: Batch, approval: BatchApproval, isMine: boolean, hasFocus: boolean) => {
     const text = endText(batch.fileName, approval, isMine);
     setNews(text);
     setResult(approval.status === "Completed" ? text : "");
     reload();
     onEnded();
+    if (hasFocus) {
+      section.current?.focus();
+    }
+  };
+  const refused = (batch: Batch, message: string) => {
+    setResult("");
+    setError(`${batch.fileName}: ${message}`);
+    reload();
     section.current?.focus();
   };
 
@@ -59,20 +71,21 @@ export function Batches({ page, pageLink, onEnded }: Props) {
       </p>
       <p role="status" className="sr-only">{news}</p>
       {result && <Message kind="success" isLive={false}>{result}</Message>}
+      {error && <Message kind="error">{error}</Message>}
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
       {!data && !problem && <Loading />}
       {data && (data.items.length === 0 ? (
-        <p className="text-muted">No uploaded file is waiting for approval.</p>
+        <p className="text-muted">{page > 1 ? "There is nothing on this page." : "No uploaded file is waiting for approval."}</p>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.items.map((batch) => (
             <li key={batch.id}>
-              <BatchCard batch={batch} onStarted={started} onEnded={ended} onRefused={reload} />
+              <BatchCard batch={batch} onStarted={started} onEnded={ended} onRefused={refused} />
             </li>
           ))}
         </ul>
       ))}
-      {data && <Pager list={data} pageLink={pageLink} />}
+      {data && <Pager list={data} pageLink={pageLink} label="Pages of files" />}
     </section>
   );
 }
@@ -94,19 +107,19 @@ function endText(fileName: string, approval: BatchApproval, isMine: boolean) {
 interface CardProps {
   batch: Batch;
   onStarted: (batch: Batch, approval: BatchApproval) => void;
-  onEnded: (batch: Batch, approval: BatchApproval, isMine: boolean) => void;
+  onEnded: (batch: Batch, approval: BatchApproval, isMine: boolean, hasFocus: boolean) => void;
   /** The API refused to start, for example because another Approver was quicker: the list is loaded again. */
-  onRefused: () => void;
+  onRefused: (batch: Batch, message: string) => void;
 }
 
 function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
   const me = useStaff();
   const id = useId();
   const card = useRef<HTMLElement>(null);
+  const approveButton = useRef<HTMLButtonElement>(null);
   const isSending = useRef(false);
   const [isAsking, setIsAsking] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
-  const [error, setError] = useState("");
   // The approval as this card last heard of it: the answer of its button, then the looks while it runs.
   const [latest, setLatest] = useState<BatchApproval>();
   const [failedLooks, setFailedLooks] = useState(0);
@@ -118,7 +131,8 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
   const isRunning = approval?.status === "Approving";
   const isFollowing = isRunning && !lookProblem;
   const approvable = batch.pendingRows - batch.ownRows;
-  const tellEnded = useEffectEvent((ended: BatchApproval) => onEnded(batch, ended, ended.approverId === me.id));
+  const hasFocus = () => document.activeElement === document.body || !!card.current?.contains(document.activeElement);
+  const tellEnded = useEffectEvent((ended: BatchApproval) => onEnded(batch, ended, ended.approverId === me.id, hasFocus()));
 
   useEffect(() => {
     if (!isFollowing || !approval) {
@@ -155,18 +169,21 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
     }
     isSending.current = true;
     setIsStarting(true);
-    setError("");
     try {
       const result = await approveBatch(batch.id);
       setIsAsking(false);
-      card.current?.focus();
-      if (result.ok) {
-        setLatest(result.value);
-        onStarted(batch, result.value);
-      } else {
+      if (!result.ok) {
         setLatest(undefined);
-        setError(result.problem.message);
-        onRefused();
+        onRefused(batch, result.problem.message);
+        return;
+      }
+      card.current?.focus();
+      setLatest(result.value);
+      setFailedLooks(0);
+      setLookProblem(undefined); // a look that failed for an earlier run says nothing about this one
+      onStarted(batch, result.value);
+      if (result.value.status !== "Approving") {
+        onEnded(batch, result.value, result.value.approverId === me.id, true); // a small batch can end before the answer
       }
     } finally {
       isSending.current = false;
@@ -174,14 +191,21 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
     }
   };
 
-  const approveButton = useRef<HTMLButtonElement>(null);
   const cancel = () => {
     setIsAsking(false);
     approveButton.current?.focus();
   };
 
   return (
-    <section ref={card} tabIndex={-1} aria-labelledby={`${id}-name`} className="h-full rounded-xl border border-line bg-paper p-4 outline-none focus-visible:ring-2 focus-visible:ring-action">
+    <article
+      ref={card} tabIndex={-1} aria-labelledby={`${id}-name`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && isAsking && !isStarting) {
+          cancel();
+        }
+      }}
+      className="h-full rounded-xl border border-line bg-paper p-4 outline-none focus-visible:ring-2 focus-visible:ring-action"
+    >
       <h3 id={`${id}-name`} className="text-lg font-medium break-all"><bdi>{batch.fileName}</bdi></h3>
       <p className="mt-1 text-sm text-muted">
         Uploaded by {batch.uploadedBy ?? "an account that was removed"} on {dhakaTime(batch.uploadedAt)}
@@ -196,7 +220,6 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
       )}
 
       <div className="mt-3">
-        {error && <Message kind="error">{error}</Message>}
         {approval?.status === "Failed" && !isRunning && approvable > 0 && (
           <Message kind="warning" isLive={false}>
             The last approval stopped after {formatNumber(approval.approvedRows)} of {certificates(approval.totalRows)}.{" "}
@@ -212,7 +235,7 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
             <p className="mt-1 text-muted">Approving: {formatNumber(approval.approvedRows)} of {certificates(approval.totalRows)}…</p>
           </div>
         )}
-        {lookProblem && (
+        {lookProblem && isRunning && (
           <div className="mb-3">
             <Message kind="error">{`The progress could not be loaded: ${lookProblem.message}`}</Message>
             <button
@@ -231,10 +254,10 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
       <div className="mt-2 flex flex-wrap gap-2">
         {!isRunning && approvable > 0 && (
           <button
-            ref={approveButton} type="button" aria-expanded={isAsking} aria-controls={`${id}-confirm`}
+            ref={approveButton} type="button" aria-expanded={isAsking} aria-controls={isAsking ? `${id}-confirm` : undefined}
             onClick={() => setIsAsking(!isAsking)} className="button"
           >
-            Approve all {formatNumber(approvable)}
+            {approvable === 1 ? "Approve 1 certificate" : `Approve all ${formatNumber(approvable)}`}
           </button>
         )}
         <Link href={`/staff/certificates/?status=PendingApproval&bulkUploadId=${encodeURIComponent(batch.id)}`} className="button-outline">View rows</Link>
@@ -246,10 +269,10 @@ function BatchCard({ batch, onStarted, onEnded, onRefused }: CardProps) {
             <button type="button" onClick={() => void start()} disabled={isStarting} className="button">
               {isStarting ? "Starting…" : `Approve and sign ${certificates(approvable)}`}
             </button>
-            <button type="button" onClick={cancel} className="button-outline">Cancel</button>
+            <button type="button" onClick={cancel} disabled={isStarting} className="button-outline">Cancel</button>
           </div>
         </div>
       )}
-    </section>
+    </article>
   );
 }

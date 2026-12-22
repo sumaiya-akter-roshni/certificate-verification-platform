@@ -24,6 +24,8 @@ public sealed class StartBatchApprovalHandler(
     {
         var userId = currentUser.UserId ?? throw new InvalidOperationException("Approving a batch needs a logged-in user.");
 
+        // Before the count: a certificate sent after this moment waits for the next run (see BatchApprovalStepHandler).
+        var startedAt = clock.GetUtcNow();
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
             var upload = await approvals.FindUploadForUpdateAsync(uploadId, cancellationToken);
@@ -32,6 +34,7 @@ public sealed class StartBatchApprovalHandler(
                 return new BatchApprovalResult(UploadActionStatus.NotFound, Message: "This upload does not exist.");
             }
 
+            // A read of the last committed rows, but safe: every start takes the lock on the upload above first.
             if (await approvals.IsApprovingAsync(uploadId, cancellationToken))
             {
                 return Refused("This batch is being approved already.");
@@ -56,7 +59,7 @@ public sealed class StartBatchApprovalHandler(
                 Status = BatchApprovalStatus.Approving,
                 TotalRows = waiting - own,
                 SkippedRows = own,
-                StartedAt = clock.GetUtcNow(),
+                StartedAt = startedAt,
             });
             await audit.WriteAsync(
                 new AuditEntry(AuditActions.ApproveBatch, AuditEntities.BulkUpload, uploadId.ToString(), new { upload.FileName, rows = waiting - own, skipped = own }),

@@ -36,7 +36,7 @@ export function ApprovalQueue() {
         <p className="mb-4 text-muted">Every waiting certificate, oldest first, also those of uploaded files.</p>
         {problem && <LoadProblem problem={problem} onRetry={reload} />}
         {!data && !problem && <Loading />}
-        {data && <CertificateTable rows={data} pageLink={(to) => link("page", to)} emptyText="Nothing is waiting for approval." showSubmitted />}
+        {data && <CertificateTable rows={data} pageLink={(to) => link("page", to)} emptyText="Nothing is waiting for approval." showSubmitted pagerLabel="Pages of certificates" />}
       </section>
     </>
   );

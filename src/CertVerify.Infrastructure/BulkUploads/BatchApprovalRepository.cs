@@ -56,10 +56,5 @@ internal sealed class BatchApprovalRepository(CertVerifyDbContext db) : IBatchAp
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public Task MarkFailedAsync(Guid uploadId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
-        db.BatchApprovals
-            .Where(a => a.BulkUploadId == uploadId && a.Status == BatchApprovalStatus.Approving)
-            .ExecuteUpdateAsync(set => set.SetProperty(a => a.Status, BatchApprovalStatus.Failed).SetProperty(a => a.CompletedAt, now), cancellationToken);
-
     public Task SaveAsync(CancellationToken cancellationToken = default) => db.SaveChangesAsync(cancellationToken);
 }

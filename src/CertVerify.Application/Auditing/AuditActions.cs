@@ -27,6 +27,9 @@ public static class AuditActions
     /// <summary>No certificate of the batch is left for that "approve all".</summary>
     public const string ApproveBatchCompleted = "ApproveBatchCompleted";
 
+    /// <summary>That "approve all" stopped: a certificate failed 3 times, or its Approver may no longer approve.</summary>
+    public const string ApproveBatchFailed = "ApproveBatchFailed";
+
     public const string KeyRotation = "KeyRotation";
     public const string LedgerCheck = "LedgerCheck";
     public const string TwoFactorEnabled = "TwoFactorEnabled";
@@ -40,7 +43,7 @@ public static class AuditActions
 
     public static IReadOnlyList<string> All { get; } =
     [
-        Login, LoginFailed, Logout, Create, Update, Delete, Submit, Approve, Reject, Revoke, BulkUpload, Import, ImportCompleted, ApproveBatch, ApproveBatchCompleted, KeyRotation, LedgerCheck,
+        Login, LoginFailed, Logout, Create, Update, Delete, Submit, Approve, Reject, Revoke, BulkUpload, Import, ImportCompleted, ApproveBatch, ApproveBatchCompleted, ApproveBatchFailed, KeyRotation, LedgerCheck,
         TwoFactorEnabled, RefreshTokenReused, Download, Export,
     ];
 }
