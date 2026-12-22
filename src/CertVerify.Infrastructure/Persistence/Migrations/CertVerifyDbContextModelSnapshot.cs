@@ -198,7 +198,7 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BulkUploadId");
+                    b.HasIndex("BulkUploadId", "RowNumber");
 
                     b.ToTable("BulkUploadRowErrors", (string)null);
                 });

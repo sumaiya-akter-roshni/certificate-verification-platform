@@ -46,7 +46,6 @@ public static class UploadColumns
         new(DateOfBirth, $"Year-month-day, at least {DraftFieldsValidator.MinimumAgeAtExam} years before today.", "2010-05-14", IsText: true),
     ];
 
-    /// <summary>"A, B or C".</summary>
     /// <summary>"A", "A or B", "A, B or C".</summary>
     internal static string OneOf(IEnumerable<string> names) => List(names, "or");
 

@@ -1,6 +1,7 @@
 using CertVerify.Api.Auth;
 using CertVerify.Api.Setup;
 using CertVerify.Application.BulkUploads;
+using System.Globalization;
 using CertVerify.Application.Common;
 using CertVerify.Domain.Users;
 using Microsoft.AspNetCore.Http.Features;
@@ -11,6 +12,9 @@ namespace CertVerify.Api.BulkUploads;
 internal static class BulkUploadEndpoints
 {
     private const string NotFound = "This upload does not exist.";
+
+    /// <summary>A file of 10 MB arrives in seconds; a body that trickles in would hold memory for as long as it lasts.</summary>
+    private static readonly TimeSpan BodyTime = TimeSpan.FromMinutes(1);
 
     public sealed record PageQuery(int? Page, int? PageSize);
 
@@ -23,7 +27,7 @@ internal static class BulkUploadEndpoints
         group.MapPost("", UploadAsync).RequireAuthorization(StaffRoles.Issuer)
             .WithSummary("Issuer: upload an .xlsx or .csv file of up to 10 MB as the body, its name in fileName. Every row is checked")
             .Accepts<Stream>("text/csv", UploadTemplate.ContentType)
-            .Produces<BulkUploadSummary>(StatusCodes.Status201Created).MayAnswer(413, 422);
+            .Produces<BulkUploadSummary>(StatusCodes.Status201Created).MayAnswer(408, 413, 422);
         group.MapGet("", ListAsync).RequireAuthorization(StaffRoles.Issuer)
             .WithSummary("Issuer: the uploads, newest first").Produces<PagedResult<BulkUploadSummary>>();
         group.MapGet("/{id:guid}", GetAsync).RequireAuthorization(StaffRoles.Issuer)
@@ -40,16 +44,40 @@ internal static class BulkUploadEndpoints
 
     /// <summary>
     /// The file is the whole body, so Postman and the website send it as it is. The API allows 1 MB for other
-    /// requests; this one may send up to 10 MB, read into memory with that limit.
+    /// requests; this one may send up to 10 MB, read into memory with that limit. Before the body is read, the
+    /// <see cref="UploadGate"/> decides whether the file may be checked now.
     /// </summary>
-    private static async Task<IResult> UploadAsync(HttpContext http, string? fileName, UploadFileHandler handler, CancellationToken ct)
+    private static async Task<IResult> UploadAsync(
+        HttpContext http, string? fileName, UploadFileHandler handler, UploadGate gate, ICurrentUser user, CancellationToken ct)
     {
+        using var place = gate.TryStartCheck();
+        if (place is null)
+        {
+            return TooMany(http, "files-being-checked", "Other files are being checked right now. Try again in a minute.", TimeSpan.FromMinutes(1));
+        }
+
+        if (gate.WaitBeforeUpload(user.UserId!.Value) is { } wait)
+        {
+            return TooMany(http, "too-many-uploads", $"You uploaded {gate.UploadsPerHour} files in the last hour. Try again later.", wait);
+        }
+
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
         {
             limit.MaxRequestBodySize = UploadFileHandler.MaxFileBytes;
         }
 
-        var content = http.Request.ContentLength > UploadFileHandler.MaxFileBytes ? null : await ReadBodyAsync(http.Request, ct);
+        using var bodyTime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        bodyTime.CancelAfter(BodyTime);
+        byte[]? content;
+        try
+        {
+            content = http.Request.ContentLength > UploadFileHandler.MaxFileBytes ? null : await ReadBodyAsync(http.Request, bodyTime.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return ApiProblems.Problem("upload-timeout", "The file took more than a minute to arrive. Try again.", StatusCodes.Status408RequestTimeout);
+        }
+
         if (content is null)
         {
             return ApiProblems.FileTooLarge(UploadFileHandler.TooLargeMessage);
@@ -64,9 +92,25 @@ internal static class BulkUploadEndpoints
         };
     }
 
-    /// <summary>Null when the body is larger than an upload may be.</summary>
+    private static IResult TooMany(HttpContext http, string type, string title, TimeSpan wait)
+    {
+        http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        return ApiProblems.Problem(type, title, StatusCodes.Status429TooManyRequests);
+    }
+
+    /// <summary>
+    /// Null when the body is larger than an upload may be. With a Content-Length the body goes into one array of that
+    /// size; without one (chunked) it is counted as it comes.
+    /// </summary>
     private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, CancellationToken ct)
     {
+        if (request.ContentLength is { } length)
+        {
+            var exact = new byte[length];
+            await request.Body.ReadExactlyAsync(exact, ct);
+            return exact;
+        }
+
         using var body = new MemoryStream();
         var buffer = new byte[81920];
         try

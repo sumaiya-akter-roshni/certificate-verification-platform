@@ -14,7 +14,11 @@ namespace CertVerify.Infrastructure.BulkUploads;
 /// </summary>
 internal sealed class BulkUploadRepository(CertVerifyDbContext db) : IBulkUploadRepository
 {
-    public void Add(BulkUpload upload) => db.BulkUploads.Add(upload);
+    public async Task AddAsync(BulkUpload upload, CancellationToken cancellationToken = default)
+    {
+        db.BulkUploads.Add(upload);
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
     public async Task AddRowsAsync(IReadOnlyList<BulkUploadRow> rows, IReadOnlyList<BulkUploadRowError> errors, CancellationToken cancellationToken = default)
     {
@@ -27,7 +31,12 @@ internal sealed class BulkUploadRepository(CertVerifyDbContext db) : IBulkUpload
         await CopyAsync(connection, transaction, TableOf<BulkUploadRowError>(), ErrorsTable(errors), cancellationToken);
     }
 
-    private string TableOf<T>() => db.Model.FindEntityType(typeof(T))!.GetTableName()!;
+    /// <summary>With its schema: SqlBulkCopy would otherwise look in the default schema of the database user.</summary>
+    private string TableOf<T>()
+    {
+        var entity = db.Model.FindEntityType(typeof(T))!;
+        return $"[{entity.GetSchema() ?? db.Model.GetDefaultSchema() ?? "dbo"}].[{entity.GetTableName()}]";
+    }
 
     private static async Task CopyAsync(SqlConnection connection, SqlTransaction transaction, string table, DataTable data, CancellationToken cancellationToken)
     {

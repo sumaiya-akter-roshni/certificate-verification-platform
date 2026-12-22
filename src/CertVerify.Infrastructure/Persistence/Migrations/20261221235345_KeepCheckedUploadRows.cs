@@ -11,6 +11,10 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_BulkUploadRowErrors_BulkUploadId",
+                table: "BulkUploadRowErrors");
+
             migrationBuilder.DropColumn(
                 name: "StoragePath",
                 table: "BulkUploads");
@@ -57,6 +61,11 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_BulkUploadRowErrors_BulkUploadId_RowNumber",
+                table: "BulkUploadRowErrors",
+                columns: new[] { "BulkUploadId", "RowNumber" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_BulkUploadRows_ExamId",
                 table: "BulkUploadRows",
                 column: "ExamId");
@@ -73,6 +82,10 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "BulkUploadRows");
 
+            migrationBuilder.DropIndex(
+                name: "IX_BulkUploadRowErrors_BulkUploadId_RowNumber",
+                table: "BulkUploadRowErrors");
+
             migrationBuilder.AddColumn<string>(
                 name: "StoragePath",
                 table: "BulkUploads",
@@ -80,6 +93,11 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                 maxLength: 500,
                 nullable: false,
                 defaultValue: "");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BulkUploadRowErrors_BulkUploadId",
+                table: "BulkUploadRowErrors",
+                column: "BulkUploadId");
         }
     }
 }

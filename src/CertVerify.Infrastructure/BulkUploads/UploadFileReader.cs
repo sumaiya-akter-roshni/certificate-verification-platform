@@ -1,24 +1,29 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using System.Xml;
 using CertVerify.Application.BulkUploads;
 using ExcelDataReader;
-using ExcelDataReader.Exceptions;
+using Microsoft.Extensions.Logging;
 
 namespace CertVerify.Infrastructure.BulkUploads;
 
 /// <summary>
-/// Reads an upload with ExcelDataReader one row at a time, so a large file is never held as a whole sheet.
-/// It stops at the first row past the limit.
+/// Reads an upload with ExcelDataReader one row at a time, and keeps only the columns up to the last heading.
+/// It stops at the first row past a limit (<see cref="SheetLimits"/>): the host has 256 MB of memory.
 /// </summary>
-internal sealed class UploadFileReader : IUploadFileReader
+internal sealed partial class UploadFileReader(ILogger<UploadFileReader> logger) : IUploadFileReader
 {
     /// <summary>
-    /// A workbook is a zip file. A real upload of 10,000 rows unpacks to a few megabytes. One that would unpack
-    /// to more than this is refused before it is unpacked: the host has 256 MB of memory.
+    /// A workbook is a zip file. A real upload of 10,000 rows unpacks to a few megabytes (see the tests); one that would
+    /// unpack to more than these is refused before it is unpacked. The reader keeps all shared strings in memory as
+    /// .NET text, two bytes a letter, so they have the smallest limit.
     /// </summary>
-    public const long MaxUnpackedBytes = 64L * 1024 * 1024;
+    public const long MaxUnpackedBytes = 24L * 1024 * 1024;
+    public const long MaxPartBytes = 16L * 1024 * 1024;
+    public const long MaxSharedStringsBytes = 8L * 1024 * 1024;
+    public const int MaxParts = 200;
+
+    private const string SharedStrings = "xl/sharedStrings.xml";
 
     /// <summary>
     /// A CSV file without a byte order mark that is not UTF-8 is read as Windows-1252, the code page Excel saves
@@ -43,9 +48,11 @@ internal sealed class UploadFileReader : IUploadFileReader
                 : ExcelReaderFactory.CreateCsvReader(content, configuration);
             return ReadFirstSheet(reader, maxRows);
         }
-        catch (Exception e) when (e is ExcelReaderException or InvalidDataException or XmlException or FormatException)
+        catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException))
         {
-            // A damaged file, a workbook with a password, or a zip file that holds no workbook.
+            // A damaged file, a workbook with a password, a zip file that holds no workbook, or XML the reader
+            // cannot follow (it throws more than its own exceptions, for example OverflowException).
+            LogUnreadable(logger, kind, e.GetType().Name, e.Message);
             return new SheetReadResult(null, SheetProblem.Unreadable);
         }
     }
@@ -57,19 +64,41 @@ internal sealed class UploadFileReader : IUploadFileReader
             return new SheetReadResult(new UploadSheet([], []));
         }
 
-        var headings = Cells(reader, reader.FieldCount);
-        var width = headings.Length;
-        while (width > 0 && string.IsNullOrWhiteSpace(headings[width - 1]))
+        // Excel often keeps empty columns that were once formatted: the sheet ends at the last heading.
+        var width = reader.FieldCount;
+        while (width > 0 && string.IsNullOrWhiteSpace(Text(reader.GetValue(width - 1))))
         {
-            width--; // Excel often keeps empty columns that were once formatted.
+            width--;
+        }
+
+        if (width > SheetLimits.MaxColumns)
+        {
+            return new SheetReadResult(null, SheetProblem.TooManyColumns);
+        }
+
+        var rowNumber = 1;
+        var headings = Cells(reader, width);
+        if (headings is null)
+        {
+            return new SheetReadResult(null, SheetProblem.CellTooLong, rowNumber);
         }
 
         var rows = new List<SheetRow>();
-        var rowNumber = 1;
+        var maxRowsRead = (long)maxRows * SheetLimits.RowsReadPerAllowedRow;
         while (reader.Read())
         {
             rowNumber++;
+            if (rowNumber - 1 > maxRowsRead)
+            {
+                return new SheetReadResult(null, SheetProblem.TooManyBlankRows);
+            }
+
             var cells = Cells(reader, width);
+            if (cells is null)
+            {
+                return new SheetReadResult(null, SheetProblem.CellTooLong, rowNumber);
+            }
+
             if (Array.TrueForAll(cells, string.IsNullOrWhiteSpace))
             {
                 continue;
@@ -83,15 +112,20 @@ internal sealed class UploadFileReader : IUploadFileReader
             rows.Add(new SheetRow(rowNumber, cells));
         }
 
-        return new SheetReadResult(new UploadSheet(headings[..width], rows));
+        return new SheetReadResult(new UploadSheet(headings, rows));
     }
 
-    private static string[] Cells(IExcelDataReader reader, int width)
+    /// <summary>The cells of the current row up to <paramref name="width"/>; null when one is longer than any field.</summary>
+    private static string[]? Cells(IExcelDataReader reader, int width)
     {
         var cells = new string[width];
         for (var i = 0; i < width; i++)
         {
             cells[i] = i < reader.FieldCount ? Text(reader.GetValue(i)) : "";
+            if (cells[i].Length > SheetLimits.MaxCellLength)
+            {
+                return null;
+            }
         }
 
         return cells;
@@ -109,17 +143,26 @@ internal sealed class UploadFileReader : IUploadFileReader
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "",
     };
 
-    /// <summary>Adds up the sizes the zip file gives for its parts, then goes back to the start of the file.</summary>
+    /// <summary>
+    /// Checks the sizes the zip file gives for its parts, then goes back to the start of the file. The sizes cannot
+    /// lie: .NET unpacks a part only up to the size its header gives.
+    /// </summary>
     private static bool UnpacksSmallEnough(Stream content)
     {
         var start = content.Position;
-        long total = 0;
         using (var zip = new ZipArchive(content, ZipArchiveMode.Read, leaveOpen: true))
         {
+            if (zip.Entries.Count > MaxParts)
+            {
+                return false;
+            }
+
+            long total = 0;
             foreach (var entry in zip.Entries)
             {
                 total += entry.Length;
-                if (total > MaxUnpackedBytes)
+                var partLimit = entry.FullName.Equals(SharedStrings, StringComparison.OrdinalIgnoreCase) ? MaxSharedStringsBytes : MaxPartBytes;
+                if (entry.Length > partLimit || total > MaxUnpackedBytes)
                 {
                     return false;
                 }
@@ -129,4 +172,7 @@ internal sealed class UploadFileReader : IUploadFileReader
         content.Position = start;
         return true;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An uploaded {Kind} file could not be read: {ExceptionType}: {Reason}")]
+    private static partial void LogUnreadable(ILogger logger, UploadFileKind kind, string exceptionType, string reason);
 }

@@ -104,6 +104,17 @@ test("a file the API refuses says why, and the file can be changed", async ({ pa
   expect(api.calls.filter((call) => call.path.startsWith("/bulk-uploads?fileName="))).toHaveLength(1);
 });
 
+test("a busy server or the hourly limit says why", async ({ page }) => {
+  await fakeStaffApi(page, ["Issuer"], {
+    "GET /bulk-uploads": { json: empty },
+    "POST /bulk-uploads": problem(429, "too-many-uploads", "You uploaded 30 files in the last hour. Try again later."),
+  });
+  await page.goto(PAGE);
+  await chooseFile(page, "results.csv", Buffer.from(CSV));
+  await page.getByRole("button", { name: "Check the file" }).click();
+  await expect(page.getByText("You uploaded 30 files in the last hour. Try again later.")).toBeVisible();
+});
+
 test("the page checks the file before it sends it", async ({ page }) => {
   const api = await fakeStaffApi(page, ["Issuer"], { "GET /bulk-uploads": { json: empty } });
   await page.goto(PAGE);

@@ -4,7 +4,8 @@ namespace CertVerify.Application.BulkUploads;
 
 public interface IBulkUploadRepository
 {
-    void Add(BulkUpload upload);
+    /// <summary>Saves the upload at once, so its rows can refer to it.</summary>
+    Task AddAsync(BulkUpload upload, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves the checked rows of an upload that is already saved, in the transaction that is open. Thousands of rows

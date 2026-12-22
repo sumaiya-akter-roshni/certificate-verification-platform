@@ -30,6 +30,18 @@ public class UploadFileTests(ApiFactory api) : IClassFixture<ApiFactory>
 
     private sealed record Paged<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 
+    /// <summary>A body whose length is not known before it is sent, as when a client streams a file.</summary>
+    private sealed class UnknownLength(byte[] content) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => stream.WriteAsync(content).AsTask();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
     /// <summary>A row for SSC 2026 at the first seeded institute; the roll is new unless one is given.</summary>
     private static string Row(string? rollNo = null, string gpa = "4.83", string name = "Nusrat Jahan") =>
         $"SSC,2026,100001,{rollNo ?? DraftData.NextRoll()},2122334455,Science,{gpa},{name},Abdul Karim,Salma Begum,2010-05-14";
@@ -303,6 +315,19 @@ public class UploadFileTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal((1_500, 0), (summary.InvalidRows, summary.ValidRows));
         Assert.Equal(10_000, first.TotalCount);
         Assert.Equal(new Mistake(2, "ExamType", "Enter SSC or HSC."), first.Items[0]);
+    }
+
+    /// <summary>A client that streams the file sends no Content-Length: the body is counted as it comes and stopped at 10 MB.</summary>
+    [Fact]
+    public async Task A_file_sent_without_its_length_is_taken_and_counted_as_it_comes()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+
+        var taken = await issuer.PostAsync($"{Uploads}?fileName=streamed.csv", new UnknownLength(Csv(Row())));
+        var tooLarge = await issuer.PostAsync($"{Uploads}?fileName=huge.csv", new UnknownLength(new byte[(10 * 1024 * 1024) + 1]));
+
+        Assert.Equal(HttpStatusCode.Created, taken.StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooLarge.StatusCode);
     }
 
     [Fact]

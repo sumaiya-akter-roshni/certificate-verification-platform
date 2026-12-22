@@ -48,6 +48,9 @@ internal sealed class BulkUploadRowErrorConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.ColumnName).HasMaxLength(100);
         builder.Property(e => e.Message).HasMaxLength(500);
         builder.HasOne<BulkUpload>().WithMany().HasForeignKey(e => e.BulkUploadId).OnDelete(DeleteBehavior.Cascade);
+
+        // The preview pages through the reasons of one upload by row.
+        builder.HasIndex(e => new { e.BulkUploadId, e.RowNumber });
     }
 }
 

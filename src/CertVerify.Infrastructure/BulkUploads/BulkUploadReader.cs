@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
 using CertVerify.Application.BulkUploads;
@@ -33,7 +34,7 @@ internal sealed class BulkUploadReader(CertVerifyDbContext db, IMapper mapper) :
         var errors = db.BulkUploadRowErrors.AsNoTracking().Where(e => e.BulkUploadId == id);
         var total = await errors.CountAsync(cancellationToken);
         var items = await errors
-            .OrderBy(e => e.RowNumber).ThenBy(e => e.Id)
+            .OrderBy(e => e.RowNumber).ThenBy(ColumnOrder).ThenBy(e => e.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .ProjectTo<RowError>(mapper.ConfigurationProvider)
             .ToListAsync(cancellationToken);
@@ -59,6 +60,25 @@ internal sealed class BulkUploadReader(CertVerifyDbContext db, IMapper mapper) :
                     r.StudentName, r.FatherName, r.MotherName, r.DateOfBirth))
             .ToListAsync(cancellationToken);
         return new PagedResult<PreviewRow>(items, page, pageSize, total);
+    }
+
+    /// <summary>
+    /// The place of the column in the template, as a CASE in SQL, so the reasons of one row come in the order of its
+    /// columns. The order in which SQL Server numbered them in the bulk copy is not promised.
+    /// </summary>
+    private static readonly Expression<Func<BulkUploadRowError, int>> ColumnOrder = OrderOfColumns();
+
+    private static Expression<Func<BulkUploadRowError, int>> OrderOfColumns()
+    {
+        var error = Expression.Parameter(typeof(BulkUploadRowError), "e");
+        var column = Expression.Property(error, nameof(BulkUploadRowError.ColumnName));
+        Expression order = Expression.Constant(UploadColumns.All.Count);
+        for (var i = UploadColumns.All.Count - 1; i >= 0; i--)
+        {
+            order = Expression.Condition(Expression.Equal(column, Expression.Constant(UploadColumns.All[i].Name)), Expression.Constant(i), order);
+        }
+
+        return Expression.Lambda<Func<BulkUploadRowError, int>>(order, error);
     }
 
     private IQueryable<BulkUploadSummary> Summaries(IQueryable<BulkUpload> uploads) =>

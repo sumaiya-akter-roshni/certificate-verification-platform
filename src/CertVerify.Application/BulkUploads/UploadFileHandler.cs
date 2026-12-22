@@ -42,6 +42,9 @@ public sealed class UploadFileHandler(
     /// <summary>NFR-PERF-02 asks for an import of 10,000 rows. A file of 10 MB could hold ten times as many.</summary>
     public const int MaxRows = 10_000;
 
+    /// <summary>A file of nothing but mistakes could fill the database; the first reasons are enough to fix it.</summary>
+    public const int MaxStoredErrors = 10_000;
+
     public static readonly string TooLargeMessage = $"The file is larger than {MaxFileBytes / 1024 / 1024} MB. Split it into smaller files.";
 
     private const int MaxFileNameLength = 260;
@@ -82,9 +85,7 @@ public sealed class UploadFileHandler(
         var read = files.Read(new MemoryStream(content, writable: false), kind, MaxRows);
         if (read.Problem != SheetProblem.None)
         {
-            return Invalid(read.Problem == SheetProblem.TooManyRows
-                ? string.Create(CultureInfo.InvariantCulture, $"The file has more than {MaxRows:N0} rows. Split it into smaller files.")
-                : "The file could not be read. Save it again from Excel as .xlsx or .csv.");
+            return Invalid(ProblemOf(read));
         }
 
         var (rows, problem) = RowsOf(read.Sheet!);
@@ -114,7 +115,7 @@ public sealed class UploadFileHandler(
 
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
-            uploads.Add(upload);
+            await uploads.AddAsync(upload, cancellationToken);
             await audit.WriteAsync(
                 new AuditEntry(AuditActions.BulkUpload, AuditEntities.BulkUpload, upload.Id.ToString(), new
                 {
@@ -126,7 +127,7 @@ public sealed class UploadFileHandler(
                 cancellationToken);
             await uploads.AddRowsAsync(
                 mapper.Map<IReadOnlyList<BulkUploadRow>>(checkedRows.Valid, o => o.Items[BulkUploadProfile.UploadId] = upload.Id),
-                mapper.Map<IReadOnlyList<BulkUploadRowError>>(checkedRows.Errors, o => o.Items[BulkUploadProfile.UploadId] = upload.Id),
+                mapper.Map<IReadOnlyList<BulkUploadRowError>>(checkedRows.Errors.Take(MaxStoredErrors), o => o.Items[BulkUploadProfile.UploadId] = upload.Id),
                 cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -134,9 +135,29 @@ public sealed class UploadFileHandler(
         return new UploadResult(UploadStatus.Done, await reader.FindAsync(upload.Id, cancellationToken));
     }
 
-    /// <summary>A browser may send the name with a path, such as C:\fakepath\results.csv. Only the name is kept.</summary>
+    /// <summary>
+    /// A browser may send the name with a path, such as C:\fakepath\results.csv. Only the name is kept, without
+    /// control or direction characters, which could hide its real end ("report\u202Exslx.csv" shows as "reportvsc.xlsx").
+    /// </summary>
     private static string? BaseName(string? fileName) =>
-        fileName?.Split('/', '\\')[^1].Trim() is { Length: > 0 } name ? name : null;
+        fileName is null ? null
+        : new string([.. fileName.Split('/', '\\')[^1].Where(c => !char.IsControl(c) && !IsDirectionCharacter(c))]).Trim() is { Length: > 0 } name ? name
+        : null;
+
+    private static bool IsDirectionCharacter(char c) => c is '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069');
+
+    private static string ProblemOf(SheetReadResult read) => read.Problem switch
+    {
+        SheetProblem.TooManyRows => string.Create(CultureInfo.InvariantCulture, $"The file has more than {MaxRows:N0} rows. Split it into smaller files."),
+        SheetProblem.TooManyColumns => $"The file has more than {SheetLimits.MaxColumns} columns. The template has {UploadColumns.All.Count}.",
+        SheetProblem.CellTooLong => string.Create(
+            CultureInfo.InvariantCulture,
+            $"Row {read.RowNumber} has a cell of more than {SheetLimits.MaxCellLength:N0} characters. No column of the template takes that many."),
+        SheetProblem.TooManyBlankRows => string.Create(
+            CultureInfo.InvariantCulture,
+            $"The file has more than {MaxRows * SheetLimits.RowsReadPerAllowedRow:N0} rows, most of them blank. Delete the blank rows below the last student and save it again."),
+        _ => "The file could not be read. Save it again from Excel as .xlsx or .csv.",
+    };
 
     private static UploadFileKind? KindOf(string? name) => name switch
     {

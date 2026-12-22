@@ -13,7 +13,8 @@ public sealed record RowError(int RowNumber, string Column, string Message);
 public sealed record ValidRow(int RowNumber, ExamItem Exam, DraftFields Fields);
 
 /// <summary>The rows of a file after the checks. A row is either valid or has at least one error, never both.</summary>
-public sealed record RowChecks
+/// <summary>A class and not a record: a copy made with <c>with</c> would skip the sorting below.</summary>
+public sealed class RowChecks
 {
     private static readonly Dictionary<string, int> ColumnOrder =
         UploadColumns.All.Select((column, index) => (column.Name, index)).ToDictionary(c => c.Name, c => c.index);

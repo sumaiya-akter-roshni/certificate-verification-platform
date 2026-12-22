@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CertVerify.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(CertVerifyDbContext))]
-    [Migration("20261221232754_KeepCheckedUploadRows")]
+    [Migration("20261221235345_KeepCheckedUploadRows")]
     partial class KeepCheckedUploadRows
     {
         /// <inheritdoc />
@@ -201,7 +201,7 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BulkUploadId");
+                    b.HasIndex("BulkUploadId", "RowNumber");
 
                     b.ToTable("BulkUploadRowErrors", (string)null);
                 });

@@ -14,6 +14,7 @@ internal static class ErrorAnswers
         StatusCodes.Status401Unauthorized => "The password, code, token or session is wrong or too old.",
         StatusCodes.Status403Forbidden => "This request is not allowed.",
         StatusCodes.Status404NotFound => "It does not exist.",
+        StatusCodes.Status408RequestTimeout => "The body did not arrive in time.",
         StatusCodes.Status409Conflict => "It does not fit the state of the data, for example a wrong status or a double entry.",
         StatusCodes.Status412PreconditionFailed => "Somebody changed it in the meantime. Load it again.",
         StatusCodes.Status413PayloadTooLarge => "The file is larger than the limit.",

@@ -94,10 +94,13 @@ public sealed class BulkRowChecks(IValidator<DraftFields> validator, TimeProvide
         return new RowChecks(valid, errors);
     }
 
+    /// <summary>SSC or HSC in any case, by name only: Enum.TryParse would also take "0" or "1".</summary>
+    private static readonly Dictionary<string, ExamType> ExamTypeOf =
+        Enum.GetValues<ExamType>().ToDictionary(type => type.ToString(), StringComparer.OrdinalIgnoreCase);
+
     private ExamItem? FindExam(Cells cells, Dictionary<(ExamType, short), ExamItem> examOf)
     {
-        var type = Enum.GetValues<ExamType>().Select(t => (ExamType?)t)
-            .FirstOrDefault(t => t.ToString()!.Equals(cells[UploadColumns.ExamType], StringComparison.OrdinalIgnoreCase));
+        ExamType? type = ExamTypeOf.TryGetValue(cells[UploadColumns.ExamType], out var known) ? known : null;
         if (type is null)
         {
             cells.Error(UploadColumns.ExamType, $"Enter {ExamTypes}.");
@@ -181,7 +184,10 @@ public sealed class BulkRowChecks(IValidator<DraftFields> validator, TimeProvide
     {
         public List<RowError> Errors { get; } = [];
 
-        public string this[string column] => row.Cells.TryGetValue(column, out var value) ? value.Trim() : "";
+        /// <summary>Trimmed once: each cell is read several times.</summary>
+        private readonly Dictionary<string, string> _values = row.Cells.ToDictionary(cell => cell.Key, cell => cell.Value.Trim(), StringComparer.Ordinal);
+
+        public string this[string column] => _values.TryGetValue(column, out var value) ? value : "";
 
         public bool HasError(string column) => Errors.Exists(error => error.Column == column);
 

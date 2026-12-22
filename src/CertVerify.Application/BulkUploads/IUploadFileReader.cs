@@ -13,6 +13,25 @@ public enum SheetProblem
     Unreadable,
     /// <summary>More rows below the headings than the reader was asked to read.</summary>
     TooManyRows,
+    /// <summary>More than <see cref="SheetLimits.MaxColumns"/> columns up to the last heading.</summary>
+    TooManyColumns,
+    /// <summary>A cell longer than <see cref="SheetLimits.MaxCellLength"/>; <see cref="SheetReadResult.RowNumber"/> says where.</summary>
+    CellTooLong,
+    /// <summary>More rows, blank ones counted, than <see cref="SheetLimits.RowsReadPerAllowedRow"/> for each row that may be uploaded.</summary>
+    TooManyBlankRows,
+}
+
+/// <summary>
+/// What a sheet may hold, so that one file cannot use up the 256 MB of the host. The template has 11 columns and no
+/// field is longer than 150 letters, so a real upload is far below these.
+/// </summary>
+public static class SheetLimits
+{
+    public const int MaxColumns = 50;
+    public const int MaxCellLength = 1000;
+
+    /// <summary>A blank row costs little, but a file of line breaks has millions: rows read at all, for each row that may be uploaded.</summary>
+    public const int RowsReadPerAllowedRow = 10;
 }
 
 /// <summary>
@@ -24,7 +43,8 @@ public sealed record UploadSheet(IReadOnlyList<string> Headings, IReadOnlyList<S
 /// <summary>The cells as text, in the order of the headings: a number as Excel shows it, a date as year-month-day.</summary>
 public sealed record SheetRow(int RowNumber, IReadOnlyList<string> Cells);
 
-public sealed record SheetReadResult(UploadSheet? Sheet, SheetProblem Problem = SheetProblem.None);
+/// <summary>The sheet, or the problem and, for a cell that is too long, the number of its row.</summary>
+public sealed record SheetReadResult(UploadSheet? Sheet, SheetProblem Problem = SheetProblem.None, int RowNumber = 0);
 
 /// <summary>Reads an uploaded .xlsx or .csv file (FR-BULK-02). Only the first sheet of a workbook is read.</summary>
 public interface IUploadFileReader
