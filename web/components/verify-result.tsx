@@ -31,11 +31,17 @@ const PROBLEMS = {
     heading: "Too many checks",
     text: "Too many checks came from your network in the last minute. Wait a minute and try again.",
   },
+  offline: {
+    heading: "No internet",
+    text: "The Board's server could not be reached, so this says nothing about the certificate. Connect to the internet and try again.",
+  },
   failed: {
     heading: "The check did not work",
     text: "There was no answer, so this says nothing about the certificate. Please try again in a minute.",
   },
 };
+
+export const groupName = (group: string) => (group === "BusinessStudies" ? "Business Studies" : group);
 
 export const headingFor = (outcome: VerifyOutcome) =>
   typeof outcome === "string" ? PROBLEMS[outcome].heading : outcome.result;
@@ -57,7 +63,7 @@ export function VerifyResultView({ outcome, invalidHint }: { outcome: VerifyOutc
     ? [
         ["Certificate no.", c.certificateNo],
         ["Name", c.studentName],
-        ["Exam", `${c.exam} ${c.year} · ${c.group === "BusinessStudies" ? "Business Studies" : c.group}`],
+        ["Exam", `${c.exam} ${c.year} · ${groupName(c.group)}`],
         ["Institute", `${c.institute} (EIIN ${c.eiin})`],
         ["GPA", c.gpa.toFixed(2)],
         ["Issued on", formatDate(c.issuedAt)],

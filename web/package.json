@@ -12,6 +12,7 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
     "next": "^16.5.3",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",

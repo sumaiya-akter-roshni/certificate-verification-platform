@@ -34,8 +34,11 @@ export interface ExamSearch {
   registrationNo: string;
 }
 
-/** "too-many": too many checks this minute. "failed": no answer, so nothing is known about the certificate. */
-export type VerifyOutcome = VerifyAnswer | "too-many" | "failed";
+/**
+ * "too-many": too many checks this minute. "offline": no server could be reached. "failed": no usable answer.
+ * In the last two cases nothing is known about the certificate.
+ */
+export type VerifyOutcome = VerifyAnswer | "too-many" | "offline" | "failed";
 
 // Long enough for the free host to wake up (docs/15_Three_Tier_Architecture_Plan.md, section on the host).
 const TIMEOUT_MS = 45_000;
@@ -50,11 +53,15 @@ export const verifyBySearch = (search: ExamSearch) => verify("verify/search", se
  */
 export function verifyByLink(link: Location): Promise<VerifyOutcome> {
   if (link.hash.length > 1) {
-    return verify("verify/qr", { payload: link.href });
+    return verifyByQr(link.href);
   }
-  const token = link.pathname.split("/")[2] ?? "";
-  return verify(`verify/${token || "-"}`);
+  return verifyByToken(link.pathname.split("/")[2] ?? "");
 }
+
+/** What a QR holds: the whole link, or the signed data alone. */
+export const verifyByQr = (payload: string) => verify("verify/qr", { payload });
+
+export const verifyByToken = (token: string) => verify(`verify/${token || "-"}`);
 
 async function verify(path: string, body?: object): Promise<VerifyOutcome> {
   try {
@@ -73,7 +80,8 @@ async function verify(path: string, body?: object): Promise<VerifyOutcome> {
     return (await response.json()) as VerifyAnswer;
   } catch (error) {
     console.error("The API could not be reached.", error);
-    return "failed";
+    // fetch fails with a TypeError only when no server answers at all; a timeout or a broken answer is "failed".
+    return error instanceof TypeError ? "offline" : "failed";
   }
 }
 
