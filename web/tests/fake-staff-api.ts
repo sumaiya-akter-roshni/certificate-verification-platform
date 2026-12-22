@@ -46,6 +46,7 @@ export async function fakeStaffApi(page: Page, roles: string[], answers: Record<
       },
     },
     "GET /audit-logs": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
+    "GET /bulk-uploads/batches": { json: { items: [], page: 1, pageSize: 20, totalCount: 0 } },
   };
 
   await page.context().route("**/api/v1/**", async (route) => {
