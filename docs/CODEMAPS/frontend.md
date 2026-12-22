@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 46c0ed0 -->
+<!-- Last updated: 2026-12-22, commit 4eca3d9 -->
 
 # Frontend codemap
 
@@ -14,7 +14,7 @@ All pages are in one Next.js app, `web/`, built to static files (`output: "expor
 | `/staff/certificates/` | `certificate-list.tsx` (search, status tabs, exam and institute filters; for an Issuer the upload template) -> `certificate-table.tsx` -> `status-badge.tsx` | any login |
 | `/staff/certificates/new/` | `new-draft.tsx` -> `draft-form.tsx` | Issuer, Super Admin |
 | `/staff/certificate/?id={id}` | `certificate-page.tsx` -> `certificate-details.tsx`, `student-files.tsx` (QR and PDF downloads), `draft-form.tsx`, `delete-draft.tsx`, `review-panel.tsx`, `revoke-panel.tsx`, `certificate-history.tsx` | any login; buttons by role |
-| `/staff/approvals/` | `approval-queue.tsx` -> `certificate-table.tsx` | Approver, Super Admin |
+| `/staff/approvals/`, `?files=` `?page=` | `approval-queue.tsx` -> `batch-approvals.tsx` (each uploaded file with waiting certificates: approve all of them, with a question first and a progress bar), `certificate-table.tsx` (every waiting certificate, one at a time) | Approver, Super Admin |
 | `/staff/audit-log/` | `audit-log.tsx` (filters, paging, CSV export) | Auditor, Super Admin |
 | `/staff/accounts/` | `staff-accounts.tsx` (list, invite, roles, switch on or off, invite again) | Super Admin |
 | `/staff/master-data/` | `master-data.tsx` (exams and institutes) | Super Admin |

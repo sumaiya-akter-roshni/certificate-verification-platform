@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 46c0ed0 -->
+<!-- Last updated: 2026-12-22, commit 4eca3d9 -->
 
 # Backend codemap
 
@@ -38,6 +38,8 @@ security headers (`UseWebSecurity`) -> exception handler (not in Development) ->
 | GET `/bulk-uploads`, `/bulk-uploads/{id}`, `/{id}/errors`, `/{id}/rows`, `/{id}/errors.csv` | Issuer | `IBulkUploadReader` |
 | POST `/bulk-uploads/{id}/import` | Issuer, the uploader; `202` | `StartImportHandler` -> `IBulkUploadRepository`, then `IImportQueue` wakes `BulkImportWorker` |
 | POST `/bulk-uploads/{id}/submit` | Issuer, the uploader | `SubmitUploadHandler` -> `IBulkUploadRepository.SubmitDraftsAsync` |
+| GET `/bulk-uploads/batches`, `/bulk-uploads/{id}/approval` | Approver | `IBatchApprovalReader` (the files with waiting certificates; the newest approval of one) |
+| POST `/bulk-uploads/{id}/approve` | Approver; `202` | `StartBatchApprovalHandler` -> `IBatchApprovalRepository`, then `IApprovalQueue` wakes `BatchApprovalWorker`, whose steps are `BatchApprovalStepHandler` -> `CertificateIssuer` |
 | GET `/public/verify/{token}`, POST `/public/verify/number`, POST `/public/verify/search`, POST `/public/verify/qr` | anyone, 30/min per IP | `VerifyCertificateHandler` |
 | GET `/public/ledger/head`, GET `/public/ledger/entries/{sequence}` | anyone, 30/min per IP | `LedgerEndpoints` (last healthy entry, one entry's hash) |
 | GET `/.well-known/certificate-keys` (no prefix) | anyone, 30/min per IP | `IPublicKeys` (JWK Set) |
@@ -64,7 +66,8 @@ rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 
 | `IVerificationLog` | `PublicVerify/VerificationLogWriter.cs` |
 | `IUploadFileReader` | `BulkUploads/UploadFileReader.cs`, after `CsvShape` or `WorkbookParts` has checked the file |
 | `IBulkUploadRepository`, `IBulkUploadReader` | `BulkUploads/BulkUploadRepository.cs` (rows, reasons and drafts by SQL bulk copy), `BulkUploads/BulkUploadReader.cs` |
-| `IImportQueue` | `Api/BulkUploads/BulkImportWorker.cs` (`ImportQueue`, one instance) |
+| `IBatchApprovalRepository`, `IBatchApprovalReader` | `BulkUploads/BatchApprovalRepository.cs` (the run and the upload read with `UPDLOCK`), `BulkUploads/BatchApprovalReader.cs` |
+| `IImportQueue`, `IApprovalQueue` | `Api/BulkUploads/UploadWorker.cs` (`ImportQueue` and `ApprovalQueue`, one instance each) |
 | `ICurrentUser` | `Api/Services/HttpCurrentUser.cs` (the nightly check runs with no user) |
 
 ## Key files
@@ -75,7 +78,8 @@ rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 
 - `src/CertVerify.Application/BulkUploads/UploadColumns.cs` (the columns of an upload file, used by the template, the upload and the test data tool)
 - `src/CertVerify.Application/BulkUploads/UploadFileHandler.cs` (an upload: read, check every row, save; its messages)
 - `src/CertVerify.Infrastructure/BulkUploads/CsvShape.cs`, `WorkbookParts.cs` (the limits checked before ExcelDataReader reads a file, [ADR-0015](../adr/0015-check-uploads-without-keeping-the-file.md))
-- `src/CertVerify.Application/BulkUploads/ImportBatchHandler.cs` (one batch of the import in one transaction) and `src/CertVerify.Api/BulkUploads/BulkImportWorker.cs` (the background service that runs the batches, [ADR-0016](../adr/0016-import-in-a-background-service-inside-the-api.md))
+- `src/CertVerify.Application/BulkUploads/ImportBatchHandler.cs` (one batch of the import in one transaction) and `src/CertVerify.Api/BulkUploads/UploadWorker.cs` (the background service that runs the batches, [ADR-0016](../adr/0016-import-in-a-background-service-inside-the-api.md))
+- `src/CertVerify.Application/Certificates/CertificateIssuer.cs` (numbers, signs and records one certificate; used by one approval and by each step of a batch approval) and `src/CertVerify.Application/BulkUploads/BatchApprovalStepHandler.cs` (one certificate of a batch approval in one transaction, [ADR-0017](../adr/0017-approve-a-batch-one-certificate-at-a-time.md))
 - `src/CertVerify.Api/Setup/ApiAuthentication.cs` (role policies; roles read from the database per request)
 - `src/CertVerify.Verification/CertificateJws.cs` (signature format)
 - `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs` (the chain check)

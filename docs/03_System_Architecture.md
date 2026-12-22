@@ -371,7 +371,7 @@ sequenceDiagram
 
 The app must always tell the user when a result is offline, so they know revocation was not checked. The app is not in the repository yet; the public key list and the online check it uses are built.
 
-### 6.4 Bulk upload (upload, preview and import built)
+### 6.4 Bulk upload (upload, preview, import and batch approval built)
 
 An Issuer uploads a filled-in template. The API checks it in the same request, with no file storage and no background job ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): the valid rows and the reasons are saved, and the file itself is not kept. The import (US-13) makes drafts of the valid rows in a background service inside the API, 500 rows a transaction, while the page shows its progress ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)).
 
@@ -414,6 +414,35 @@ If the API stops during an import, the worker goes on from the next batch when i
 
 Bulk upload only ever creates **drafts**. They still go through submit and approval like any other certificate, so the maker–checker rule is never skipped.
 
+An Approver can approve every waiting certificate of an upload with one action (US-14). A second background service does it one certificate a transaction, with the same code as one approval, so each certificate is numbered, signed and added to the ledger on its own ([ADR-0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Approver
+    participant UI as Staff pages
+    participant API as Web API
+    participant W as Approval worker
+    participant DB as SQL Server
+
+    UI->>API: GET /bulk-uploads/batches
+    API-->>UI: Files with waiting certificates, and how many the Approver created
+    A->>UI: Approve all N, then confirm
+    UI->>API: POST /bulk-uploads/{id}/approve
+    API->>DB: Lock the upload, count, BatchApprovals row (Approving), ApproveBatch entry
+    API-->>UI: 202 Accepted
+    API->>W: Wake
+    loop One certificate a transaction
+        W->>DB: Lock the run, is the Approver still active and an Approver?
+        W->>DB: Next waiting certificate by roll, not the Approver's own, sent before the start
+        W->>DB: Number, signature, ledger entry, Approve entry, approvedRows + 1
+    end
+    W->>DB: Status Completed and an ApproveBatchCompleted entry
+    UI->>API: GET /bulk-uploads/{id}/approval every 1.5 s, for the progress bar
+```
+
+The Approver's own certificates are left and counted (`skippedRows`), for another Approver. A certificate that someone approved, rejected or changed meanwhile is left as it is. A certificate that fails three times in a row stops the run (`Failed`, with an `ApproveBatchFailed` entry); the ones approved so far stay issued, and an Approver can start it again.
+
 ### 6.5 Daily background jobs
 
 | Job | When | What it does |
@@ -422,6 +451,7 @@ Bulk upload only ever creates **drafts**. They still go through submit and appro
 | Merkle root *(planned)* | Every night, 02:30 | Builds a Merkle root of that day's ledger entries, saves it and publishes it on a public page. |
 | Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and the rows of uploads that were never imported. |
 | Bulk import | When an Issuer starts an import, and when the API starts | Makes drafts of the valid rows of each upload that is `Importing`, one batch at a time (`BulkImportWorker`, section 6.4). |
+| Batch approval | When an Approver approves a whole file, and when the API starts | Approves the waiting certificates of each upload with a running approval, one certificate a transaction (`BatchApprovalWorker`, section 6.4). Both workers share one loop, `UploadWorker`. |
 
 The nightly check is `CertVerify.Api/Ledger/DailyLedgerCheck.cs`, a plain .NET background service (`BackgroundService`) in the API process. It looks at the clock about every 30 minutes at most. If the last 02:00 was missed, for example because the API was off, it runs at the next start. If the check fails, it tries again after 5 minutes. The setting `Ledger:CheckEveryNight` (default `true`) turns the job off. Hosting reasons for this design are in [ADR 0011](adr/0011-host-demo-on-monsterasp.md).
 
@@ -498,5 +528,5 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Database | SQL Server 2025 | PostgreSQL | Append-only ledger tables that refuse changes even from the owner, and free hosting. The first version used PostgreSQL: [ADR 0009](adr/0009-use-sql-server.md). |
 | Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). The first version used Blazor. |
 | Mobile | .NET MAUI *(planned)* | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
-| Background jobs | Plain `BackgroundService` inside the API | Hangfire, or a separate worker program | One daily job does not need a job queue or a second program. The API is the only program that runs ([ADR 0008](adr/0008-plain-background-service.md)). The bulk import is a second `BackgroundService`, and the status of each upload is its job list ([ADR 0016](adr/0016-import-in-a-background-service-inside-the-api.md)). |
+| Background jobs | Plain `BackgroundService` inside the API | Hangfire, or a separate worker program | One daily job does not need a job queue or a second program. The API is the only program that runs ([ADR 0008](adr/0008-plain-background-service.md)). The bulk import is a second `BackgroundService`, and the status of each upload is its job list ([ADR 0016](adr/0016-import-in-a-background-service-inside-the-api.md)). The approval of a whole batch is a third, on the same loop, with its runs in `BatchApprovals` ([ADR 0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)). |
 | QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |

@@ -28,6 +28,8 @@
     USER ||--o{ BULK_UPLOAD : uploads
     BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW_ERROR : reports
     BULK_UPLOAD ||--o{ BULK_UPLOAD_ROW : "keeps the valid rows"
+    BULK_UPLOAD ||--o{ BATCH_APPROVAL : "approved all at once"
+    USER ||--o{ BATCH_APPROVAL : "approves a whole file"
     EXAM ||--o{ BULK_UPLOAD_ROW : "result of"
     INSTITUTION ||--o{ BULK_UPLOAD_ROW : "students of"
 
@@ -176,6 +178,18 @@
         int RowNumber
         string ColumnName
         string Message
+    }
+
+    BATCH_APPROVAL {
+        uniqueidentifier Id PK
+        uniqueidentifier BulkUploadId FK
+        uniqueidentifier ApproverId FK
+        smallint Status "Approving, Completed, Failed"
+        int TotalRows "waiting at the start, not the Approver's own"
+        int ApprovedRows
+        int SkippedRows "the Approver's own, left for another Approver"
+        datetimeoffset StartedAt
+        datetimeoffset CompletedAt
     }
 
     LEDGER_ENTRY {

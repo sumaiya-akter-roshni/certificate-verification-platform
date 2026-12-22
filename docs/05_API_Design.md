@@ -135,7 +135,7 @@ Name and EIIN of an institute **never change**, because they are part of the sig
 
 | Method | Path | Role | What it does |
 |---|---|---|---|
-| GET | `/certificates?status=&search=&examId=&year=&institutionId=&page=&pageSize=` | All | Search and filter, newest first. `status` is `Draft`, `PendingApproval`, `Issued` or `Revoked`. `search` is part of the number or name, or the start of a roll or registration number (up to 150 characters). |
+| GET | `/certificates?status=&search=&examId=&year=&institutionId=&bulkUploadId=&page=&pageSize=` | All | Search and filter, newest first. `status` is `Draft`, `PendingApproval`, `Issued` or `Revoked`. `search` is part of the number or name, or the start of a roll or registration number (up to 150 characters). `bulkUploadId` keeps to the certificates made from one upload (US-14: the rows of a batch). |
 | POST | `/certificates` | I | Create a draft. `201`, `Location`, `ETag`. |
 | GET | `/certificates/{id}` | All | One full record, with the private fields. Sends an `ETag`. |
 | PUT | `/certificates/{id}` | I (creator) | Change a draft. Send the `ETag` in `If-Match`. |
@@ -253,6 +253,9 @@ One answer with the state of the system:
 | GET | `/bulk-uploads/{id}/errors.csv` | I, SA | Every reason of the preview and of the import as a CSV file for Excel (UTF-8 with a BOM): `Row,Column,Reason`. Named after the upload, as `results-errors.csv`; `Cache-Control: no-store`. |
 | POST | `/bulk-uploads/{id}/import` | I, SA (the uploader) | Make a draft of each valid row (US-13). `202 Accepted` with the upload (`status: Importing`) and `Location`; the drafts are made in the background. |
 | POST | `/bulk-uploads/{id}/submit` | I, SA (the uploader) | Send every draft of a finished import for approval: `{ "submitted": 2 }`. A draft sent already, by hand or before, is left as it is, so a second call gives `0`. |
+| GET | `/bulk-uploads/batches?page=&pageSize=` | A, SA | The uploads with certificates waiting for approval, or with an approval running, newest first: `{ id, fileName, uploadedBy, uploadedAt, pendingRows, ownRows, approval }`. `ownRows` are the waiting certificates the reader created; `approval` is the newest approval of the whole batch, or `null`. |
+| POST | `/bulk-uploads/{id}/approve` | A, SA | Approve every waiting certificate of the upload that the caller did not create (US-14). `202 Accepted` with the approval (`status: Approving`) and `Location: /bulk-uploads/{id}/approval`; the certificates are approved in the background. |
+| GET | `/bulk-uploads/{id}/approval` | A, SA | The newest approval of the whole batch: `{ id, bulkUploadId, status, totalRows, approvedRows, skippedRows, startedAt, completedAt, approverId, approver }`. `status` is `Approving`, `Completed` or `Failed`. |
 
 The template has three sheets. **Certificates** has only the headings: it is the sheet to fill in, and an upload reads only the first sheet. **Example** has the headings and one filled-in row. **Help** says what to enter in each column. The columns, in this order:
 
@@ -297,7 +300,7 @@ After the last batch the upload is `Completed`, with `completedAt` and an `Impor
 
 When the API restarts during an import, the worker finds every upload still `Importing` and goes on from the next row: a batch is saved whole or not at all, so no row is made twice or lost. A batch that fails is tried again after 10 seconds (`BulkUploads:ImportRetrySeconds`); after 3 failures in a row the upload becomes `Failed`, with nothing of the failed batch kept. Its drafts made so far are kept, and the uploader can start the import again. `BulkUploads:ImportInBackground: false` turns the worker off (a test uses it to stop an import half-way).
 
-The drafts are ordinary drafts: they can be opened, edited or deleted one by one. `POST /{id}/submit` sends the ones still `Draft` for approval in one statement, with one `Submit` audit entry each (`bulkUploadId`, `resubmitted`); each is approved and signed separately (US-14 will approve a whole batch).
+The drafts are ordinary drafts: they can be opened, edited or deleted one by one. `POST /{id}/submit` sends the ones still `Draft` for approval in one statement, with one `Submit` audit entry each (`bulkUploadId`, `resubmitted`); an Approver approves them one by one, or all of them at once.
 
 Errors of the import and of sending:
 
@@ -306,6 +309,25 @@ Errors of the import and of sending:
 | `404 not-found` | No upload with that id ("This upload does not exist."), also for `errors.csv`. |
 | `403 not-creator` | Another person uploaded the file: "Only the person who uploaded this file can import it." or "…can send its drafts." An Approver gets `403` with no body (the role is wrong). |
 | `409 invalid-status` | Import: "This file is being imported already.", "This file was imported already.", "No row of this file can become a draft." Send: "The import of this file has not finished." |
+
+**Approving a whole batch (US-14).** `POST /{id}/approve` locks the upload, counts its certificates that wait for approval, and adds a `BatchApprovals` row with status `Approving`: `totalRows` are the ones the caller may approve, `skippedRows` the ones the caller created, which another Approver must approve (FR-BULK-07). It writes an `ApproveBatch` audit entry `{ fileName, rows, skipped }`, wakes the approval worker and answers `202` at once. The worker is a background service inside the API, on the same loop as the import ([ADR-0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)). Each certificate is one transaction:
+
+1. lock the run (`UPDLOCK`), so two workers never take the same certificate;
+2. take the next certificate of the upload, by roll, that waits for approval, was sent before the run started and was not created by the Approver;
+3. approve it exactly as `POST /certificates/{id}/approve` does: the next number, a new salt, the hash, an ES256 signature, a ledger entry, and an `Approve` audit entry in the Approver's name with `bulkUploadId`;
+4. add one to `approvedRows`, in the same transaction.
+
+A certificate that someone else approved or rejected meanwhile is left as it is; one changed during its own step is read again at once. One sent again after the start waits for the next approval, because the Approver did not see it. Before each certificate the worker asks whether the Approver's account is still active and still an Approver or Super Admin; if not, the run stops. When none is left, the run is `Completed`, with `completedAt` and an `ApproveBatchCompleted` audit entry `{ approved, total, skipped }`. A page follows it by reading `GET /{id}/approval` every 1.5 seconds.
+
+When the API restarts during an approval, the worker goes on with the next certificate: each one is saved whole or not at all, so none is approved twice. A certificate that fails (signing down, the ledger busy for 10 seconds) is tried again after 10 seconds (`BulkUploads:ApprovalRetrySeconds`); after 3 failures in a row the run becomes `Failed`, with an `ApproveBatchFailed` audit entry `{ approved, total, skipped, reason }`. The certificates approved so far stay issued, and an Approver can approve the rest with a new run. `BulkUploads:ApproveInBackground: false` turns the worker off (a test uses it to stop an approval half-way).
+
+Errors of approving a whole batch:
+
+| Answer | When |
+|---|---|
+| `404 not-found` | No upload with that id ("This upload does not exist."), also for `GET /{id}/approval`, which says "This batch has not been approved yet." for an upload without a run. |
+| `403` | The role is not Approver or Super Admin (no body). |
+| `409 invalid-status` | "This batch is being approved already.", "No certificate of this batch is waiting for approval.", "You created every certificate of this batch that waits for approval, so another Approver must approve them." |
 
 ---
 

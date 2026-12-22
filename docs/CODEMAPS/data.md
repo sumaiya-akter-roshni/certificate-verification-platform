@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 46c0ed0 -->
+<!-- Last updated: 2026-12-22, commit 4eca3d9 -->
 
 # Data codemap
 
@@ -16,7 +16,7 @@ Certificates >-- Exams, Institutions, SigningKeys, BulkUploads
              --< LedgerEntries      (hash chain; Sequence is the key)
              --< VerificationLogs   (no certificate when the answer is Invalid)
 
-BulkUploads --< BulkUploadRows (>-- Exams, Institutions), BulkUploadRowErrors
+BulkUploads --< BulkUploadRows (>-- Exams, Institutions), BulkUploadRowErrors, BatchApprovals (>-- AspNetUsers ApproverId)
 Alone: CertificateNumberCounters (last number per year), MerkleRoots
 ```
 
@@ -56,6 +56,7 @@ stolen write access can add a staff account (risk R-21 in [arc42 §11](../02-arc
 3. `20261221194306_UseTwoFactorCodesOnce`: adds `LastTwoFactorStep`, so an authenticator code works only once
 4. `20261221235345_KeepCheckedUploadRows`: adds `BulkUploadRows`, drops `BulkUploads.StoragePath` (US-12)
 5. `20261222004703_CountSkippedUploadRows`: adds `BulkUploads.SkippedRows` (US-13)
+6. `20261222013925_ApproveWholeBatches`: adds `BatchApprovals`, with a filtered unique index that allows one running approval per upload (US-14)
 
 Start data (`Persistence/SeedData.cs`): 4 roles, 6 exams (SSC and HSC, 2024 to 2026), 4 sample institutes. A Super Admin
 can add exams and institutes in the staff pages, and close or reopen an institute.

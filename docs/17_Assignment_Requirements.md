@@ -10,16 +10,16 @@
 
 | # | The assignment says | State | Proof |
 |---|---|---|---|
-| A1 | Should be a Web API application | **Met** | 50 endpoints in `src/CertVerify.Api` (section 2) |
+| A1 | Should be a Web API application | **Met** | 53 endpoints in `src/CertVerify.Api` (section 2) |
 | A2 | Should have authentication and authorization | **Met** | Password, 2FA, JWT and four roles (section 3) |
 | A3 | Should have proper DTO and mapper | **Met** | Request and response DTOs, 4 AutoMapper profiles (section 4) |
 | A4 | 3-tier architecture is a must | **Met** | Tiers in separate projects, checked by tests (section 5) |
-| R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people have built theirs from their own accounts; the third feature is built except the batch approval, mostly not from its owner's account (section 6) |
-| R2 | A complete Postman collection | **Met** | 78 requests for all 50 endpoints. Run on 22 December 2026: 143 checks, 0 failed (section 7) |
+| R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people have built theirs from their own accounts; the third feature is built, mostly not from its owner's account (section 6) |
+| R2 | A complete Postman collection | **Met** | 84 requests for all 53 endpoints. Run on 22 December 2026: 155 checks, 0 failed (section 7) |
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
 
-All 582 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 101 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
+All 596 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 119 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 
@@ -136,7 +136,7 @@ We read "each user" as **each member of the team**.
 |---|---|---|---|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | **Built** |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built**: 4 endpoints, staff pages, tests and Postman requests |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Built except the batch approval, mostly not from their account.** Their template endpoint and test data generator are merged with their own commits ([#11](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11)). The upload and the preview ([#12](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12)) and the import ([#13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) use their two models and their test files, but were written from the `ALPHAMAN-0` account, with `tithi584` named as co-author. By the rule below that does not count as theirs. Approving a whole batch ([#14](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/14)) is open: [plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14) |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Built, mostly not from their account.** Their template endpoint and test data generator are merged with their own commits ([#11](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11)). The upload and the preview ([#12](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12)) the import ([#13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) and approving a whole batch ([#14](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/14)) use their two models and their test files, but were written from the `ALPHAMAN-0` account, with `tithi584` named as co-author. By the rule below that does not count as theirs ([plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14)). |
 
 **This is the one required point that is not finished.** A model counts for a person when they built it: endpoint, handler, DTO, mapper, data access, tests and Postman requests, committed from their own account.
 
@@ -164,10 +164,10 @@ Files: `postman/CertVerify.postman_collection.json` and `postman/CertVerify.post
 
 | Checked on 22 December 2026 | Result |
 |---|---|
-| Endpoints in the API / in the collection | 50 / 50 |
-| Requests in the collection | 78, in 10 folders |
-| Requests sent, with the automatic logins and the repeated look at an import | 89 |
-| Checks passed / failed | **143 / 0** |
+| Endpoints in the API / in the collection | 53 / 53 |
+| Requests in the collection | 84, in 10 folders |
+| Requests sent, with the automatic logins and the repeated looks at an import and a batch approval | 96 |
+| Checks passed / failed | **155 / 0** |
 
 The run used a new, empty database and the command line runner `newman`. A test, `PostmanCollectionTests`, fails when an endpoint is missing in the collection. So every new feature must add its requests.
 
@@ -192,7 +192,7 @@ The assignment allows any frontend framework, so TypeScript is fine. The older r
 
 About ten minutes, in this order:
 
-1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 50 endpoints."
+1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 53 endpoints."
 2. **Login:** send the wrong password (`401`), then the right one and the code. "Two steps, then a token."
 3. **Roles:** send a request with the wrong role (`403`).
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."
