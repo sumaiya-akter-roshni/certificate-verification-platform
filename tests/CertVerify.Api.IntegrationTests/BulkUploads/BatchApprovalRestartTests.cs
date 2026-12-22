@@ -57,7 +57,7 @@ public class BatchApprovalRestartTests(ApiFactory api) : IClassFixture<ApiFactor
     {
         await using var stopped = api.WithWebHostBuilder(host => host.UseSetting("BulkUploads:ApproveInBackground", "false"));
         var (issuer, approver, _) = await ClientsAsync(stopped);
-        var (other, _, _) = await ClientsAsync(stopped);
+        var (_, other, _) = await ClientsAsync(stopped); // a second Approver
         var id = await issuer.PendingBatchAsync(3);
         Assert.Equal(HttpStatusCode.Accepted, (await approver.ApproveBatchAsync(id)).StatusCode);
 

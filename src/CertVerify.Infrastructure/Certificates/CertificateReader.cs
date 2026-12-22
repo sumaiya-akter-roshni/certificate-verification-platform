@@ -55,6 +55,10 @@ internal sealed class CertificateReader(CertVerifyDbContext db, IMapper mapper) 
         {
             certificates = certificates.Where(c => c.InstitutionId == institutionId);
         }
+        if (filter.BulkUploadId is { } bulkUploadId)
+        {
+            certificates = certificates.Where(c => c.BulkUploadId == bulkUploadId);
+        }
         if (filter.Search?.Trim() is { Length: > 0 } text)
         {
             certificates = certificates.Where(c =>

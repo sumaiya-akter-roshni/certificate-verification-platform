@@ -121,8 +121,9 @@ public class BatchApprovalTests(ApiFactory api) : IClassFixture<ApiFactory>
         var refused = await approver.ApproveBatchAsync(upload.Id);
 
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
-        Assert.Equal("https://verify.example/errors/invalid-status", await TypeAsync(refused));
-        Assert.Equal("No certificate of this batch is waiting for approval.", await TitleAsync(refused));
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("https://verify.example/errors/invalid-status", problem.GetProperty("type").GetString());
+        Assert.Equal("No certificate of this batch is waiting for approval.", problem.GetProperty("title").GetString());
         Assert.DoesNotContain((await approver.BatchesAsync()).Items, b => b.Id == upload.Id);
         var notYet = await approver.GetAsync($"{Uploads}/{upload.Id}/approval");
         Assert.Equal(HttpStatusCode.NotFound, notYet.StatusCode);
@@ -176,7 +177,4 @@ public class BatchApprovalTests(ApiFactory api) : IClassFixture<ApiFactory>
 
     private static async Task<string?> TitleAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("title").GetString();
-
-    private static async Task<string?> TypeAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("type").GetString();
 }

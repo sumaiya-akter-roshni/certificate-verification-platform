@@ -19,7 +19,7 @@ internal static class CertificateEndpoints
 {
     /// <param name="Status">Draft, PendingApproval, Issued or Revoked.</param>
     /// <param name="Search">Part of the number or name, or the start of the roll or registration number.</param>
-    public sealed record ListQuery(string? Status, string? Search, Guid? ExamId, int? Year, Guid? InstitutionId, int? Page, int? PageSize);
+    public sealed record ListQuery(string? Status, string? Search, Guid? ExamId, int? Year, Guid? InstitutionId, Guid? BulkUploadId, int? Page, int? PageSize);
 
     public sealed record StatusResponse(Guid Id, CertificateStatus Status);
 
@@ -72,7 +72,7 @@ internal static class CertificateEndpoints
             status = Enum.Parse<CertificateStatus>(query.Status, ignoreCase: true);
         }
 
-        var filter = new CertificateFilter(status, query.Search, query.ExamId, query.Year, query.InstitutionId);
+        var filter = new CertificateFilter(status, query.Search, query.ExamId, query.Year, query.InstitutionId, query.BulkUploadId);
         if (validator.Validate(filter) is { IsValid: false } invalid)
         {
             return ApiProblems.Validation(invalid);

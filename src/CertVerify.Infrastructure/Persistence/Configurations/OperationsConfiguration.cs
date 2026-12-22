@@ -54,6 +54,20 @@ internal sealed class BulkUploadRowErrorConfiguration : IEntityTypeConfiguration
     }
 }
 
+internal sealed class BatchApprovalConfiguration : IEntityTypeConfiguration<BatchApproval>
+{
+    public void Configure(EntityTypeBuilder<BatchApproval> builder)
+    {
+        builder.ToTable("BatchApprovals");
+        builder.HasOne<BulkUpload>().WithMany().HasForeignKey(a => a.BulkUploadId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ApproverId).OnDelete(DeleteBehavior.Restrict);
+
+        // One "approve all" at a time for an upload; the list shows the newest one.
+        builder.HasIndex(a => a.BulkUploadId).IsUnique().HasFilter("[Status] = 0").HasDatabaseName("IX_BatchApprovals_OneRunning");
+        builder.HasIndex(a => new { a.BulkUploadId, a.StartedAt });
+    }
+}
+
 internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
 {
     public void Configure(EntityTypeBuilder<LedgerEntry> builder)
