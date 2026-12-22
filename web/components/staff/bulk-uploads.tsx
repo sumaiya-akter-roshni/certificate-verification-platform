@@ -8,6 +8,7 @@ import {
   fileKind, getUpload, getUploadErrorReport, getUploadTemplate, importUpload, listUploadProblems, listUploadRows, listUploads, MAX_UPLOAD_BYTES,
   submitUpload, uploadFile, type BulkUpload, type BulkUploadStatus, type PagedList, type RowProblem, type UploadRow,
 } from "@/lib/staff-api";
+import type { Problem } from "@/lib/problem";
 import { useDownload } from "@/lib/use-download";
 import { useLoad } from "@/lib/use-load";
 import { LoadProblem, Loading } from "./load-state";
@@ -24,6 +25,8 @@ const TOO_LARGE = "The file is larger than 10 MB. Split it into smaller files.";
 const NOTHING_HERE = "There is nothing on this page.";
 /** How often the page asks for the counts while the drafts are made. */
 const PROGRESS_EVERY_MS = 1500;
+/** Failed looks at the counts in a row before the page stops asking and says so. */
+const LOOKS_BEFORE_STOPPING = 3;
 
 const STATUS_NAMES: Record<BulkUploadStatus, string> = {
   Validating: "Being checked",
@@ -219,14 +222,15 @@ function UploadList({ list }: { list: PagedList<BulkUpload> }) {
 function OneUpload({ id }: { id: string }) {
   const query = useSearchParams();
   const { data: loaded, problem, reload } = useLoad(id, () => getUpload(id));
-  // The upload as the import last told it: the answer of the button, then the counts asked for while it runs.
+  // The upload as the import last told it: the answer of a button, then the counts asked for while it runs.
   const [latest, setLatest] = useState<BulkUpload>();
-  const [round, setRound] = useState(0);
+  const [failedLooks, setFailedLooks] = useState(0);
+  const [lookProblem, setLookProblem] = useState<Problem>();
   const upload = latest ?? loaded;
-  const isImporting = upload?.status === "Importing";
+  const isFollowing = upload?.status === "Importing" && !lookProblem;
 
   useEffect(() => {
-    if (!isImporting) {
+    if (!isFollowing) {
       return;
     }
     let isCurrent = true;
@@ -236,9 +240,12 @@ function OneUpload({ id }: { id: string }) {
           return;
         }
         if (result.ok) {
+          setFailedLooks(0);
           setLatest(result.value);
+        } else if (failedLooks + 1 >= LOOKS_BEFORE_STOPPING || result.problem.status === 403 || result.problem.status === 404) {
+          setLookProblem(result.problem); // the page stops asking until the person asks again
         } else {
-          setRound((n) => n + 1); // a failed look is tried again after the same wait
+          setFailedLooks(failedLooks + 1); // the same wait, then the next look
         }
       });
     }, PROGRESS_EVERY_MS);
@@ -246,7 +253,7 @@ function OneUpload({ id }: { id: string }) {
       isCurrent = false;
       window.clearTimeout(timer);
     };
-  }, [id, isImporting, upload, round]);
+  }, [id, isFollowing, upload, failedLooks]);
 
   if (problem?.status === 404 && !upload) {
     return <NotFound />;
@@ -261,11 +268,15 @@ function OneUpload({ id }: { id: string }) {
   const link = (target: "problems" | "rows", to = 1) =>
     `${PAGE}?${new URLSearchParams([["id", id], ...(target === "rows" ? [["show", "rows"]] : []), ...(to > 1 ? [["page", String(to)]] : [])])}`;
   const hasImport = upload.status === "Importing" || upload.status === "Completed" || upload.status === "Failed";
-  // The lists are loaded again when the import changes them: it removes valid rows and adds the reasons of skipped ones.
-  const version = `${upload.status}-${upload.importedRows}-${upload.skippedRows}`;
+  // The lists are loaded again when an import ends, which removed valid rows and added the reasons of skipped ones,
+  // and not at every look at the counts.
+  const listVersion = upload.status === "Completed" || upload.status === "Failed" ? upload.status : "open";
+  // Said once when the import starts or ends while the page is open, never at every look.
+  const news = latest && loaded && latest.status !== loaded.status ? importNews(latest) : "";
 
   return (
     <>
+      <p role="status" className="sr-only">{news}</p>
       <Link href={PAGE} className="link">All uploads</Link>
       <h1 className="mt-2 text-4xl break-all"><bdi>{upload.fileName}</bdi></h1>
       <p className="mt-1 mb-5 text-muted">
@@ -281,6 +292,20 @@ function OneUpload({ id }: { id: string }) {
         {hasImport && <Count label="Skipped" value={upload.skippedRows} />}
       </dl>
 
+      {lookProblem && (
+        <div className="mb-6 max-w-3xl">
+          <Message kind="error">{`The counts could not be loaded: ${lookProblem.message}`}</Message>
+          <button
+            type="button" className="button-outline"
+            onClick={() => {
+              setFailedLooks(0);
+              setLookProblem(undefined);
+            }}
+          >
+            Check again
+          </button>
+        </div>
+      )}
       <ImportPanel upload={upload} onChange={setLatest} />
 
       {problems === 0 ? (
@@ -301,10 +326,23 @@ function OneUpload({ id }: { id: string }) {
         </div>
       )}
       {show === "problems"
-        ? <Problems key={version} id={id} page={page} pageLink={(to) => link("problems", to)} />
-        : <Rows key={version} id={id} page={page} upload={upload} pageLink={(to) => link("rows", to)} />}
+        ? <Problems key={listVersion} id={id} page={page} pageLink={(to) => link("problems", to)} />
+        : <Rows key={listVersion} id={id} page={page} upload={upload} pageLink={(to) => link("rows", to)} />}
     </>
   );
+}
+
+function importNews(upload: BulkUpload) {
+  switch (upload.status) {
+    case "Importing":
+      return "The drafts are being made.";
+    case "Completed":
+      return `${drafts(upload.importedRows)} made.`;
+    case "Failed":
+      return "The import stopped on an error.";
+    default:
+      return "";
+  }
 }
 
 /** The reasons of the preview and of the import as a CSV file for Excel. */
@@ -325,10 +363,12 @@ function ReportButton({ upload }: { upload: BulkUpload }) {
 
 /**
  * What can be done with the valid rows now: make drafts of them (only the uploader), follow the import, then send the
- * drafts for approval. A button works once while its request is on its way, also when it is pressed twice.
+ * drafts for approval. A button works once while its request is on its way, also when it is pressed twice. After a
+ * button, the focus goes to this section, because the button itself is gone.
  */
 function ImportPanel({ upload, onChange }: { upload: BulkUpload; onChange: (upload: BulkUpload) => void }) {
   const me = useStaff();
+  const panel = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const isRunning = useRef(false);
@@ -345,66 +385,80 @@ function ImportPanel({ upload, onChange }: { upload: BulkUpload; onChange: (uplo
       const result = await importUpload(upload.id);
       if (result.ok) {
         onChange(result.value);
-      } else {
-        setError(result.problem.message);
+        panel.current?.focus();
+        return;
+      }
+      setError(result.problem.message);
+      if (result.problem.status === 409) {
+        // Started in another tab, or finished: show the file as it is now.
+        const now = await getUpload(upload.id);
+        if (now.ok) {
+          onChange(now.value);
+        }
       }
     } finally {
       isRunning.current = false;
       setIsStarting(false);
     }
   };
+
+  if (upload.status === "Previewed" && upload.validRows === 0) {
+    return null;
+  }
+  if (upload.status === "Previewed" && !isMine) {
+    return <p className="mb-6 max-w-3xl text-muted">Only {upload.uploadedBy ?? "the person who uploaded it"} can make drafts of this file.</p>;
+  }
+  if (upload.status === "Validating") {
+    return null;
+  }
   const startButton = (label: string) => (
     <button type="button" onClick={() => void start()} disabled={isStarting} className="button">
       {isStarting ? "Starting…" : label}
     </button>
   );
+  const done = upload.importedRows + upload.skippedRows;
+  const rows = count(upload.validRows, "row", "rows");
 
-  if (upload.status === "Importing") {
-    const done = upload.importedRows + upload.skippedRows;
-    return (
-      <section aria-label="Import" className="mb-6 max-w-3xl">
-        <p role="status" className="sr-only">The drafts are being made.</p>
-        <progress aria-label="Drafts made" max={Math.max(upload.validRows, 1)} value={done} className="h-3 w-full accent-[var(--color-action)]" />
-        <p className="mt-1 text-muted">Making drafts: {formatNumber(done)} of {formatNumber(upload.validRows)} rows…</p>
-      </section>
-    );
-  }
-  if (upload.status === "Completed") {
-    return <Imported upload={upload} isMine={isMine} />;
-  }
-  if (upload.status === "Failed") {
-    return (
-      <section aria-label="Import" className="mb-6 max-w-3xl">
-        {error ? <Message kind="error">{error}</Message> : (
+  return (
+    <section
+      ref={panel} tabIndex={-1} aria-label="Import"
+      className={`mb-6 max-w-3xl outline-none ${upload.status === "Previewed" ? "rounded-xl border border-line p-4" : ""}`}
+    >
+      {error && <Message kind="error">{error}</Message>}
+      {upload.status === "Previewed" && (
+        <>
+          <p className="mb-3">
+            Make a draft of each valid row. {upload.invalidRows > 0 && "Rows with problems are left out: correct them in the file and upload it again. "}
+            The drafts can still be checked and edited before they are sent for approval.
+          </p>
+          {startButton(`Make ${drafts(upload.validRows)}`)}
+        </>
+      )}
+      {upload.status === "Importing" && (
+        <>
+          <progress
+            aria-label="Import progress" aria-valuetext={`${formatNumber(done)} of ${rows}`}
+            max={Math.max(upload.validRows, 1)} value={done} className="h-3 w-full accent-[var(--color-action)]"
+          />
+          <p className="mt-1 text-muted">Making drafts: {formatNumber(done)} of {rows}…</p>
+        </>
+      )}
+      {upload.status === "Completed" && <Imported upload={upload} isMine={isMine} onSent={() => panel.current?.focus()} />}
+      {upload.status === "Failed" && (
+        <>
           <Message kind="error">
             {upload.importedRows === 0
               ? "The import stopped on an error before any draft was made. Start it again."
               : `The import stopped on an error. ${drafts(upload.importedRows)} made so far ${upload.importedRows === 1 ? "is" : "are"} kept; start it again to make the others.`}
           </Message>
-        )}
-        {isMine && startButton("Start the import again")}
-      </section>
-    );
-  }
-  if (upload.status !== "Previewed" || upload.validRows === 0) {
-    return null;
-  }
-  if (!isMine) {
-    return <p className="mb-6 max-w-3xl text-muted">Only {upload.uploadedBy ?? "the person who uploaded it"} can make drafts of this file.</p>;
-  }
-  return (
-    <section aria-label="Import" className="mb-6 max-w-3xl rounded-xl border border-line p-4">
-      {error && <Message kind="error">{error}</Message>}
-      <p className="mb-3">
-        Make a draft of each valid row. {upload.invalidRows > 0 && "Rows with problems are left out: correct them in the file and upload it again. "}
-        The drafts can still be checked and edited before they are sent for approval.
-      </p>
-      {startButton(`Make ${drafts(upload.validRows)}`)}
+          {isMine && startButton("Start the import again")}
+        </>
+      )}
     </section>
   );
 }
 
-function Imported({ upload, isMine }: { upload: BulkUpload; isMine: boolean }) {
+function Imported({ upload, isMine, onSent }: { upload: BulkUpload; isMine: boolean; onSent: () => void }) {
   const [sent, setSent] = useState<number>();
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -421,6 +475,7 @@ function Imported({ upload, isMine }: { upload: BulkUpload; isMine: boolean }) {
       const result = await submitUpload(upload.id);
       if (result.ok) {
         setSent(result.value);
+        onSent();
       } else {
         setError(result.problem.message);
       }
@@ -432,29 +487,30 @@ function Imported({ upload, isMine }: { upload: BulkUpload; isMine: boolean }) {
 
   const skipped = upload.skippedRows;
   return (
-    <section aria-label="Import" className="mb-6 max-w-3xl">
-      <Message kind="success">
+    <>
+      {/* The lasting line of the page says this when the import ends while the page is open. */}
+      <Message kind="success" isLive={false}>
         {drafts(upload.importedRows)} made.
         {skipped > 0 && ` ${count(skipped, "row was", "rows were")} skipped: ${skipped === 1 ? "its reason is" : "their reasons are"} below.`}
       </Message>
       {error && <Message kind="error">{error}</Message>}
-      {sent !== undefined ? (
-        sent > 0 ? (
-          <Message kind="success">
+      {/* On the page before the answer, so the answer is read out. */}
+      <div role="status">
+        {sent !== undefined && (sent > 0 ? (
+          <Message kind="success" isLive={false}>
             {drafts(sent)} sent for approval.{" "}
             <Link href="/staff/certificates/?status=PendingApproval" className="link">See them in the list of certificates</Link>
           </Message>
         ) : (
-          <Message kind="warning">No draft of this file was left to send.</Message>
-        )
-      ) : (
-        isMine && upload.importedRows > 0 && (
-          <button type="button" onClick={() => void send()} disabled={isSending} className="button">
-            {isSending ? "Sending…" : "Send the drafts for approval"}
-          </button>
-        )
+          <Message kind="warning" isLive={false}>No draft of this file was left to send.</Message>
+        ))}
+      </div>
+      {sent === undefined && isMine && upload.importedRows > 0 && (
+        <button type="button" onClick={() => void send()} disabled={isSending} className="button">
+          {isSending ? "Sending…" : "Send the drafts for approval"}
+        </button>
       )}
-    </section>
+    </>
   );
 }
 

@@ -8,10 +8,13 @@ const COLORS = {
 
 export type MessageKind = keyof typeof COLORS;
 
-/** An error is read out at once by a screen reader, the others when it is quiet. */
-export function Message({ kind, children }: { kind: MessageKind; children: ReactNode }) {
+/**
+ * An error is read out at once by a screen reader, the others when it is quiet. `isLive={false}` for a message that a
+ * lasting line of the page reads out instead, so it is not heard twice.
+ */
+export function Message({ kind, children, isLive = true }: { kind: MessageKind; children: ReactNode; isLive?: boolean }) {
   return (
-    <div role={kind === "error" ? "alert" : "status"} className={`mb-4 rounded-lg border px-4 py-3 ${COLORS[kind]}`}>
+    <div role={isLive ? (kind === "error" ? "alert" : "status") : undefined} className={`mb-4 rounded-lg border px-4 py-3 ${COLORS[kind]}`}>
       {children}
     </div>
   );
