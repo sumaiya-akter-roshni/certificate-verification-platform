@@ -16,6 +16,8 @@ import { useStaff } from "./staff-frame";
 
 const LIST = "/staff/certificates/";
 const FILTERS = ["search", "examId", "year", "institutionId"];
+/** The id of an upload, as the approval queue links to its rows (US-14). Anything else is ignored. */
+const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TABS: { value: CertificateStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -34,7 +36,10 @@ export function CertificateList() {
   const page = readPage(query.get("page"));
   const template = useDownload();
 
-  const withStatus = (value: string, rest: URLSearchParams) => new URLSearchParams([...(value ? [["status", value]] : []), ...rest]);
+  // The status and the file stay outside the form: the tabs and the approval queue set them, and a search keeps them.
+  const upload = UPLOAD_ID.test(query.get("bulkUploadId") ?? "") ? query.get("bulkUploadId") : null;
+  const withStatus = (value: string, rest: URLSearchParams, file = upload) =>
+    new URLSearchParams([...(value ? [["status", value]] : []), ...(file ? [["bulkUploadId", file]] : []), ...rest]);
   const active = withStatus(status, filters);
   const { data, problem, reload } = useLoad(`${active}/${page}`, () => listCertificates(active, page));
 
@@ -95,6 +100,12 @@ export function CertificateList() {
       </form>
 
       {optionsProblem && <LoadProblem problem={optionsProblem} onRetry={reloadOptions} />}
+      {upload && (
+        <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-paper px-4 py-3">
+          <span>Only the certificates of one uploaded file.</span>
+          <Link href={withQuery(LIST, withStatus(status, filters, null))} className="link">Show all certificates</Link>
+        </p>
+      )}
       <nav aria-label="Status" className="mb-4 flex flex-wrap gap-1">
         {TABS.map(({ value, label }) => (
           <Link
