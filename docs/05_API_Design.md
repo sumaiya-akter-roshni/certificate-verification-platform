@@ -4,7 +4,7 @@
 **Document:** 05 — API design. It was written before the code; it now describes the API that is built.
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md), [03_System_Architecture.md](03_System_Architecture.md)
 
-The REST API is the only way the staff pages, the public pages and the mobile app (planned) reach the data. This document lists every endpoint the API has today, who may call it, what it takes and what it answers. Parts that are **not built** are marked *(planned)* and are kept at the end (section 7), so nobody mistakes them for working features.
+The REST API is the only way the staff pages, the public pages and the scan page reach the data. This document lists every endpoint the API has today, who may call it, what it takes and what it answers. Parts that are **not built** are marked *(planned)* and are kept at the end (section 7), so nobody mistakes them for working features.
 
 In development the API also publishes its contract as OpenAPI, shown by Swagger at `/swagger`. Swagger is off in production. If this document and the code ever differ, fix this document in the same pull request.
 

@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 17 — What the teacher asks for, and where to find it
-**Checked on:** 22 December 2026, with the code of pull request #65
+**Checked on:** 22 December 2026, with the code of pull request #82
 
 ---
 
@@ -14,12 +14,12 @@
 | A2 | Should have authentication and authorization | **Met** | Password, 2FA, JWT and four roles (section 3) |
 | A3 | Should have proper DTO and mapper | **Met** | Request and response DTOs, 4 AutoMapper profiles (section 4) |
 | A4 | 3-tier architecture is a must | **Met** | Tiers in separate projects, checked by tests (section 5) |
-| R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people have built theirs from their own accounts; the third feature is built, mostly not from its owner's account (section 6) |
+| R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people built theirs from their own accounts. The third person's two models are built and used, but not from their account; section 6.1 lists work they can still do |
 | R2 | A complete Postman collection | **Met** | 88 requests for all 56 endpoints. Run on 22 December 2026: 165 checks, 0 failed (section 7) |
-| R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
-| R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
+| R3 | API documentation in Notion (optional) | **Ready to import** | 11 pages in [`docs/notion/`](notion/README.md), made from the Postman collection and document 05. Importing them into Notion is a step for a person (section 8) |
+| R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/`, online on Vercel (section 8) |
 
-All 616 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 119 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
+All 634 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 137 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 
@@ -137,9 +137,18 @@ We read "each user" as **each member of the team**.
 |---|---|---|---|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | **Built** |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built**: 4 endpoints, staff pages, tests and Postman requests |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Built, mostly not from their account.** Their template endpoint and test data generator are merged with their own commits ([#11](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/11)). The upload and the preview ([#12](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12)) the import ([#13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) and approving a whole batch ([#14](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/14)) use their two models and their test files, but were written from the `ALPHAMAN-0` account, with `tithi584` named as co-author. By the rule below that does not count as theirs ([plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14)). |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | **Built, mostly not from their account.** Their template endpoint ([#59](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/59)) and test data generator ([#46](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/46)) are in the code, but their own pull requests were closed: pull request [#72](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/72) brought the code in, and its squash merge made it a commit of the `ALPHAMAN-0` account with `tithi584` as co-author. The upload and the preview ([#12](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/12)), the import ([#13](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/13)) and approving a whole batch ([#14](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/14)) use their two models and their test files, but were written from the `ALPHAMAN-0` account, also with `tithi584` as co-author. By the rule below that does not count as theirs ([plan, step 6](../plan.md#step-6-bulk-upload-11-12-13-14)). |
 
 **This is the one required point that is not finished.** A model counts for a person when they built it: endpoint, handler, DTO, mapper, data access, tests and Postman requests, committed from their own account.
+
+### 6.1 Work `tithi584` can still build on their two models
+
+Every bulk upload story of the SRS is built, so both are **extras**. Each is one pull request from their own account, with the whole path: endpoint, handler, DTO, AutoMapper map, data access, tests, a Postman request and a line in [document 05](05_API_Design.md).
+
+| Model | Feature | Endpoint | Done when |
+|---|---|---|---|
+| `BulkUploadRowError` | The mistakes of an upload counted by column, so the Issuer sees what to fix first (extends US-12) | `GET /api/v1/bulk-uploads/{id}/errors/summary`: `[{ "column": "Gpa", "rows": 12 }, …]`, the largest first | An integration test with an upload that has mistakes in two columns; the preview page shows the counts above the table |
+| `BulkUpload` | Throw away an upload that was checked but not imported | `DELETE /api/v1/bulk-uploads/{id}`: only the uploader, only while `Previewed`; `409` after the import; written to the audit log | Tests for the uploader, another Issuer (`403`) and an imported upload (`409`); a button on the upload page |
 
 If the teacher means each **login role** instead, every role already works with two or more models:
 
@@ -165,25 +174,25 @@ Files: `postman/CertVerify.postman_collection.json` and `postman/CertVerify.post
 
 | Checked on 22 December 2026 | Result |
 |---|---|
-| Endpoints in the API / in the collection | 54 / 54 |
-| Requests in the collection | 85, in 10 folders |
-| Requests sent, with the automatic logins and the repeated looks at an import and a batch approval | 97 |
-| Checks passed / failed | **158 / 0** |
+| Endpoints in the API / in the collection | 56 / 56 |
+| Requests in the collection | 88, in 10 folders |
+| Requests sent, with the automatic logins and the repeated looks at an import and a batch approval | 100 |
+| Checks passed / failed | **165 / 0** |
 
-The run used a new, empty database and the command line runner `newman`. A test, `PostmanCollectionTests`, fails when an endpoint is missing in the collection. So every new feature must add its requests.
+The run used a new, empty database (SQL Server 2025), the API of pull request #82 and the command line runner `newman` 6.2.3. A test, `PostmanCollectionTests`, fails when an endpoint is missing in the collection. So every new feature must add its requests.
 
 ---
 
 ## 8. The optional points
 
-**API documentation in Notion.** Not started. Make one page for each group of section 2. Copy the tables from [document 05](05_API_Design.md), add one example request and answer from Postman, and share the page with the teacher. Never copy a password, a token or a 2FA key.
+**API documentation in Notion.** Ready to import, not in Notion yet. [`docs/notion/`](notion/README.md) has an overview (the general rules, status codes and error format of [document 05](05_API_Design.md), and a table of all 88 requests) and one page for each folder of the Postman collection: the request, its body, an example answer and what its test checks. `node postman/notion-pages.mjs` writes them again from the collection. Import them into Notion (steps in the README there) and share the page with the teacher. The pages hold only `{{…}}` variables: never paste a password, a token or a 2FA key.
 
 **Frontend.** Done, in one Next.js project:
 
 | Site | Framework | Folder | State |
 |---|---|---|---|
-| Public: home page, check a certificate, open a QR link | Next.js, TypeScript, Tailwind CSS | `web/` | Built. Calls `/api/v1/public` from the browser |
-| Staff: login, drafts, approval, revoke, search, audit log, accounts, exams and institutes, ledger | Next.js, TypeScript, Tailwind CSS | `web/` | Built. No page for bulk upload, because its API is not built |
+| Public: home page, check a certificate, open a QR link, scan a QR (also offline), daily ledger roots | Next.js, TypeScript, Tailwind CSS | `web/` | Built. Calls `/api/v1/public` from the browser |
+| Staff: login, drafts, approval, revoke, search, bulk upload and batch approval, audit log, accounts, exams and institutes, signing keys, ledger | Next.js, TypeScript, Tailwind CSS | `web/` | Built |
 
 The assignment allows any frontend framework, so TypeScript is fine. The older rule in [document 01](01_SRS_and_User_Stories.md), section 2.4, ".NET 10 and C#", still holds for the API.
 
