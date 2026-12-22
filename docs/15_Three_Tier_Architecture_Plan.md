@@ -410,6 +410,7 @@ The API: start the workflow **Deploy API** (`.github/workflows/deploy-api.yml`) 
 
 - It publishes without a runtime identifier and starts the API through `dotnet`. The same files then run in a 32-bit and in a 64-bit application pool; the host does not say which one a site gets. The native files of other systems are left out (57 MB instead of 175 MB).
 - With "setup-database" ticked it first runs `setup-database` as the database owner (step 5 of 8.2).
+- With "demo-data" ticked it also adds 12 made-up certificates for a test site (10 issued, 1 of them revoked, 1 waiting for approval, 1 draft), made by the demo Issuer and Approver and signed with the site's own key, so they verify on the site. It needs the demo accounts (`SEED_DEMO_PASSWORD`), adds nothing when they are there already, and is not for a real server.
 - It copies with the rule `AppOffline`: `app_offline.htm` stops the API while its files are replaced. The application pool is never stopped, because a stopped pool stays stopped.
 - With the variable `API_URL` set it asks `/health` until the API answers.
 
@@ -421,6 +422,7 @@ It runs only in a repository with these, set under Settings → Secrets and vari
 | `MONSTERASP_DEPLOY_PASSWORD` | secret | the Web Deploy password from the same card; without commas or quotes |
 | `DB_OWNER_CONNECTION_STRING` | secret | only for "setup-database": the owner's connection string |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` | secrets | only for "setup-database": the first accounts (8.2, step 5) |
+| `SIGNING_PRIVATE_KEY_PEM`, `SIGNING_KID` | secret, variable | only for "demo-data": the site's own `Signing__PrivateKeyPem` and `Signing__Kid` |
 | `API_URL` | variable | the API's `https://` address, without a `/` at the end |
 
 A secret can be typed in without showing it on the screen: `gh secret set MONSTERASP_DEPLOY_PASSWORD -R <owner>/<repository>` asks for the value.
