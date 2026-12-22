@@ -339,8 +339,8 @@ Each person builds the pages for their own models.
 
 - [ ] Change of the signing key (#25), with a rule for certificates of a stolen key (R-07). A key vault is only needed
       for a real installation (R-06).
-- [ ] Page of daily ledger roots (#26) and receipt (#21). The roots themselves are built (S14): every healthy check publishes them at
-      `GET /api/v1/public/ledger/roots`. Still missing: the page (T7).
+- [x] Page of daily ledger roots (#26) and receipt (#21). The roots are built (S14): every healthy check publishes them at
+      `GET /api/v1/public/ledger/roots`, and `/ledger/` shows them (T7, built from the `ALPHAMAN-0` account).
 - [ ] Phone scanning, also offline (#19, #20), as decided in Q2.
 
 **Done when:** each story passes its acceptance criteria, or the team writes "not in this version" here.
