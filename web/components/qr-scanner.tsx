@@ -7,6 +7,7 @@ import { dhakaTime } from "@/lib/format";
 import { keepPagesOffline } from "@/lib/offline-pages";
 import { checkOnDevice, readQrText, type DeviceCheck } from "@/lib/qr-check";
 import { readQr } from "@/lib/read-qr";
+import { useIsSlow, WAKING_UP } from "@/lib/use-is-slow";
 import { DeviceResultView, type NoServer } from "./device-result";
 import { VerifyForms } from "./verify-forms";
 import { VerifyResultView } from "./verify-result";
@@ -60,6 +61,7 @@ export function QrScanner() {
   const [keys, setKeys] = useState<SavedKeys | null>();
   const [reading, setReading] = useState<Reading>();
   const [isCameraOn, setIsCameraOn] = useState(false);
+  const isSlow = useIsSlow(reading?.kind === "checking");
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream>(null);
   const timer = useRef<number>(undefined);
@@ -198,7 +200,12 @@ export function QrScanner() {
       )}
 
       <div aria-live="polite" className="mt-6">
-        {reading?.kind === "checking" && <p className="card px-6 py-6 text-muted">Checking the QR…</p>}
+        {reading?.kind === "checking" && (
+          <div className="card px-6 py-6 text-muted">
+            <p>Checking the QR…</p>
+            {isSlow && <p className="mt-2">{WAKING_UP}</p>}
+          </div>
+        )}
         {reading?.kind === "problem" && (
           <p role="alert" className="rounded-xl border border-amber-400 bg-amber-50 p-5 text-amber-950">{PROBLEMS[reading.problem]}</p>
         )}

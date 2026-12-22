@@ -6,6 +6,7 @@ import type { Problem } from "@/lib/problem";
 import { confirmCode, getAuthenticatorSetup, login, safeReturnUrl, signOut, type LoginStep } from "@/lib/session";
 import { getProfile } from "@/lib/staff-api";
 import { useIsReady } from "@/lib/use-is-ready";
+import { useIsSlow, WAKING_UP } from "@/lib/use-is-slow";
 import { Field, invalid } from "./field";
 import { Message } from "./message";
 
@@ -19,6 +20,7 @@ export function LoginForm() {
   const [codeErrors, setCodeErrors] = useState<string[]>();
   const [isBusy, setIsBusy] = useState(false);
   const isReady = useIsReady();
+  const isSlow = useIsSlow(isBusy);
 
   const startAgain = (message = "") => {
     setStep(undefined);
@@ -130,6 +132,8 @@ export function LoginForm() {
           <button type="button" onClick={() => startAgain()} className="link mt-4 min-h-11 cursor-pointer text-sm">Start again</button>
         </>
       )}
+
+      <div aria-live="polite">{isSlow && <p className="mt-4 text-muted">{WAKING_UP}</p>}</div>
     </section>
   );
 }

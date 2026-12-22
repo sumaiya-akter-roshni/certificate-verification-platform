@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** The text for a wait that takes long. The free host sleeps when nobody uses it and needs some seconds to start. */
-export const WAKING_UP = "The server is waking up after a quiet time. This can take up to half a minute.";
+/** The text for a wait that takes long. The free host sleeps when nobody uses it and needs about a minute to start. */
+export const WAKING_UP = "The server is waking up after a quiet time. This can take about a minute.";
 
 /** True once a wait has taken longer than a moment. */
 export function useIsSlow(isWaiting: boolean, afterMs = 5_000) {
