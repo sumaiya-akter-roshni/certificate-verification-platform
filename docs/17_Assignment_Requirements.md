@@ -10,12 +10,12 @@
 
 | # | The assignment says | State | Proof |
 |---|---|---|---|
-| A1 | Should be a Web API application | **Met** | 54 endpoints in `src/CertVerify.Api` (section 2) |
+| A1 | Should be a Web API application | **Met** | 56 endpoints in `src/CertVerify.Api` (section 2) |
 | A2 | Should have authentication and authorization | **Met** | Password, 2FA, JWT and four roles (section 3) |
 | A3 | Should have proper DTO and mapper | **Met** | Request and response DTOs, 4 AutoMapper profiles (section 4) |
 | A4 | 3-tier architecture is a must | **Met** | Tiers in separate projects, checked by tests (section 5) |
 | R1 | Each user must have at least 2 models | **Partly** | 17 models exist. Two of three people have built theirs from their own accounts; the third feature is built, mostly not from its owner's account (section 6) |
-| R2 | A complete Postman collection | **Met** | 85 requests for all 54 endpoints. Run on 22 December 2026: 158 checks, 0 failed (section 7) |
+| R2 | A complete Postman collection | **Met** | 88 requests for all 56 endpoints. Run on 22 December 2026: 165 checks, 0 failed (section 7) |
 | R3 | API documentation in Notion (optional) | **Not started** | The text is ready in [document 05](05_API_Design.md) (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/` (section 8) |
 
@@ -38,6 +38,7 @@ All 616 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and t
 | `/api/v1/ledger` | 2 | Check that no record was changed |
 | `/api/v1/audit-logs`, `/api/v1/audit-logs.csv` | 2 | Read and export who did what |
 | `/api/v1/bulk-uploads` | 12 | The template; upload a file and check every row; list the uploads, one upload, its mistakes and its valid rows; import the rows as drafts, download the reasons, send the drafts for approval; list the files waiting for approval, approve a whole file and follow its approval |
+| `/api/v1/signing-keys` | 2 | The signing keys and whether this server trusts each; rotate to the key this server holds |
 
 In development, Swagger shows all of them at `/swagger`. Every endpoint is explained in [document 05](05_API_Design.md).
 
@@ -192,7 +193,7 @@ The assignment allows any frontend framework, so TypeScript is fine. The older r
 
 About ten minutes, in this order:
 
-1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 54 endpoints."
+1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 56 endpoints."
 2. **Login:** send the wrong password (`401`), then the right one and the code. "Two steps, then a token."
 3. **Roles:** send a request with the wrong role (`403`).
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."
