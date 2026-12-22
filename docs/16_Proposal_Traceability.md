@@ -56,7 +56,7 @@
 | Check by certificate number or by exam details | **Done** | `web/components/verify-forms.tsx` | FR-VER-02, [#16] |
 | Call to scan the QR code | **Partly** | One sentence points to the phone camera. The page has no upload and no scanner | FR-VER-05, no story |
 | Introduction, "How it works", trust | **Done** | `web/app/(public)/page.tsx` | FR-LAND-01, FR-LAND-02 |
-| Link to the mobile app | **Open** | There is no app yet | FR-LAND-02 |
+| Link to the mobile app | **Done** another way | The menu links to the scan page "Scan a QR" ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) | FR-LAND-02 |
 | Link to the staff login | **Done** | `web/components/public-frame.tsx` | FR-LAND-03 |
 
 ### 7.2 Admin / Issuer portal
@@ -158,7 +158,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 |---|---|---|
 | Scanner, result, proof status | **Open** | FR-MOB-01 to 03, 05, [#19] |
 | Entry by hand; messages for unreadable and fake codes | **Open** | FR-MOB-04, 06, [#20] |
-| Share the result | **Done** on the website (print, save as PDF, share sheet or copy); the mobile app is open | FR-VER-07, [#21] |
+| Share the result | **Done** on the website (print, save as PDF, share sheet or copy), also after a scan | FR-VER-07, [#21] |
 | Message for an expired code | **Not needed**: a code does not expire | |
 | Picture of the certificate | **No story** | |
 
@@ -210,7 +210,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Settings for each environment | **Done** | [Contributing, section 4](CONTRIBUTING.md#4-settings) |
 | Blockchain network | **Replaced** | See 7.7 |
 | Public hosting, domain, SSL certificate | **Open** | Prepared for MonsterASP.NET and Vercel, step 8 of the [plan](../plan.md). Pull request [#52] prepares an own server |
-| Build of the mobile app | **Open** | With [#19] |
+| Build of the mobile app | **Done** another way | The scan page is part of the website build ([#19], [ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) |
 | Readiness check | **Done** | `/health` also asks the database |
 
 ### 7.15 Testing

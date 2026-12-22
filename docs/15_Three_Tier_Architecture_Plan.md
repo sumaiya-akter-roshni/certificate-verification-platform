@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** the bulk import and batch approval (the template, the upload and its preview are built) and the mobile app. "Before" and "replaces" below mean the system before these changes.
+**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** a phone app; phones scan on the website instead ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)). "Before" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
@@ -85,7 +85,7 @@ The browser never reaches the database. Only the web server knows the database p
 | Nightly check | Its own program, `Worker` | Runs inside the API (`DailyLedgerCheck`) |
 | Outside copy of the ledger's end | None | One copy every night, on the branch `ledger-copy`. It starts when the site is online |
 | Hosting | Docker Compose with Nginx | Docker stays for a real installation. The demo on MonsterASP.NET and Vercel is prepared |
-| Mobile app | Planned: .NET MAUI | Not built |
+| Phone scanning | The scan page `/scan/`, not a .NET MAUI app ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) | **Built** |
 
 The reasons for each change are in the [decision records](adr/README.md) 0009 to 0014.
 
@@ -100,6 +100,7 @@ The reasons for each change are in the [decision records](adr/README.md) 0009 to
 | Home page: check a certificate, "How it works" | `/` | **Built** |
 | Result of a QR link | `/v/{token}` | **Built** |
 | Daily ledger roots | `/ledger/` | **Built** (US-26) |
+| Scan a QR, also offline | `/scan/` | **Built** (US-19, US-20) |
 | Staff login with 2FA | `/staff/login/` | **Built.** Replaced `Login.razor` of `AdminPortal` |
 | Dashboard | `/staff/` | **Built.** Replaced `Home.razor` of `AdminPortal` |
 | Certificates | `/staff/certificates/` | **Built.** Replaced `CertificateList.razor` of `AdminPortal` |
@@ -334,7 +335,7 @@ What document 03 says about signing, roles, 2FA and public data stays. These poi
 | Signing key | It is an environment variable at a shared hosting company | Make a key only for the demo. **The Board's real key must never be put there.** A real installation uses a key vault behind `ISigningService` |
 | Database password | The website needs it | A second database user with "Read+Write" only. The owner's password stays with the person who updates the tables |
 | Visitor's address | The request limits count by address | Vercel sends it, together with a secret that only the two hosts know. Without the right secret the API ignores it. Check on the first day that two visitors have separate limits |
-| Camera | `Permissions-Policy` blocks it | Allow it only when a scanner is built into the website (FR-VER-05) |
+| Camera | `Permissions-Policy` allows it for our own pages only (`camera=(self)`), for the scan page | Other sites in a frame cannot use it; `frame-ancestors 'none'` blocks frames anyway |
 
 ---
 

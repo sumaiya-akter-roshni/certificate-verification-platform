@@ -440,7 +440,7 @@ https://<public address>/v/<12-character token>#<the JWS>
 ```
 
 - A normal phone camera opens the link. The part before `#` goes to the server: **online check**.
-- The part after `#` is never sent to the server by a browser. It is the JWS, which the mobile app (planned) can check offline with the cached public key.
+- The part after `#` is never sent to the server by a browser. It is the JWS, which the scan page (`/scan/`) checks offline with the public keys it saved (`web/lib/qr-check.ts`).
 
 ### 4.4 Verification order
 
@@ -526,7 +526,7 @@ These were in the first design. They are **not in the code**: no route exists, s
 | Signing keys list and key rotation | `GET /signing-keys`, `POST /signing-keys/rotate` | *(planned)*. Not built. The key is changed by hand (runbook, section 6). |
 | Forgot password and reset | `POST /auth/password/forgot`, `/auth/password/reset` | *(planned)*. Not built. A lost phone needs a new invitation. |
 | Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |
-| Short status for the mobile app | `GET /public/certificates/{no}/status` | *(planned)*. Not built. |
+| Short status for a phone app | `GET /public/certificates/{no}/status` | Not built: the scan page uses `POST /public/verify/qr` (ADR-0019). |
 | Verification receipt | `GET /public/verify/{token}/receipt.pdf` | *(planned)*. Not built. |
 | Audit log filter by user id | `?userId=` | Not built. The filter is `user`, a name or email. |
 

@@ -9,7 +9,7 @@ Advanced .NET course project.
 ## How it works
 
 - Every issued certificate is **digitally signed** (ECDSA P-256) with the Board's private key. Today the API reads that key from a secret setting; a key vault is planned.
-- The certificate's **QR code** carries the public data and the signature, so a phone can verify it offline (the mobile app is planned).
+- The certificate's **QR code** carries the public data and the signature, so a phone can verify it offline on the scan page, `/scan/`.
 - Every issue and revoke event goes into a **hash-chained ledger**. Changing any old record breaks the chain, and a nightly job detects it.
 - **Maker–checker:** one staff member creates a certificate, a different one approves it.
 
@@ -28,7 +28,7 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 | PDF and QR code | QuestPDF, QRCoder |
 | Tests | xUnit, Testcontainers, Playwright |
 | Delivery | Docker, Nginx; GitHub Actions checks every pull request |
-| Planned, not built yet | Mobile app (.NET MAUI), key vault |
+| Planned, not built yet | Key vault (a phone app was replaced by the scan page, ADR-0019) |
 
 ## Start here
 
@@ -183,7 +183,7 @@ The migration also creates the `certverify_app` database role. It can read and a
 | `deploy/` | Docker Compose files, Nginx, first set-up, database backup and restore |
 | `postman/` | Postman collection for the API |
 
-The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI workload.
+There is no separate phone app: phones scan on the website (`/scan/`, ADR-0019).
 
 ## Status
 

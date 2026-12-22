@@ -9,7 +9,7 @@ The significant decisions, each with its options and consequences.
 | [0003](../adr/0003-three-tiers-clean-architecture.md) | One API in three tiers, with Clean Architecture references | accepted | 2026-12-17 |
 | [0004](../adr/0004-use-postgresql.md) | PostgreSQL as the database | superseded by 0009 | 2026-12-17 |
 | [0005](../adr/0005-use-blazor.md) | Blazor for both websites | superseded by 0010 | 2026-12-17 |
-| [0006](../adr/0006-use-maui.md) | .NET MAUI for the mobile app | accepted, not built yet | 2026-12-17 |
+| [0006](../adr/0006-use-maui.md) | .NET MAUI for the mobile app | superseded by 0019 | 2026-12-17 |
 | [0007](../adr/0007-run-with-docker-compose.md) | Docker Compose for the whole platform | accepted and built | 2026-12-17 |
 | [0008](../adr/0008-plain-background-service.md) | A plain background service for the nightly check | accepted and built | 2026-12-18 |
 | [0009](../adr/0009-use-sql-server.md) | SQL Server with append-only ledger tables | accepted and built | 2026-12-22 |
@@ -22,8 +22,9 @@ The significant decisions, each with its options and consequences.
 | [0016](../adr/0016-import-in-a-background-service-inside-the-api.md) | Import the rows of an upload in a background service inside the API | accepted and built | 2026-12-22 |
 | [0017](../adr/0017-approve-a-batch-one-certificate-at-a-time.md) | Approve a whole batch one certificate at a time, in the background | accepted and built | 2026-12-22 |
 | [0018](../adr/0018-rotate-to-the-key-the-server-holds.md) | Rotate the signing key to the key the server holds | accepted and built | 2026-12-22 |
+| [0019](../adr/0019-scan-page-instead-of-a-phone-app.md) | A scan page on the website instead of a phone app | accepted and built | 2026-12-22 |
 
-0006 is decided but not built. 0011 and 0014 are prepared but not online. The nightly GitHub Action of 0012
+0006 was never built; 0019 replaced it. 0011 and 0014 are online; the pages reach the API once MonsterASP turns on HTTPS. The nightly GitHub Action of 0012
 (`.github/workflows/ledger-copy.yml`) starts when the site is online. The steps are in
 [plan.md](../../plan.md).
 

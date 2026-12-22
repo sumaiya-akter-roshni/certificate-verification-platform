@@ -49,12 +49,12 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and the pages, on ev
 | `X-Frame-Options` and `frame-ancestors` | Never in a frame | Clickjacking |
 | `X-Content-Type-Options` | `nosniff` | Files run as another type |
 | `Referrer-Policy` | `no-referrer` | Leaking a certificate link to other sites |
-| `Permissions-Policy` | No camera, microphone or location | Misuse of device features |
+| `Permissions-Policy` | The camera for our own pages only (the scan page); no microphone or location | Misuse of device features |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Attacks from another window |
 
 **When you write a page:** do not use `onclick="..."`, `style="..."` or `<script>` with code inside. The browser will not run them. In `web/` use `onClick` and Tailwind classes, never `style={...}`.
 
-**A page that needs the camera** (QR scan in the browser) must first get `camera=(self)` in `SecurityHeadersMiddleware`.
+**The camera** is allowed with `camera=(self)` in `SecurityHeadersMiddleware` and `web/vercel.json`, for the scan page `/scan/`. The browser still asks the visitor first.
 
 **CORS is not turned on.** All pages have the same address as the API. Without CORS, other websites cannot read the API's answers.
 
