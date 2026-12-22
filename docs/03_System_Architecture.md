@@ -4,7 +4,7 @@
 **Document:** 03 — System architecture
 **Based on:** [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [02_Database_Design_ERD.md](02_Database_Design_ERD.md)
 **Diagrams:** open [03_Architecture_Diagrams.html](03_Architecture_Diagrams.html) in any browser (works offline). It shows the same diagrams as this file.
-**Status:** this describes the system as it is built on 22 December 2026. *(planned)* marks technology or features that are not in the code yet. Which features are built is in [16](16_Proposal_Traceability.md). The hosting plan (MonsterASP.NET for the API and database, Vercel for the pages) is in [15](15_Three_Tier_Architecture_Plan.md). It is decided, but **not done**.
+**Status:** this describes the system as it is built on 22 December 2026. *(planned)* marks technology or features that are not in the code yet. Which features are built is in [16](16_Proposal_Traceability.md). The hosting (the API on Render, the database on MonsterASP.NET, the pages on Vercel) is in [15](15_Three_Tier_Architecture_Plan.md), and its present state is in [18](18_Live_Site_Summary.md). It has been online since 22 December 2026.
 
 ---
 
@@ -486,7 +486,7 @@ flowchart TB
 |---|---|
 | Development | SQL Server runs in Docker. The API runs from Visual Studio or `dotnet run`; the pages run with `npm run dev` ([README](../README.md#run-locally-for-development)). The API makes its own development key, stored in the user's local application data folder. |
 | Demo / production set-up on one machine | Every part is a Docker image, built on the machine by Docker Compose. The same `docker-compose.yml` runs on one Linux server. Only Nginx is open to the internet (ports 80 and 443). SQL Server is reachable only inside the Docker network. |
-| Hosting on MonsterASP.NET and Vercel | Decided, **not done**. See [15](15_Three_Tier_Architecture_Plan.md). |
+| Hosting on Render, MonsterASP.NET and Vercel | Online since 22 December 2026. See [15](15_Three_Tier_Architecture_Plan.md) and [18](18_Live_Site_Summary.md). |
 
 **CI (GitHub Actions)**, in `.github/workflows/checks.yml`, runs on every pull request and on every push to `main`:
 

@@ -9,7 +9,7 @@
 | SQL Server 2025 | all data | `ConnectionStrings:CertVerify` | the API does not start |
 | SMTP server | email when the ledger check fails | `Email:*` | email is off, a warning is logged |
 
-Nothing else: no cloud storage, cache, queue, outside login or payment. The signing key is a PEM in `Signing:PrivateKeyPem`, not in a key vault. The Vercel settings for the pages (`web/vercel.json`) are prepared; nothing is deployed there.
+Nothing else: no cloud storage, cache, queue, outside login or payment. The signing key is a PEM in `Signing:PrivateKeyPem`, not in a key vault. The pages run on Vercel (`web/vercel.json`), and the API runs on Render ([ADR-0020](../adr/0020-api-on-render.md)).
 
 ## Packages that shape the code
 

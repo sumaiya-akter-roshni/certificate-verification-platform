@@ -35,6 +35,7 @@ Verification gives exactly one result: **Authentic**, **Revoked**, **Tampered** 
 | You want to | Read |
 |---|---|
 | See what the teacher asks for and where it is | [Assignment requirements](docs/17_Assignment_Requirements.md) |
+| Try the platform online | [Live site summary](docs/18_Live_Site_Summary.md) |
 | Know what to do next, and who does it | [plan.md](plan.md) |
 | Understand the finished system | [Document 15](docs/15_Three_Tier_Architecture_Plan.md) |
 | Find any other document | [Documentation index](docs/README.md) |
@@ -59,6 +60,7 @@ Read these on GitHub (click to open):
 | 15 | [3-tier architecture](docs/15_Three_Tier_Architecture_Plan.md): how the finished system works, with Next.js, ASP.NET Core API and SQL Server |
 | 16 | [Proposal traceability](docs/16_Proposal_Traceability.md): every module of the proposal and its status |
 | 17 | [Assignment requirements](docs/17_Assignment_Requirements.md): what the teacher asks for, with proof |
+| 18 | [Live site summary](docs/18_Live_Site_Summary.md): where the platform runs, what was checked, how to try it |
 
 Guides for daily work:
 
@@ -187,8 +189,8 @@ There is no separate phone app: phones scan on the website (`/scan/`, ADR-0019).
 
 ## Status
 
-Built and tested: log in with 2FA, staff accounts by invitation, drafts, approval with signature, PDF and QR code, search, revoking with history, the audit log, the bulk upload of an Excel or CSV file with a preview of every row and an import that makes the drafts in the background, the approval of a whole uploaded file (each certificate still signed on its own), the public check, and the nightly check of the ledger.
+Built and tested: log in with 2FA, staff accounts by invitation, drafts, approval with signature, PDF and QR code, search, revoking with history, the audit log, the bulk upload of an Excel or CSV file with a preview of every row and an import that makes the drafts in the background, the approval of a whole uploaded file (each certificate still signed on its own), the public check, the scan page that also works offline, the change of the signing key, and the nightly check of the ledger with a public page of its daily roots.
 
-Not built yet: the mobile app, changing the signing key and the public page with one ledger value for each day. The platform is not online yet; it is prepared for MonsterASP.NET (API and database) and Vercel (pages). [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
+The platform is online since 22 December 2026: the pages on Vercel, the API on Render, and the database on MonsterASP.NET. [The live site summary](docs/18_Live_Site_Summary.md) gives the present state. [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
 
 Work is tracked on the [project board](https://github.com/users/sumaiya-akter-roshni/projects/1): 27 user stories and 4 setup tasks, split into 6 sprints. Each user story is an [issue](../../issues) with the same number (US-06 is issue #6).

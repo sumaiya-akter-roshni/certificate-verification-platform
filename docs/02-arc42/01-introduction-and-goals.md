@@ -19,7 +19,7 @@ gives every certificate a signature that anyone can check at once.
 - An Auditor reads the audit log and exports it as CSV. Every staff member sees the history of a certificate.
 
 Every story of the SRS is built; phones scan on the website (`/scan/`, [ADR-0019](../adr/0019-scan-page-instead-of-a-phone-app.md)), not in an app. The
-site is online: the pages on Vercel, the API and its database on MonsterASP.NET. The pages reach the API once MonsterASP turns on HTTPS. The full list with its state is in the
+site is online since 22 December 2026: the pages on Vercel, the API on Render and its database on MonsterASP.NET ([ADR-0020](../adr/0020-api-on-render.md)). The present state is in [document 18](../18_Live_Site_Summary.md). The full list with its state is in the
 [RTM](../05-rtm/README.md); the requirements come from `docs/01_SRS_and_User_Stories.md`.
 
 ## Quality goals

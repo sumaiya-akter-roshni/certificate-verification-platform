@@ -1,6 +1,6 @@
 # Build plan
 
-**Date:** 2026-12-22 · **Built:** steps 1 to 5, 7 and 9 to 11 · **Open:** 6 (bulk upload), 8 (hosting), 12, 13 · **Setup:** decided, see [section 3](#3-decisions)
+**Date:** 2026-12-22 · **Built:** steps 1 to 7 and 9 to 12 · **Online:** step 8, with a few points left · **Open:** 13 · **Setup:** decided, see [section 3](#3-decisions)
 
 This is the only plan of the project. It says **what to do, in which order, and who does it**. How the finished
 system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
@@ -9,7 +9,7 @@ system works is in [document 15](docs/15_Three_Tier_Architecture_Plan.md).
 
 - **Backend:** ASP.NET Core 10 Web API in three tiers. It exists and works; we extend it.
 - **Database:** Microsoft SQL Server 2025. Done.
-- **Hosting:** the API and the database go to MonsterASP.NET, the pages to Vercel. Not online yet.
+- **Hosting:** online since 22 December 2026. The pages are on Vercel, the API on Render, and the database on MonsterASP.NET ([ADR-0020](docs/adr/0020-api-on-render.md)).
 - **Frontend:** Next.js, built to static files. The public and the staff pages are done; Blazor is deleted.
 
 **The assignment comes first.** The teacher asks for a Web API with login, DTOs, a mapper, three tiers, two models
@@ -37,9 +37,9 @@ The proof for each row, with files and test results, is in
 | Question | Decision | Record |
 |----------|----------|--------|
 | Which database? | SQL Server 2025, with append-only ledger tables | [ADR-0009](docs/adr/0009-use-sql-server.md) |
-| Where does it run? | API and database on MonsterASP.NET. Course demo with made-up students only | [ADR-0011](docs/adr/0011-host-demo-on-monsterasp.md) |
+| Where does it run? | API on Render, database on MonsterASP.NET. Course demo with made-up students only | [ADR-0011](docs/adr/0011-host-demo-on-monsterasp.md), [ADR-0020](docs/adr/0020-api-on-render.md) |
 | Which frontend? | Next.js as static files | [ADR-0010](docs/adr/0010-use-nextjs-static-files.md) |
-| Where do the pages run? | On Vercel, which passes `/api` on to MonsterASP.NET. With Docker the API still sends them | [ADR-0014](docs/adr/0014-pages-on-vercel.md) |
+| Where do the pages run? | On Vercel, which passes `/api` on to the API on Render. With Docker the API still sends them | [ADR-0014](docs/adr/0014-pages-on-vercel.md) |
 | Is TypeScript allowed? | Yes. The assignment says "any frontend framework" | [Document 17](docs/17_Assignment_Requirements.md) |
 | Blockchain? | No, by the teacher's instruction. Signature and hash chain instead | [ADR-0001](docs/adr/0001-no-blockchain.md) |
 
@@ -90,7 +90,7 @@ flowchart LR
     s2 --> s6["6 Bulk upload"]
     s3 -->|"6c only"| s6
     s3 --> s7["7 API ready<br/>for the internet"]
-    s4 --> s8["8 Online:<br/>MonsterASP.NET, Vercel"]
+    s4 --> s8["8 Online:<br/>Render, MonsterASP.NET, Vercel"]
     s5 --> s8
     s7 --> s8
     s1 --> s9["9 Next.js public,<br/>the rest"]
@@ -126,7 +126,7 @@ database: merge one at a time, and create the later migration again instead of m
 - [x] A new test: no endpoint uses `CertVerify.Infrastructure`. Today that rule for tier 1 is kept, but not tested.
 - [x] The same for `web/`: `npm ci`, type check, build, browser tests and `npm audit`, with Node.js 24.
 - [x] `.gitignore`: add `.env*` with the exception `!.env.example`.
-- [ ] Decide what happens with the open pull requests, see [section 7](#7-open-pull-requests).
+- [x] Decide what happens with the open pull requests, see [section 7](#7-open-pull-requests).
 - [x] Close #29: Docker Compose exists, and Redis, MinIO and Seq are not needed.
 
 **Done when:** a pull request with a broken test is red.
@@ -232,7 +232,7 @@ Three pull requests:
 - [x] The import runs inside the API. A file is checked in the request (6a.2, under a second for 10,000 rows), and
       only the import has a background service; the status of the `BulkUpload` row is its job list (10,000 drafts in
       2.5 s on a laptop).
-- [ ] Postman: template, upload, status, errors, import, submit, approve. All but approve are in the collection.
+- [x] Postman: template, upload, status, errors, import, submit, approve.
 
 **Tests first:** missing column; empty file; duplicate rows; a restart in the middle → nothing twice and nothing
 missing; the approval entries name the Approver, not the system.
@@ -244,7 +244,7 @@ missing; the approval entries name the Approver, not the system.
 **Suggested owner:** `sumaiya-akter-roshni` · **Design:** [document 15, section
 4](docs/15_Three_Tier_Architecture_Plan.md#4-tiers-1-and-2-changes-in-the-api)
 
-With Docker, Nginx hides the staff endpoints. On MonsterASP.NET everyone can reach them, so this step is not optional.
+With Docker, Nginx hides the staff endpoints. On Render and MonsterASP.NET everyone can reach them, so this step is not optional.
 
 - [x] A removed user or role loses access at once, not after 15 minutes (R-08). A used 2FA code does not work twice
       (R-10). Wrong passwords that arrive at the same moment are all counted.
@@ -263,10 +263,10 @@ With Docker, Nginx hides the staff endpoints. On MonsterASP.NET everyone can rea
 **Done when:** the [security checklist](docs/09_Security_Checklist.md) is done again for this setup.
 **Depends on:** 3.
 
-### Step 8: Put it online: MonsterASP.NET and Vercel
+### Step 8: Put it online: Render, MonsterASP.NET and Vercel
 
 **Suggested owner:** `ALPHAMAN-0` · **Design:** [document 15, section
-8](docs/15_Three_Tier_Architecture_Plan.md#8-hosting-on-monsteraspnet-and-vercel)
+8](docs/15_Three_Tier_Architecture_Plan.md#8-hosting-on-render-monsteraspnet-and-vercel)
 
 Prepared and tried on a local computer:
 
@@ -276,13 +276,16 @@ Prepared and tried on a local computer:
 - [x] A GitHub Action wakes the site every night and saves the end of the ledger. It starts when the repository
       variable `API_URL` is set.
 
+Online since 22 December 2026 ([document 18](docs/18_Live_Site_Summary.md)):
+
+- [x] The pages on Vercel, the API on Render with HTTPS ([ADR-0020](docs/adr/0020-api-on-render.md)), and the database on MonsterASP.NET.
+- [x] Settings as environment variables on every host, never in the repository.
+
 Still to do, with the accounts of the owner:
 
-- [ ] Create the website and the SQL Server database. **Ask for HTTPS on the first day:** it needs a support ticket,
-      and nobody may log in before it works.
 - [ ] Two database users: the owner makes the tables from your computer, the website uses one that can only read and
       write.
-- [ ] Settings as environment variables on both hosts, never in the repository. A signing key made only for the demo.
+- [ ] `API_URL` on GitHub: the address of the API on Render. The nightly copy of the ledger's end needs it.
 - [ ] Log in to every account once, so that 2FA is set up before the address is shared.
 - [ ] Export the database before every update and once a week. The free plan makes no backups.
 
@@ -375,22 +378,22 @@ squash merge. Each person commits their own models from their own account, so th
 
 ## 7. Open pull requests
 
-Checked on 2026-12-22.
+None on 2026-12-22. What happened to the ones that were closed without a merge:
 
-| Pull request | What it is | Suggestion |
-|--------------|------------|------------|
-| #63 SQL Server, revocation, audit log; #64 forms before the page is ready | Both are part of #65 | Close them when #65 is merged |
-| #59 bulk upload template, #46 test data generator | Parts of step 6 | Merged with #11, with the commits of `tithi584` |
-| #61 Merkle root calculator | Part of #26 in step 12 | In S14, with the commit of `tithi584`. Close #61 when S14 is merged |
-| #53, #54 Blazor pages | New pages in the old public portal, which is deleted | Close. The same content is in `web/` |
-| #52 HTTPS for an own server | For the Docker setup | Useful for a real installation, not for this demo |
+| Pull request | What it is | Result |
+|--------------|------------|--------|
+| #63 SQL Server, revocation, audit log; #64 forms before the page is ready | Both are part of #65 | In `main` through #65 |
+| #59 bulk upload template, #46 test data generator | Parts of step 6 | In `main` through #72, with the commits of `tithi584` |
+| #61 Merkle root calculator | Part of #26 in step 12 | In `main` through #75, with the commit of `tithi584` |
+| #53, #54 Blazor pages | New pages in the old public portal, which is deleted | Not merged. The same content is in `web/` |
+| #52 HTTPS for an own server | For the Docker setup | Not merged. Useful for a real installation, not for this demo |
 
 ## 8. Main risks
 
 | Risk | What we do |
 |------|------------|
 | The teacher wants two models from each person, and those of `tithi584` have no feature yet | Step 6 is the most important open step |
-| HTTPS on the free plan comes late | Ask on the first day of step 8. Second choice: Azure's free services |
+| HTTPS on the free plan comes late | Met for the API: Render gives HTTPS at once ([ADR-0020](docs/adr/0020-api-on-render.md)). If the API goes back to MonsterASP.NET, ask for HTTPS on the first day. Second choice: Azure's free services |
 | The program needs more than 256 MB | Measure after step 6. Second choice: Azure |
 | The free host is stopped or changed | Weekly export; the setup steps work on any host with IIS and SQL Server |
 | A real student is entered | "Demo" banner and made-up data only. The host's terms forbid real personal data |

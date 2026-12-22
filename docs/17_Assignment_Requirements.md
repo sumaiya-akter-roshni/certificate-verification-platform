@@ -19,7 +19,7 @@
 | R3 | API documentation in Notion (optional) | **Ready to import** | 11 pages in [`docs/notion/`](notion/README.md), made from the Postman collection and document 05. Importing them into Notion is a step for a person (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/`, online on Vercel (section 8) |
 
-All 634 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 137 browser tests of the pages, each in Chromium, Firefox and WebKit. GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
+All 635 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 148 browser tests of the pages, each in Chromium, Firefox and WebKit (one offline test runs only in Chromium). GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 

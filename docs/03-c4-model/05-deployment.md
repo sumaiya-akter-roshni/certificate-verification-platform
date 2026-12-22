@@ -76,6 +76,6 @@ flowchart TB
 | Web API | Database | Connection string from user-secrets or the environment | SQL Server protocol (TCP) |
 | Staff and Public Site | Web API | Base address by the `/api` rewrite of `npm run dev` | HTTP on a developer machine |
 
-Hosting on Vercel is prepared in `web/vercel.json` and is **not deployed**. It would send `/api` to the API.
+The demo is online. Vercel sends the pages, and `web/vercel.json` passes `/api` on to the API on Render ([ADR-0020](../adr/0020-api-on-render.md)).
 
 **Evidence:** `deploy/docker-compose.yml`, `deploy/nginx/default.conf.template`, `README.md`, `src/CertVerify.Api/Properties/launchSettings.json`, `web/next.config.ts`, `web/package.json`

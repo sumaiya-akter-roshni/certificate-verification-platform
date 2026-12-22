@@ -3,7 +3,7 @@
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 15 — Target architecture: Next.js, ASP.NET Core API and SQL Server, without a blockchain
 **Based on:** original project proposal (version 1.0), [01_SRS_and_User_Stories.md](01_SRS_and_User_Stories.md), [03_System_Architecture.md](03_System_Architecture.md), [14_Solution_Research.md](14_Solution_Research.md)
-**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Prepared, not online yet:** the hosting (section 8). **Not built:** a phone app; phones scan on the website instead ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)). "Before" and "replaces" below mean the system before these changes.
+**Status:** Decided on 22 December 2026. **Built:** everything in sections 2 to 7. **Online since 22 December 2026:** the hosting (section 8). **Not built:** a phone app; phones scan on the website instead ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)). "Before" and "replaces" below mean the system before these changes.
 
 This document explains **how the finished system works**. What to do, in which order and by whom is in [plan.md](../plan.md).
 
@@ -11,7 +11,7 @@ This document explains **how the finished system works**. What to do, in which o
 
 ## 1. Summary
 
-The platform gets three parts: **Next.js** pages that run in the browser, one **ASP.NET Core 10 API** that holds all rules, and a **SQL Server 2025** database. For the course demo, the API and the database go to MonsterASP.NET's free plan and the pages to Vercel.
+The platform gets three parts: **Next.js** pages that run in the browser, one **ASP.NET Core 10 API** that holds all rules, and a **SQL Server 2025** database. For the course demo, the API goes to Render's free plan, the database to MonsterASP.NET's free plan, and the pages to Vercel.
 
 Most of the project stays as it is: the certificate rules, the signing code, the login and the addresses of the API. New are the pages and the database code.
 
@@ -83,8 +83,8 @@ The browser never reaches the database. Only the web server knows the database p
 | Rules and signing | `Application`, `Domain`, `Verification` | The same, with a comparison with the ledger in every check |
 | Database | PostgreSQL | SQL Server 2025, with append-only ledger tables |
 | Nightly check | Its own program, `Worker` | Runs inside the API (`DailyLedgerCheck`) |
-| Outside copy of the ledger's end | None | One copy every night, on the branch `ledger-copy`. It starts when the site is online |
-| Hosting | Docker Compose with Nginx | Docker stays for a real installation. The demo on MonsterASP.NET and Vercel is prepared |
+| Outside copy of the ledger's end | None | One copy every night, on the branch `ledger-copy`. It starts when `API_URL` is set on GitHub |
+| Hosting | Docker Compose with Nginx | Docker stays for a real installation. The demo is online: the API on Render, the database on MonsterASP.NET, the pages on Vercel |
 | Phone scanning | The scan page `/scan/`, not a .NET MAUI app ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) | **Built** |
 
 The reasons for each change are in the [decision records](adr/README.md) 0009 to 0014.
@@ -275,7 +275,7 @@ sequenceDiagram
     G->>G: Saves tonight's number and hash
 ```
 
-If the ledger is broken, the API also sends the email alarm that exists today.
+If the ledger is broken, the API also sends the email alarm that exists today. On Render that e-mail cannot leave the host, because outgoing mail ports are blocked (section 8).
 
 ---
 
@@ -301,7 +301,7 @@ If the ledger is broken, the API also sends the email alarm that exists today.
 
 All rules R1 to R8 of [document 02](02_Database_Design_ERD.md) stay in the database.
 
-EF Core must be told about the trigger (`HasTrigger`), or saving fails. The tests get a SQL Server container instead of PostgreSQL. In Docker, backup and restore still use the scripts in `deploy/database/`; on MonsterASP.NET an export with `sqlpackage` replaces them ([Runbook, section 8](RUNBOOK.md#8-planned-monsteraspnet)). In Docker, the image is `mcr.microsoft.com/mssql/server:2025-latest`, which needs 2 GB of memory. It starts the Developer edition, which is not allowed in production; set `MSSQL_PID=Express` there.
+EF Core must be told about the trigger (`HasTrigger`), or saving fails. The tests get a SQL Server container instead of PostgreSQL. In Docker, backup and restore still use the scripts in `deploy/database/`; on MonsterASP.NET an export with `sqlpackage` replaces them ([Runbook, section 8](RUNBOOK.md#8-hosting-render-monsteraspnet-and-vercel)). In Docker, the image is `mcr.microsoft.com/mssql/server:2025-latest`, which needs 2 GB of memory. It starts the Developer edition, which is not allowed in production; set `MSSQL_PID=Express` there.
 
 ### 6.2 The ledger tables
 
@@ -330,7 +330,7 @@ What document 03 says about signing, roles, 2FA and public data stays. These poi
 | Staff endpoints | With Docker, Nginx opens only `/api/v1/public/` to the internet. In the demo every endpoint can be reached | Login, 2FA, roles and limits are checked by the API itself. The [security checklist](09_Security_Checklist.md) was checked again |
 | Login in the browser | Before, the tokens stayed on the server | Access token in memory, 15 minutes. Refresh cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, path `/`, because its name starts with `__Host-` |
 | Forged requests (CSRF) | Forms no longer use an anti-forgery token | Every call needs the access token in a header, which another website cannot add. Only `refresh` and `logout` work with the cookie alone, see the next row |
-| Neighbours on the same host | Addresses like `other.runasp.net` belong to strangers. `runasp.net` is not on the [public suffix list](https://publicsuffix.org/list/public_suffix_list.dat), so a browser counts them as the same site, and `SameSite=Strict` does not stop them | `refresh` and `logout` refuse a request whose `Origin` is another address. Browsers always send it with such a request; Postman sends none and still works. The cookie has a name that starts with `__Host-`, which a neighbour cannot set |
+| Neighbours on the same host | Addresses like `other.runasp.net` belong to strangers. `runasp.net` is not on the [public suffix list](https://publicsuffix.org/list/public_suffix_list.dat), so a browser counts them as the same site, and `SameSite=Strict` does not stop them. `vercel.app` and `onrender.com`, where the platform runs now, are on the list | `refresh` and `logout` refuse a request whose `Origin` is another address. Browsers always send it with such a request; Postman sends none and still works. The cookie has a name that starts with `__Host-`, which a neighbour cannot set |
 | Injected scripts (XSS) | Pages are static | The content policy allows only our own files and known inline scripts. In a test, Chrome blocked an injected script |
 | Signing key | It is an environment variable at a shared hosting company | Make a key only for the demo. **The Board's real key must never be put there.** A real installation uses a key vault behind `ISigningService` |
 | Database password | The website needs it | A second database user with "Read+Write" only. The owner's password stays with the person who updates the tables |
@@ -339,17 +339,26 @@ What document 03 says about signing, roles, 2FA and public data stays. These poi
 
 ---
 
-## 8. Hosting on MonsterASP.NET and Vercel
+## 8. Hosting on Render, MonsterASP.NET and Vercel
+
+The platform is online since 22 December 2026. [Document 18](18_Live_Site_Summary.md) gives the present state. This section gives the set-up. The database runs on MonsterASP.NET (8.1 and 8.2). The steps there for the API are the way back, if it ever leaves Render.
 
 | Part | Host | Address |
 |---|---|---|
-| Pages (`web/`) | Vercel | The address that everybody uses, also in the QR codes |
-| API and nightly check | MonsterASP.NET | Known only to Vercel, the GitHub Action and Postman |
-| Database | MonsterASP.NET | Never public, except for the owner while the tables are made |
+| Pages (`web/`) | Vercel | The address that everybody uses, also in the QR codes. Deployed by hand with `vercel deploy --prod` from `web/`; Vercel is not connected to GitHub |
+| API and nightly check | Render, free plan, Frankfurt | Its address goes into `API_ORIGIN` on Vercel and `API_URL` on GitHub. Each version is started by hand, from `deploy/Dockerfile` |
+| Database | MonsterASP.NET | Reached by the API over TLS from outside. The owner uses it while the tables are made |
 
-Why two hosts: [ADR-0014](adr/0014-pages-on-vercel.md). Nothing in this section was tried on the hosts themselves. The program was tried inside IIS Express on Windows, and the pages with Vercel's rules on a local computer.
+Why two hosts: [ADR-0014](adr/0014-pages-on-vercel.md). Why the API moved from MonsterASP.NET to Render: [ADR-0020](adr/0020-api-on-render.md). The steps for the API on MonsterASP.NET were tried on 22 December 2026; only HTTPS was missing there.
 
-### 8.1 Limits of the free plan
+### 8.0 Render (the API now)
+
+- **Service:** `deb-certverify-api`, free plan, region Frankfurt. The health check is `/health`.
+- **Limits:** it sleeps after 15 minutes without a request, and the first answer after that takes half a minute to a minute. It has 512 MB of memory. Outgoing mail ports are blocked, so the ledger alarm e-mail cannot be sent from there. Its disk is temporary; this is fine, because the API keeps nothing on disk in production.
+- **Settings:** those of 8.3, and `PORT` = 8080, where Render sends the requests. Render passes settings on to the build, so `NEXT_PUBLIC_DEMO` = 1 puts the demo banner on the pages of the image too.
+- **Deploys:** automatic deploys are off. A new version is started by hand in Render.
+
+### 8.1 Limits of the MonsterASP.NET free plan
 
 | Limit | Answer |
 |---|---|
@@ -363,7 +372,7 @@ Why two hosts: [ADR-0014](adr/0014-pages-on-vercel.md). Nothing in this section 
 | [Upper and lower case are equal](https://help.monsterasp.net/databases/mssql/create-database) in the database | Token column with a binary collation |
 | May be changed or stopped at any time | Everything needed for a new start is in the repository and in the last export |
 
-### 8.2 First set-up
+### 8.2 First set-up on MonsterASP.NET
 
 1. Create the free website and the SQL Server 2025 database in the control panel.
 2. Write the support ticket for HTTPS. Do not wait with the next steps.
@@ -382,7 +391,7 @@ Tried on SQL Server 2025 on a local computer: the set-up needs only the rights o
 
 ### 8.3 Settings
 
-**On MonsterASP.NET:**
+**On the API's host (Render now, MonsterASP.NET as the way back):**
 
 | Variable | Value |
 |---|---|
@@ -393,7 +402,8 @@ Tried on SQL Server 2025 on a local computer: the set-up needs only the rights o
 | `Verification__IpHashKey` | New random text |
 | `ReverseProxy__Secret` | New random text. The same value as `ORIGIN_SECRET` on Vercel |
 | `AllowedHosts` | The host name of the API |
-| `Email__Host` and the other `Email__…` | An outside mail server, for the ledger alarm |
+| `NEXT_PUBLIC_DEMO` | Only on Render: 1. It is read when the image is built |
+| `Email__Host` and the other `Email__…` | An outside mail server, for the ledger alarm. Not on Render: its free plan blocks mail ports |
 
 **On Vercel:**
 
@@ -408,7 +418,7 @@ All settings are explained in [Contributing, section 4](CONTRIBUTING.md#4-settin
 
 ### 8.4 Publish
 
-The API: start the workflow **Deploy API** (`.github/workflows/deploy-api.yml`) on GitHub, by hand. Web Deploy runs only on Windows, so the workflow does it on a Windows runner, as MonsterASP.NET's [command-line guide](https://help.monsterasp.net/websites/deploy/command-line) shows:
+On Render, the API is started by hand in Render, from `deploy/Dockerfile`. The way back to MonsterASP.NET: start the workflow **Deploy API** (`.github/workflows/deploy-api.yml`) on GitHub, by hand. Web Deploy runs only on Windows, so the workflow does it on a Windows runner, as MonsterASP.NET's [command-line guide](https://help.monsterasp.net/websites/deploy/command-line) shows:
 
 - It publishes without a runtime identifier and starts the API through `dotnet`. The same files then run in a 32-bit and in a 64-bit application pool; the host does not say which one a site gets. The native files of other systems are left out (57 MB instead of 175 MB).
 - With "setup-database" ticked it first runs `setup-database` as the database owner (step 5 of 8.2).
@@ -440,7 +450,7 @@ Then upload the folder `publish`. `PublishReadyToRun` makes the start faster, bu
 - **Memory:** `CertVerify.Api.csproj` turns off the server garbage collector, which keeps a heap for each processor core. The free plan gives 256 MB.
 - **Logs:** `web.config` writes start-up errors, warnings and `LEDGER BROKEN` to `logs\stdout_*.log` in the site's folder, because the host keeps no other logs. Request logs are off, so the file grows slowly; delete old files now and then.
 - **A slow database at the start:** the API tries again three times (`Database:StartupRetries`), then starts anyway and answers 503 on `/health` until the database is back. A key that does not match the registered one still stops it.
-- **Waking up:** the pages wait up to 45 seconds for a check and say after 5 seconds that the server is waking up. A reload while it wakes up does not sign anyone out.
+- **Waking up:** the pages wait up to 100 seconds for a check and say after 5 seconds that the server is waking up. A reload while it wakes up does not sign anyone out.
 
 - **Request limit:** `Program.cs` sets it for IIS too. Without it, IIS accepted a request of 2 MB.
 - **Server names:** `src/CertVerify.Api/web.config` removes the headers `Server` and `X-Powered-By`.
@@ -458,7 +468,7 @@ The steps, their owners and their tests are in [plan.md](../plan.md).
 | Section 6: SQL Server | 2, **built** |
 | Section 4: ledger comparison, trusted keys | 3, **built** |
 | Section 4: all other changes in the API; section 7 | 7, **built** |
-| Section 8: hosting; section 5.3: the nightly copy | 8, prepared |
+| Section 8: hosting; section 5.3: the nightly copy | 8, online. The nightly copy waits for `API_URL` on GitHub |
 | Section 3: public pages | 9, **built** |
 | Section 3: staff pages | 10 and 11, **built**, except bulk upload |
 
@@ -475,7 +485,7 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 | 2.4 | .NET 10 and C# are a course requirement | The API stays .NET 10 and C#. The pages are in TypeScript, which the assignment allows |
 | 2.2 | Blazor websites, PostgreSQL | Next.js, SQL Server |
 | 2.2, 2.4 | Azure Key Vault; the key never leaves it | Demo: an environment variable with a demo key. Real use: a key vault |
-| 2.3 | Linux containers behind Nginx | Demo: IIS at MonsterASP.NET, pages on Vercel. Real use: Docker |
+| 2.3 | Linux containers behind Nginx | Demo: the API in a Docker container on Render, the database at MonsterASP.NET, pages on Vercel. Real use: Docker |
 | 2.4 | PDFs are kept in file storage | PDFs are made on request and not kept, as today |
 | FR-LED-02 | Rights and a trigger protect the ledger | Rights and append-only ledger tables |
 | NFR-SEC-06 | Anti-forgery tokens on web forms | Not needed: no form is sent with a cookie alone |
@@ -490,7 +500,7 @@ The [requirements document](01_SRS_and_User_Stories.md) is not changed here, bec
 
 | Risk | What we do |
 |---|---|
-| HTTPS comes late or not at all | Ask on the first day. Nobody enters a password before it works. Second choice: Azure, which has HTTPS from the start, or the own server that pull request [#52] prepares |
+| HTTPS comes late or not at all | Met for the API: Render gives HTTPS at once ([ADR-0020](adr/0020-api-on-render.md)). If MonsterASP.NET is used again, ask for HTTPS on the first day. Nobody enters a password before it works. Second choice: Azure, which has HTTPS from the start, or the own server that pull request [#52] prepares |
 | The program needs more than 256 MB | Look at the memory after bulk upload is built, and read files in small parts. Second choice: Azure, with 1,024 MB |
 | The free plan changes or ends | Weekly export; the set-up in 8.2 works for any host with IIS and SQL Server |
 | The secret of the two hosts is missing or different | All visitors share one request limit. Check it on the first day (section 7) |

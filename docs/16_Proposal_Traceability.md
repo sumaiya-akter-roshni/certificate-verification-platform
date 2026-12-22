@@ -18,7 +18,7 @@
 | **No story** | The proposal asks for it, but no user story covers it. Section 5 lists these |
 
 - Paths are short: `Application/…` means `src/CertVerify.Application/…`.
-- "Done" describes today's Next.js pages in `web/` and the API. Steps 6, 8 and 12 of the [plan](../plan.md) build what is **Open**.
+- "Done" describes today's Next.js pages in `web/` and the API. What is left is in step 13 of the [plan](../plan.md) and in [section 5](#5-gaps-that-no-story-covers).
 - The proposal itself is kept outside the repository.
 
 ---
@@ -27,20 +27,20 @@
 
 | Module | Status | Biggest gap |
 |---|---|---|
-| 7.1 Landing page | **Partly** | Scanner or upload of a QR picture |
+| 7.1 Landing page | **Done** | |
 | 7.2 Admin portal | **Done** | Only a filter by issue date is missing; no story asks for it |
 | 7.3 Certificate creation | **Done** | |
-| 7.4 Bulk upload | **Open** | All of it |
+| 7.4 Bulk upload | **Done** | |
 | 7.5 Hash and proof | **Done** | |
 | 7.6 QR code | **Done** | |
-| 7.7 Blockchain | **Replaced** | The outside copy starts when the site is online |
+| 7.7 Blockchain | **Replaced** | The outside copy of the ledger's end needs `API_URL` on GitHub |
 | 7.8 Public verification | **Done** | – |
-| 7.9 Mobile app | **Open** | All of it |
-| 7.10 Revocation | **Done** | The app is missing, see 7.9 |
-| 7.11 Audit log | **Done** | Bulk upload and app come with their own parts |
+| 7.9 Mobile app | **Done** another way | The scan page of the website; not tried on real phones |
+| 7.10 Revocation | **Done** | |
+| 7.11 Audit log | **Done** | A scan without internet cannot be logged |
 | 7.12 Security | **Done** | |
 | 7.13 Dashboard | **Done** | |
-| 7.14 Deployment | **Partly** | Public hosting and address |
+| 7.14 Deployment | **Partly** | Online for the demo; no own server and no own domain |
 | 7.15 Testing | **Partly** | By hand on real phones; load test |
 | 7.16 Documents and handover | **Partly** | Guides for staff and verifiers |
 | 7.17 Support | **No story** | The team decides |
@@ -54,7 +54,7 @@
 | The proposal asks for | Status | Where it is, or what is missing | Requirement, issue |
 |---|---|---|---|
 | Check by certificate number or by exam details | **Done** | `web/components/verify-forms.tsx` | FR-VER-02, [#16] |
-| Call to scan the QR code | **Partly** | One sentence points to the phone camera. The page has no upload and no scanner | FR-VER-05, no story |
+| Call to scan the QR code | **Done** | The menu leads to the scan page, which reads the camera or a picture | FR-VER-05, [#19] |
 | Introduction, "How it works", trust | **Done** | `web/app/(public)/page.tsx` | FR-LAND-01, FR-LAND-02 |
 | Link to the mobile app | **Done** another way | The menu links to the scan page "Scan a QR" ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) | FR-LAND-02 |
 | Link to the staff login | **Done** | `web/components/public-frame.tsx` | FR-LAND-03 |
@@ -137,7 +137,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Proof reference | **Replaced** | Certificate number, key name and ledger number |
 | Repeat failed transactions | **Not needed** | Everything is saved together, or nothing |
 | Check of the network | **Replaced** | `Api/Ledger/DailyLedgerCheck.cs`, every night, and **Check now** on the dashboard. [#23] |
-| Independent copies of the record | **Partly** | A nightly GitHub Action saves the end of the ledger, once the site is online ([ADR-0012](adr/0012-publish-ledger-head.md)). The public page with one value for each day is open: [#26] |
+| Independent copies of the record | **Partly** | A nightly GitHub Action saves the end of the ledger, once `API_URL` on GitHub holds the address of the API ([ADR-0012](adr/0012-publish-ledger-head.md)). The public page `/ledger/` shows one value for each day: [#26] |
 
 ### 7.8 Public verification
 
@@ -156,8 +156,8 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 
 | The proposal asks for | Status | Requirement, issue |
 |---|---|---|
-| Scanner, result, proof status | **Open** | FR-MOB-01 to 03, 05, [#19] |
-| Entry by hand; messages for unreadable and fake codes | **Open** | FR-MOB-04, 06, [#20] |
+| Scanner, result, proof status | **Done** on the website: `/scan/`, also without internet ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) | FR-MOB-01 to 03, 05, [#19] |
+| Entry by hand; messages for unreadable and fake codes | **Done** on the website | FR-MOB-04, 06, [#20] |
 | Share the result | **Done** on the website (print, save as PDF, share sheet or copy), also after a scan | FR-VER-07, [#21] |
 | Message for an expired code | **Not needed**: a code does not expire | |
 | Picture of the certificate | **No story** | |
@@ -167,7 +167,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | The proposal asks for | Status | What is ready | Requirement, issue |
 |---|---|---|---|
 | Action, reason, confirmation, record of who, when and why | **Done** | `Application/Certificates/RevokeCertificateHandler.cs` | FR-REV-01 to 03, [#22] |
-| Revoked on the website, in the app and in the admin portal | **Partly** | Website and admin portal done; no app yet | FR-REV-04, [#18], [#22] |
+| Revoked on the website, in the app and in the admin portal | **Done** | Website, scan page and admin portal. Without internet the scan page says that revocation was not checked | FR-REV-04, [#18], [#22] |
 | Audit log and proof | **Done** | Ledger entry and audit entry in the same transaction | FR-REV-03, [#22] |
 
 ### 7.11 Audit log
@@ -178,9 +178,9 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Proof and QR code made | **Done** | Part of the approval entry, with ledger number and key name | [#6] |
 | Download of a QR code or PDF | **No story** | Not logged | |
 | Revoke | **Done** | | [#22] |
-| Bulk upload | **Open** | Comes with its own story | [#13] |
+| Bulk upload | **Done** | Upload, import and batch approval each have their entries | [#13], [#14] |
 | Checks on the website | **Done** | Table `VerificationLogs`: time, way, result, hashed address | FR-VER-06, [#15] |
-| Checks in the app | **Open** | Only online checks can be logged | [#19] |
+| Checks in the app | **Partly** | The scan page: a check with internet is logged like any other; one without internet cannot be | [#19] |
 | Filter by user, date, action, certificate | **Done** | `web/components/staff/audit-log.tsx` | FR-LED-06, [#24] |
 
 ### 7.12 Security
@@ -209,7 +209,7 @@ The teacher asked for a system without a blockchain ([ADR-0001](adr/0001-no-bloc
 | Build and start of websites, API and database | **Done** | Docker Compose, [document 12](12_Deployment.md) |
 | Settings for each environment | **Done** | [Contributing, section 4](CONTRIBUTING.md#4-settings) |
 | Blockchain network | **Replaced** | See 7.7 |
-| Public hosting, domain, SSL certificate | **Open** | Prepared for MonsterASP.NET and Vercel, step 8 of the [plan](../plan.md). Pull request [#52] prepares an own server |
+| Public hosting, domain, SSL certificate | **Partly** | Online for the demo: pages on Vercel, the API on Render with HTTPS ([ADR-0020](adr/0020-api-on-render.md)), the database on MonsterASP.NET. Step 8 of the [plan](../plan.md). Pull request [#52] prepares an own server |
 | Build of the mobile app | **Done** another way | The scan page is part of the website build ([#19], [ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) |
 | Readiness check | **Done** | `/health` also asks the database |
 
@@ -252,8 +252,6 @@ These are not in the proposal:
 
 | Gap | Module | In the requirements? |
 |---|---|---|
-| Check a QR picture on the website. The API can already do it (`POST /api/v1/public/verify/qr`) | 7.1 | FR-VER-05, Should |
-| The app gets new public keys by itself | 7.9 | FR-MOB-07, Should |
 | Guides for staff, verifiers and app users | 7.16 | no |
 | Picture of the certificate on the result page | 7.8, 7.9 | no |
 | Preview of the finished PDF before issue | 7.3 | no |
