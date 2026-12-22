@@ -7,6 +7,7 @@ using CertVerify.Application.Certificates;
 using CertVerify.Application.Dashboard;
 using CertVerify.Application.MasterData;
 using CertVerify.Application.PublicVerify;
+using CertVerify.Application.Signing;
 using CertVerify.Application.Users;
 using CertVerify.Domain.Certificates;
 using CertVerify.Domain.Ledger;
@@ -17,6 +18,7 @@ using static CertVerify.Api.Dashboard.DashboardEndpoints;
 using static CertVerify.Api.Ledger.LedgerEndpoints;
 using static CertVerify.Api.MasterData.MasterDataEndpoints;
 using static CertVerify.Api.PublicVerify.PublicVerifyEndpoints;
+using static CertVerify.Api.Signing.SigningKeyEndpoints;
 using static CertVerify.Api.Users.UserEndpoints;
 
 namespace CertVerify.Api.Mapping;
@@ -57,6 +59,10 @@ internal sealed class ApiProfile : Profile
 
         CreateMap<DailyMerkleRoot, DailyRootResponse>()
             .ForCtorParam(nameof(DailyRootResponse.RootHash), o => o.MapFrom(r => Convert.ToHexStringLower(r.RootHash)));
+
+        CreateMap<SigningKeySummary, SigningKeyResponse>();
+        CreateMap<SigningKeyList, SigningKeysResponse>()
+            .ForCtorParam(nameof(SigningKeysResponse.ServerKey), o => o.MapFrom(l => new ServerKeyResponse(l.ServerKey.Kid, l.ServerKey.Fingerprint, l.ServerKeyStatus)));
 
         CreateMap<RecentVerification, RecentVerificationResponse>();
         CreateMap<IReadOnlyDictionary<CertificateStatus, int>, CertificateCounts>()

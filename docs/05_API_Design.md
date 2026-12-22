@@ -329,6 +329,24 @@ Errors of approving a whole batch:
 | `403` | The role is not Approver or Super Admin (no body). |
 | `409 invalid-status` | "This batch is being approved already.", "No certificate of this batch is waiting for approval.", "You created every certificate of this batch that waits for approval, so another Approver must approve them." |
 
+### 2.9 Signing keys (`/api/v1/signing-keys`, Super Admin)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/signing-keys` | Every key, newest first: `{ keys: [ { kid, algorithm, status, createdAt, retiredAt, certificatesSigned, isTrusted } ], serverKey: { kid, fingerprint, status } }`. `isTrusted: false` means its certificates show Tampered here. `serverKey.status` is `null` while the key this server holds is not in the list yet. The private key is never sent. |
+| POST | `/api/v1/signing-keys/rotate` | `{ kid }`, the key ID of this server's key typed again. In one transaction, under a lock: the active key becomes `Retired` with `retiredAt`, this server's key becomes `Active`, and a `KeyRotation` audit entry `{ from, to }` is written. Answers `200` with the new list. |
+
+The private key comes from the host's settings, never from the database, so a rotation can only make the key this server already holds the active one. The steps are in the [runbook, section 6](RUNBOOK.md#6-the-signing-key-may-be-in-the-wrong-hands): give the server the new key, name the old key's fingerprint in `Signing:TrustedFingerprints`, start it again, then rotate. Until then approvals answer `503 signing-unavailable`.
+
+| Answer | When |
+|---|---|
+| `422 validation` | No key ID was typed. |
+| `409 kid-mismatch` | The typed key ID is not the key this server holds. |
+| `409 already-active` | This server's key is the active key already. |
+| `409 key-used-before` | This server's key was used before and is `Retired` or `Compromised`: a key is never made active again. |
+| `409 old-key-not-trusted` | This server does not trust the active key, so all its certificates would show Tampered. Nothing changes until its fingerprint is in `Signing:TrustedFingerprints`. |
+| `403` | The role is not Super Admin (no body). |
+
 ---
 
 ## 3. Public endpoints (no login)
