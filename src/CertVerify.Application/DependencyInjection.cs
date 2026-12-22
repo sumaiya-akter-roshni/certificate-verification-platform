@@ -39,6 +39,9 @@ public static class DependencyInjection
         services.AddScoped<ExportAuditLogHandler>();
         services.AddScoped<BulkRowChecks>();
         services.AddScoped<UploadFileHandler>();
+        services.AddScoped<StartImportHandler>();
+        services.AddScoped<ImportBatchHandler>();
+        services.AddScoped<SubmitUploadHandler>();
         return services;
     }
 }

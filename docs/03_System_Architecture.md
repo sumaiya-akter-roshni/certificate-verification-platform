@@ -371,9 +371,9 @@ sequenceDiagram
 
 The app must always tell the user when a result is offline, so they know revocation was not checked. The app is not in the repository yet; the public key list and the online check it uses are built.
 
-### 6.4 Bulk upload (upload and preview built; import planned)
+### 6.4 Bulk upload (upload, preview and import built)
 
-An Issuer uploads a filled-in template. The API checks it in the same request, with no file storage and no background job ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): the valid rows and the reasons are saved, and the file itself is not kept. The import, which makes drafts of the valid rows, is *(planned)* (US-13).
+An Issuer uploads a filled-in template. The API checks it in the same request, with no file storage and no background job ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): the valid rows and the reasons are saved, and the file itself is not kept. The import (US-13) makes drafts of the valid rows in a background service inside the API, 500 rows a transaction, while the page shows its progress ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)).
 
 ```mermaid
 sequenceDiagram
@@ -381,6 +381,7 @@ sequenceDiagram
     actor I as Issuer
     participant UI as Staff pages
     participant API as Web API
+    participant W as Import worker
     participant DB as SQL Server
 
     I->>UI: Choose or drop an .xlsx / .csv file (max 10 MB)
@@ -393,8 +394,23 @@ sequenceDiagram
     API-->>UI: 201 with the counts
     UI->>API: GET /bulk-uploads/{id}/errors, /rows (pages of 20)
     I->>UI: Reads each reason by row and column
-    Note over UI,API: Planned (US-13): POST /bulk-uploads/{id}/import makes drafts of the valid rows
+    I->>UI: Make N drafts
+    UI->>API: POST /bulk-uploads/{id}/import
+    API->>DB: Status Importing and an Import audit entry
+    API-->>UI: 202 Accepted
+    API->>W: Wake
+    loop 500 rows a transaction
+        W->>DB: Lock the upload, check institute and roll again
+        W->>DB: Drafts, reasons of skipped rows, Create entries (bulk copy), delete the rows, add to the counts
+    end
+    W->>DB: Status Completed and an ImportCompleted entry
+    UI->>API: GET /bulk-uploads/{id} every 1.5 s, for the progress bar
+    I->>UI: Send the drafts for approval
+    UI->>API: POST /bulk-uploads/{id}/submit
+    API->>DB: Drafts become PendingApproval, one Submit entry each
 ```
+
+If the API stops during an import, the worker goes on from the next batch when it starts again. A batch that fails three times in a row stops the import (`Failed`); the uploader can start it again. The reasons of the preview and of the import can be downloaded as `errors.csv`.
 
 Bulk upload only ever creates **drafts**. They still go through submit and approval like any other certificate, so the maker–checker rule is never skipped.
 
@@ -405,6 +421,7 @@ Bulk upload only ever creates **drafts**. They still go through submit and appro
 | Ledger integrity check | Every night at **02:00 Bangladesh time** | Re-computes every `EntryHash` from the first row, compares each entry with its certificate, looks for missing entries, and compares the chain with the last healthy check. The result is saved and shown on the dashboard. If anything does not match, it sends an email to every active Super Admin (if the mail server is set) and writes a critical log line. |
 | Daily Merkle roots | Right after a healthy ledger check | Builds the Merkle root of every finished day that has none yet, saves it and publishes it at `GET /api/v1/public/ledger/roots`. A broken ledger publishes nothing. The public page is *(planned)*. |
 | Cleanup *(planned)* | Weekly | Deletes expired refresh tokens and the rows of uploads that were never imported. |
+| Bulk import | When an Issuer starts an import, and when the API starts | Makes drafts of the valid rows of each upload that is `Importing`, one batch at a time (`BulkImportWorker`, section 6.4). |
 
 The nightly check is `CertVerify.Api/Ledger/DailyLedgerCheck.cs`, a plain .NET background service (`BackgroundService`) in the API process. It looks at the clock about every 30 minutes at most. If the last 02:00 was missed, for example because the API was off, it runs at the next start. If the check fails, it tries again after 5 minutes. The setting `Ledger:CheckEveryNight` (default `true`) turns the job off. Hosting reasons for this design are in [ADR 0011](adr/0011-host-demo-on-monsterasp.md).
 
@@ -481,5 +498,5 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Database | SQL Server 2025 | PostgreSQL | Append-only ledger tables that refuse changes even from the owner, and free hosting. The first version used PostgreSQL: [ADR 0009](adr/0009-use-sql-server.md). |
 | Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). The first version used Blazor. |
 | Mobile | .NET MAUI *(planned)* | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
-| Background jobs | Plain `BackgroundService` inside the API | Hangfire, or a separate worker program | One daily job does not need a job queue or a second program. The API is the only program that runs. Look at it again for bulk import: [ADR 0008](adr/0008-plain-background-service.md). |
+| Background jobs | Plain `BackgroundService` inside the API | Hangfire, or a separate worker program | One daily job does not need a job queue or a second program. The API is the only program that runs ([ADR 0008](adr/0008-plain-background-service.md)). The bulk import is a second `BackgroundService`, and the status of each upload is its job list ([ADR 0016](adr/0016-import-in-a-background-service-inside-the-api.md)). |
 | QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |

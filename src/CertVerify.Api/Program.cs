@@ -10,6 +10,7 @@ using CertVerify.Api.MasterData;
 using CertVerify.Api.PublicVerify;
 using CertVerify.Api.Users;
 using CertVerify.Application;
+using CertVerify.Application.BulkUploads;
 using CertVerify.Api.Services;
 using CertVerify.Api.Setup;
 using CertVerify.Api.Site;
@@ -30,6 +31,11 @@ builder.Services.AddApiDocumentation();
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddSingleton<UploadGate>();
+builder.Services.AddSingleton<ImportQueue>();
+builder.Services.AddSingleton<IImportQueue>(services => services.GetRequiredService<ImportQueue>());
+builder.Services.AddSingleton(new ImportSettings(
+    builder.Configuration.GetValue("BulkUploads:ImportBatchSize", ImportSettings.DefaultBatchSize),
+    TimeSpan.FromSeconds(builder.Configuration.GetValue("BulkUploads:ImportRetrySeconds", ImportSettings.DefaultRetryAfter.TotalSeconds))));
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddApplication(typeof(ApiProfile).Assembly);
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -38,6 +44,11 @@ builder.Services.AddApiRateLimits(builder.Configuration);
 if (builder.Configuration.GetValue("Ledger:CheckEveryNight", defaultValue: true))
 {
     builder.Services.AddHostedService<DailyLedgerCheck>();
+}
+
+if (builder.Configuration.GetValue("BulkUploads:ImportInBackground", defaultValue: true))
+{
+    builder.Services.AddHostedService<BulkImportWorker>();
 }
 
 var app = builder.Build();

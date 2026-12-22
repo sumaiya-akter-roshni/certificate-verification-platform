@@ -146,7 +146,10 @@ export interface LedgerHealth {
 
 export type BulkUploadStatus = "Validating" | "Previewed" | "Importing" | "Completed" | "Failed";
 
-/** One uploaded file and what the check found (US-12). */
+/**
+ * One uploaded file and what the check found (US-12). While it is imported (US-13), importedRows and skippedRows grow
+ * to validRows together.
+ */
 export interface BulkUpload {
   id: string;
   fileName: string;
@@ -155,7 +158,10 @@ export interface BulkUpload {
   validRows: number;
   invalidRows: number;
   importedRows: number;
+  skippedRows: number;
   uploadedAt: string;
+  completedAt?: string | null;
+  uploadedById: string;
   uploadedBy?: string | null;
 }
 
@@ -261,6 +267,12 @@ export const listUploads = (page: number) => read<PagedList<BulkUpload>>(`/bulk-
 export const getUpload = (id: string) => read<BulkUpload>(uploadPath(id));
 export const listUploadProblems = (id: string, page: number) => read<PagedList<RowProblem>>(uploadPath(id, `/errors?page=${page}&pageSize=${PAGE_SIZE}`));
 export const listUploadRows = (id: string, page: number) => read<PagedList<UploadRow>>(uploadPath(id, `/rows?page=${page}&pageSize=${PAGE_SIZE}`));
+export const getUploadErrorReport = (id: string) => call(uploadPath(id, "/errors.csv"), {}, (r) => r.blob());
+/** Starts the import; the answer is the upload as it starts. */
+export const importUpload = (id: string) => call(uploadPath(id, "/import"), { method: "POST" }, async (r) => (await r.json()) as BulkUpload);
+/** Sends every draft of a finished import for approval; the answer is how many were sent. */
+export const submitUpload = (id: string) =>
+  call(uploadPath(id, "/submit"), { method: "POST" }, async (r) => ((await r.json()) as { submitted: number }).submitted);
 
 /** The kinds of file the API reads, by the end of the name; anything else is undefined. */
 export const fileKind = (name: string) => /\.(xlsx|csv)$/i.exec(name)?.[1]?.toLowerCase() as "xlsx" | "csv" | undefined;

@@ -63,7 +63,7 @@ Then each person can explain a complete part of the system.
 |-----------------|--------|---------|-------|
 | `sumaiya-akter-roshni` | `Certificate`, `Exam`, `Institution`, `LedgerEntry`, `LedgerCheck` | Create, approve, sign, check the ledger | Built |
 | `ALPHAMAN-0` | `Revocation`, `AuditLog` | Revoke a certificate; read and export the audit log | **Built** |
-| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Template, test files, upload and preview built (6a). The upload and preview were written from the `ALPHAMAN-0` account, with `tithi584` as co-author; the import is 6b |
+| `tithi584` | `BulkUpload`, `BulkUploadRowError` | Upload a file, preview, import | Template, test files, upload, preview (6a) and import (6b) built. The upload, preview and import were written from the `ALPHAMAN-0` account, with `tithi584` as co-author; the batch approval is 6c |
 
 "Tables exist" means that the model class and its table are there. The endpoint, handler, DTO and mapper are not.
 
@@ -221,14 +221,16 @@ Three pull requests:
       (the template's Example sheet must never be imported; the test files name their sheet "Students"), find the
       columns by the headings in `UploadColumns`, and take a number or a text in every cell: a pasted roll number
       is a number even in a text column.
-- [ ] **6b** Import the valid rows as drafts, submit them, error report as CSV. The API design has no endpoint for
-      submitting a whole upload yet: add `POST /api/v1/bulk-uploads/{id}/submit` to
-      [document 05](docs/05_API_Design.md).
+- [x] **6b** Import the valid rows as drafts, submit them, error report as CSV (#13):
+      `POST /api/v1/bulk-uploads/{id}/import`, `/submit` and `GET …/errors.csv` in
+      [document 05](docs/05_API_Design.md). A background service in the API makes the drafts, 500 rows a transaction, and
+      goes on after a restart ([ADR-0016](docs/adr/0016-import-in-a-background-service-inside-the-api.md)).
 - [ ] **6c** Approve a whole batch. It runs the normal approval once for each certificate, one after another. Rows
       that the Approver created are skipped and counted.
-- [ ] The import runs inside the API. A file is checked in the request (6a.2, under a second for 10,000 rows), so only
-      the import may need a background service; the status of the `BulkUpload` row would be its job list.
-- [ ] Postman: template, upload, status, errors, import, submit, approve.
+- [x] The import runs inside the API. A file is checked in the request (6a.2, under a second for 10,000 rows), and
+      only the import has a background service; the status of the `BulkUpload` row is its job list (10,000 drafts in
+      2.5 s on a laptop).
+- [ ] Postman: template, upload, status, errors, import, submit, approve. All but approve are in the collection.
 
 **Tests first:** missing column; empty file; duplicate rows; a restart in the middle → nothing twice and nothing
 missing; the approval entries name the Approver, not the system.

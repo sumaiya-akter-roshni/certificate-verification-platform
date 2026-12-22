@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CertVerify.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(CertVerifyDbContext))]
-    [Migration("20261222014057_PublishDailyMerkleRoots")]
+    [Migration("20261222015358_PublishDailyMerkleRoots")]
     partial class PublishDailyMerkleRoots
     {
         /// <inheritdoc />
@@ -90,6 +90,9 @@ namespace CertVerify.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("InvalidRows")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SkippedRows")
                         .HasColumnType("int");
 
                     b.Property<short>("Status")

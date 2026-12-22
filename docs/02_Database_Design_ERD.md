@@ -170,6 +170,7 @@ erDiagram
         int ValidRows
         int InvalidRows
         int ImportedRows
+        int SkippedRows "valid at the preview, skipped by the import"
         datetimeoffset UploadedAt
         datetimeoffset CompletedAt
     }
@@ -251,7 +252,7 @@ erDiagram
 
 `CERTIFICATE_NUMBER_COUNTER` and `MERKLE_ROOT` have no lines because they are not linked to other tables by a foreign key. They are helper tables.
 
-**Not written by the code yet:** `Certificates.BulkUploadId` stays empty until the import (US-13) is built. All other tables are written by the code.
+Every table is written by the code.
 
 ---
 
@@ -303,11 +304,11 @@ Identity also creates four helper tables for claims, external logins and tokens 
 
 | Table (short name → SQL Server) | What it stores | Notes |
 |---|---|---|
-| `BULK_UPLOAD` → `BulkUploads` | One row per uploaded Excel or CSV file, with its counts and status. | Written by `POST /api/v1/bulk-uploads` (US-12). The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): `FileHash` (SHA-256) proves which file it was. |
-| `BULK_UPLOAD_ROW` → `BulkUploadRows` | Each row of an upload that passed every check, ready to become a draft. | Written with the upload, by one SQL bulk copy in the same transaction. Key (`BulkUploadId`, `RowNumber`). The same fields and limits as a certificate draft. Deleted with their upload. |
-| `BULK_UPLOAD_ROW_ERROR` → `BulkUploadRowErrors` | The reason for each wrong cell, by row and column. | Written with the upload, by bulk copy. At most 10,000 for one upload. Index (`BulkUploadId`, `RowNumber`) for the preview. Deleted with their upload. |
+| `BULK_UPLOAD` → `BulkUploads` | One row per uploaded Excel or CSV file, with its counts and status. | Written by `POST /api/v1/bulk-uploads` (US-12); the import (US-13) moves the status to `Importing`, then `Completed` or `Failed`, and adds to `ImportedRows` and `SkippedRows` batch by batch ([ADR-0016](adr/0016-import-in-a-background-service-inside-the-api.md)). The file itself is not kept ([ADR-0015](adr/0015-check-uploads-without-keeping-the-file.md)): `FileHash` (SHA-256) proves which file it was. |
+| `BULK_UPLOAD_ROW` → `BulkUploadRows` | Each row of an upload that passed every check, ready to become a draft. | Written with the upload, by one SQL bulk copy in the same transaction. Key (`BulkUploadId`, `RowNumber`). The same fields and limits as a certificate draft. Deleted batch by batch as the import makes their drafts, or with their upload. |
+| `BULK_UPLOAD_ROW_ERROR` → `BulkUploadRowErrors` | The reason for each wrong cell, by row and column. | Written with the upload, by bulk copy; the import adds the reason of each row it skips (`EIIN` or `RollNo`). At most 10,000 for one upload. Index (`BulkUploadId`, `RowNumber`) for the preview. Deleted with their upload. |
 
-`Certificates.BulkUploadId` exists today and stays empty until the import (US-13) is built.
+`Certificates.BulkUploadId` names the upload that an imported draft came from (US-13); it is empty for a draft typed by hand.
 
 ### 3.6 Integrity and logs
 
@@ -402,7 +403,7 @@ Public verification must answer in under 500 ms (NFR-PERF), so the lookup column
 | FR-AUTH-01 to 06 | `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `RefreshTokens` |
 | FR-CERT-01 to 10 | `Certificates`, `Exams`, `Institutions` |
 | FR-SIGN-01 to 08 | `Certificates`, `CertificateNumberCounters`, `SigningKeys` |
-| FR-BULK-01 to 07 | `BulkUploads`, `BulkUploadRows`, `BulkUploadRowErrors`; *(planned)* `Certificates.BulkUploadId` |
+| FR-BULK-01 to 07 | `BulkUploads`, `BulkUploadRows`, `BulkUploadRowErrors`, `Certificates.BulkUploadId` (the drafts of an import) |
 | FR-VER-01 to 07 | `Certificates` (read), `Revocations` (read), `VerificationLogs` |
 | FR-REV-01 to 04 | `Revocations`, `Certificates.Status`, `LedgerEntries` |
 | FR-LED-01 to 03 | `LedgerEntries`, `LedgerChecks` |

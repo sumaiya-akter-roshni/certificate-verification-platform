@@ -18,7 +18,8 @@ The significant decisions, each with its options and consequences.
 | [0012](../adr/0012-publish-ledger-head.md) | Publish the end of the ledger every night, outside the database | accepted and built, starts with the hosting | 2026-12-22 |
 | [0013](../adr/0013-jwt-refresh-tokens-and-2fa.md) | Short JWT, refresh tokens that work once, and 2FA for all staff | accepted and built | 2026-12-17 |
 | [0014](../adr/0014-pages-on-vercel.md) | Vercel sends the pages and passes the API calls on | accepted, not online yet | 2026-12-22 |
-| [0015](../adr/0015-check-uploads-without-keeping-the-file.md) | Check an upload as it arrives, keep its rows, not the file | accepted and built for the upload and preview | 2026-12-22 |
+| [0015](../adr/0015-check-uploads-without-keeping-the-file.md) | Check an upload as it arrives, keep its rows, not the file | accepted and built | 2026-12-22 |
+| [0016](../adr/0016-import-in-a-background-service-inside-the-api.md) | Import the rows of an upload in a background service inside the API | accepted and built | 2026-12-22 |
 
 0006 is decided but not built. 0011 and 0014 are prepared but not online. The nightly GitHub Action of 0012
 (`.github/workflows/ledger-copy.yml`) starts when the site is online. The steps are in

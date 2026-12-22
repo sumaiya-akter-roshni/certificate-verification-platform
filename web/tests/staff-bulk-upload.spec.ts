@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fakeStaffApi, problem, type Call } from "./fake-staff-api";
+import { fakeStaffApi, OTHER, problem, type Call } from "./fake-staff-api";
 
 const PAGE = "/staff/bulk-uploads/";
 const UPLOAD = "44444444-4444-4444-4444-444444444444";
 const CSV = "ExamType,ExamYear,EIIN,RollNo\nSSC,2026,100001,123456\n";
 
 const summary = {
-  id: UPLOAD, fileName: "results.csv", status: "Previewed", totalRows: 2, validRows: 1, invalidRows: 1, importedRows: 0,
-  uploadedAt: "2026-12-21T23:30:00+00:00", uploadedBy: "Demo Issuer",
+  id: UPLOAD, fileName: "results.csv", status: "Previewed", totalRows: 2, validRows: 1, invalidRows: 1, importedRows: 0, skippedRows: 0,
+  uploadedAt: "2026-12-21T23:30:00+00:00", completedAt: null, uploadedById: OTHER, uploadedBy: "Demo Issuer",
 };
 const mistakes = { items: [{ rowNumber: 3, column: "GPA", message: "The GPA is from 0.00 to 5.00." }], page: 1, pageSize: 20, totalCount: 1 };
 const rows = {

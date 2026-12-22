@@ -15,6 +15,9 @@ public class BulkUpload
     public int ValidRows { get; set; }
     public int InvalidRows { get; set; }
     public int ImportedRows { get; set; }
+
+    /// <summary>Valid rows that the import did not make a draft of, because their roll was saved or their institute switched off after the preview.</summary>
+    public int SkippedRows { get; set; }
     public DateTimeOffset UploadedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
 }

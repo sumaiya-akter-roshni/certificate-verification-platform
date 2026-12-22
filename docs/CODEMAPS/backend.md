@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit b408a72 -->
+<!-- Last updated: 2026-12-22, commit 46c0ed0 -->
 
 # Backend codemap
 
@@ -35,7 +35,9 @@ security headers (`UseWebSecurity`) -> exception handler (not in Development) ->
 | GET `/users`, POST `/users`, PATCH `/users/{id}`, POST `/users/{id}/invite` | Super Admin | `ManageStaffHandler` (`IStaffAccounts`) |
 | GET `/bulk-uploads/template` | Issuer | `UploadTemplate` (the columns come from `UploadColumns` in Application) |
 | POST `/bulk-uploads?fileName=` | Issuer; 2 files at once, 30 an hour per person (`UploadGate`) | `UploadFileHandler` -> `IUploadFileReader`, `BulkRowChecks`, `IBulkUploadRepository` |
-| GET `/bulk-uploads`, `/bulk-uploads/{id}`, `/{id}/errors`, `/{id}/rows` | Issuer | `IBulkUploadReader` |
+| GET `/bulk-uploads`, `/bulk-uploads/{id}`, `/{id}/errors`, `/{id}/rows`, `/{id}/errors.csv` | Issuer | `IBulkUploadReader` |
+| POST `/bulk-uploads/{id}/import` | Issuer, the uploader; `202` | `StartImportHandler` -> `IBulkUploadRepository`, then `IImportQueue` wakes `BulkImportWorker` |
+| POST `/bulk-uploads/{id}/submit` | Issuer, the uploader | `SubmitUploadHandler` -> `IBulkUploadRepository.SubmitDraftsAsync` |
 | GET `/public/verify/{token}`, POST `/public/verify/number`, POST `/public/verify/search`, POST `/public/verify/qr` | anyone, 30/min per IP | `VerifyCertificateHandler` |
 | GET `/public/ledger/head`, GET `/public/ledger/entries/{sequence}` | anyone, 30/min per IP | `LedgerEndpoints` (last healthy entry, one entry's hash) |
 | GET `/.well-known/certificate-keys` (no prefix) | anyone, 30/min per IP | `IPublicKeys` (JWK Set) |
@@ -61,7 +63,8 @@ rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 
 | `IEmailSender` | `Email/SmtpEmailSender.cs` (only the ledger alert uses it) |
 | `IVerificationLog` | `PublicVerify/VerificationLogWriter.cs` |
 | `IUploadFileReader` | `BulkUploads/UploadFileReader.cs`, after `CsvShape` or `WorkbookParts` has checked the file |
-| `IBulkUploadRepository`, `IBulkUploadReader` | `BulkUploads/BulkUploadRepository.cs` (rows and reasons by SQL bulk copy), `BulkUploads/BulkUploadReader.cs` |
+| `IBulkUploadRepository`, `IBulkUploadReader` | `BulkUploads/BulkUploadRepository.cs` (rows, reasons and drafts by SQL bulk copy), `BulkUploads/BulkUploadReader.cs` |
+| `IImportQueue` | `Api/BulkUploads/BulkImportWorker.cs` (`ImportQueue`, one instance) |
 | `ICurrentUser` | `Api/Services/HttpCurrentUser.cs` (the nightly check runs with no user) |
 
 ## Key files
@@ -72,6 +75,7 @@ rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 
 - `src/CertVerify.Application/BulkUploads/UploadColumns.cs` (the columns of an upload file, used by the template, the upload and the test data tool)
 - `src/CertVerify.Application/BulkUploads/UploadFileHandler.cs` (an upload: read, check every row, save; its messages)
 - `src/CertVerify.Infrastructure/BulkUploads/CsvShape.cs`, `WorkbookParts.cs` (the limits checked before ExcelDataReader reads a file, [ADR-0015](../adr/0015-check-uploads-without-keeping-the-file.md))
+- `src/CertVerify.Application/BulkUploads/ImportBatchHandler.cs` (one batch of the import in one transaction) and `src/CertVerify.Api/BulkUploads/BulkImportWorker.cs` (the background service that runs the batches, [ADR-0016](../adr/0016-import-in-a-background-service-inside-the-api.md))
 - `src/CertVerify.Api/Setup/ApiAuthentication.cs` (role policies; roles read from the database per request)
 - `src/CertVerify.Verification/CertificateJws.cs` (signature format)
 - `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs` (the chain check)
