@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -31,6 +32,27 @@ public class UploadFileTests(ApiFactory api) : IClassFixture<ApiFactory>
     private sealed record Paged<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 
     /// <summary>A body whose length is not known before it is sent, as when a client streams a file.</summary>
+    private static byte[] ChangeSheet(byte[] workbook, Func<string, string> change)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(workbook);
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!;
+            string xml;
+            using (var reader = new StreamReader(sheet.Open()))
+            {
+                xml = reader.ReadToEnd();
+            }
+
+            sheet.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open(), new UTF8Encoding(false));
+            writer.Write(change(xml));
+        }
+
+        return stream.ToArray();
+    }
+
     private sealed class UnknownLength(byte[] content) : HttpContent
     {
         protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => stream.WriteAsync(content).AsTask();
@@ -289,6 +311,18 @@ public class UploadFileTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(
             "The file has more than 100,000 rows, most of them blank. Delete the blank rows below the last student and save it again.",
             await FileProblemAsync(await UploadAsync(issuer, "blank.csv", blank)));
+    }
+
+    /// <summary>A workbook is checked before it is read, and a text found then has no row number yet.</summary>
+    [Fact]
+    public async Task A_workbook_with_a_text_longer_than_any_cell_is_refused_and_says_why()
+    {
+        var (issuer, _) = await api.SignedInAsync(StaffRoles.Issuer);
+        var content = ChangeSheet(TestFile("valid_500.xlsx"), xml => xml.Insert(xml.IndexOf("<row ", StringComparison.Ordinal) + 5, $"note=\"{new string('a', 70_000)}\" "));
+
+        Assert.Equal(
+            "A cell or note in the file has more than 1,000 characters. No column of the template takes that many.",
+            await FileProblemAsync(await UploadAsync(issuer, "long.xlsx", content, XlsxType)));
     }
 
     /// <summary>Control and direction characters could hide the real end of a name, such as "report\u202Exslx.csv".</summary>

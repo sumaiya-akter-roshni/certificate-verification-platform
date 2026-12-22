@@ -12,6 +12,16 @@ public class UploadFileReaderTests
 {
     private readonly UploadFileReader _reader = new(NullLogger<UploadFileReader>.Instance);
 
+    /// <summary>Far less than the file itself: what refusing a file may cost, counted on the thread that reads it.</summary>
+    private const long SmallAllocation = 2 * 1024 * 1024;
+
+    private static (SheetReadResult Result, long Allocated) Measured(Func<SheetReadResult> read)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = read();
+        return (result, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
     private UploadSheet Read(byte[] content, UploadFileKind kind, int maxRows = 100)
     {
         var result = _reader.Read(new MemoryStream(content), kind, maxRows);
@@ -269,6 +279,84 @@ public class UploadFileReaderTests
         Assert.Equal(2, Read(fewBlank, UploadFileKind.Csv, MaxRows).Rows.Count);
     }
 
+    /// <summary>
+    /// From the second review of US-12: ExcelDataReader builds a whole cell, row or file of rows before the reader can
+    /// measure it. One quoted cell of 10 MB cost it 450 MB, more than the host has. These are refused before that.
+    /// </summary>
+    [Fact]
+    public void A_csv_file_past_a_limit_is_refused_before_excel_data_reader_builds_it()
+    {
+        var longCell = Encoding.UTF8.GetBytes("StudentName,GPA\nok,5\n\"" + new string('x', 10_000_000) + "\",4\n");
+        var wide = Encoding.UTF8.GetBytes(new string(',', 1_000_000) + "x\n1\n");
+        var blank = Encoding.UTF8.GetBytes("RollNo\n1\n" + new string('\n', 10_000_000));
+
+        var (inRow3, longCellBytes) = Measured(() => _reader.Read(new MemoryStream(longCell), UploadFileKind.Csv, 10_000));
+        var (tooWide, wideBytes) = Measured(() => _reader.Read(new MemoryStream(wide), UploadFileKind.Csv, 10_000));
+        var (tooBlank, blankBytes) = Measured(() => _reader.Read(new MemoryStream(blank), UploadFileKind.Csv, 10_000));
+
+        Assert.Equal((SheetProblem.CellTooLong, 3), (inRow3.Problem, inRow3.RowNumber));
+        Assert.Equal(SheetProblem.TooManyColumns, tooWide.Problem);
+        Assert.Equal(SheetProblem.TooManyBlankRows, tooBlank.Problem);
+        Assert.All([longCellBytes, wideBytes, blankBytes], bytes => Assert.True(bytes < SmallAllocation, $"{bytes:N0} bytes"));
+    }
+
+    /// <summary>
+    /// The check before reading must split a file exactly as ExcelDataReader 3.9 does, or it would refuse a real file
+    /// or let a long cell through. These are its rules, found by trying them.
+    /// </summary>
+    [Fact]
+    public void Quotes_line_breaks_and_separators_are_read_as_excel_writes_them()
+    {
+        var filler = string.Concat(Enumerable.Range(7, 2000).Select(i => $"{i},Name {i}\n"));
+        var csv = "RollNo,StudentName\n1, \"Rahim, Karim\"\n2,O\"Brien\n3,\"Said \"\"Sami\"\"\"\n4,\"Line\nbreak\"\n5,\"Kabir\" Khan\n" + filler;
+
+        var rows = Read(Encoding.UTF8.GetBytes(csv), UploadFileKind.Csv, maxRows: 3000).Rows;
+        var oldMac = Read(Encoding.UTF8.GetBytes("RollNo\r1\r2\r"), UploadFileKind.Csv).Rows;
+        var semicolons = Read(Encoding.UTF8.GetBytes("RollNo;StudentName\n1;Rahim, Karim\n"), UploadFileKind.Csv).Rows;
+
+        SheetRow[] first = [new(2, ["1", "Rahim, Karim"]), new(3, ["2", "O\"Brien"]), new(4, ["3", "Said \"Sami\""]), new(5, ["4", "Line\nbreak"]), new(6, ["5", "Kabir Khan"])];
+        Assert.Equal(first, rows.Take(5), RowComparer.Instance);
+        Assert.Equal((2005, 2006), (rows.Count, rows[^1].RowNumber));
+        Assert.Equal(["1", "2"], oldMac.Select(row => row.Cells[0]));
+        Assert.Equal(["1", "Rahim, Karim"], semicolons[0].Cells);
+    }
+
+    /// <summary>From the second review of US-12: ExcelDataReader builds every text and attribute whole; one text of 15 million letters cost it 167 MB.</summary>
+    [Theory]
+    [InlineData("text")]
+    [InlineData("attribute")]
+    public void A_workbook_text_or_tag_far_longer_than_any_cell_is_refused_before_it_is_read(string where)
+    {
+        var huge = new string('a', 15_000_000);
+        var content = ChangePart(
+            Workbook(book =>
+            {
+                var sheet = book.AddWorksheet("Students");
+                sheet.Cell("A1").Value = "StudentName";
+                sheet.Cell("A2").Value = "Rahim";
+                sheet.Cell("A2").ShareString = false;
+            }),
+            "xl/worksheets/sheet1.xml",
+            xml => where == "text"
+                ? xml.Replace(">Rahim<", $">{huge}<", StringComparison.Ordinal)
+                : xml.Replace("r=\"A2\"", $"r=\"A2\" note=\"{huge}\"", StringComparison.Ordinal));
+
+        var (result, allocated) = Measured(() => _reader.Read(new MemoryStream(content), UploadFileKind.Xlsx, 10));
+
+        Assert.Equal((SheetProblem.CellTooLong, 0), (result.Problem, result.RowNumber));
+        Assert.True(allocated < SmallAllocation, $"{allocated:N0} bytes");
+    }
+
+    /// <summary>Excel writes the parts of a workbook in UTF-8; the check before reading counts bytes, so it refuses any other.</summary>
+    [Fact]
+    public void A_workbook_part_written_in_utf16_is_refused()
+    {
+        var workbook = Workbook(book => book.AddWorksheet("Students").Cell("A1").Value = "StudentName");
+        var content = ChangePart(workbook, "xl/worksheets/sheet1.xml", xml => xml.Replace("utf-8", "utf-16", StringComparison.OrdinalIgnoreCase), Encoding.Unicode);
+
+        Assert.Equal(SheetProblem.Unreadable, _reader.Read(new MemoryStream(content), UploadFileKind.Xlsx, 10).Problem);
+    }
+
     [Fact]
     public void The_test_files_of_the_repository_have_the_columns_of_the_template()
     {
@@ -281,7 +369,7 @@ public class UploadFileReaderTests
         Assert.Equal(10_001, large.Rows[^1].RowNumber);
     }
 
-    private static byte[] ChangePart(byte[] workbook, string part, Func<string, string> change)
+    private static byte[] ChangePart(byte[] workbook, string part, Func<string, string> change, Encoding? encoding = null)
     {
         using var stream = new MemoryStream();
         stream.Write(workbook);
@@ -296,7 +384,7 @@ public class UploadFileReaderTests
             }
 
             entry.Delete();
-            using var writer = new StreamWriter(zip.CreateEntry(part).Open());
+            using var writer = new StreamWriter(zip.CreateEntry(part).Open(), encoding ?? new UTF8Encoding(false));
             writer.Write(change(xml));
         }
 
