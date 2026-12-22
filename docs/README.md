@@ -57,3 +57,4 @@ For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the s
 | 2026-12-22 | `1daa6b2` | Two sets of documents merged into one; decisions, assignment requirements and plan; Next.js public site |
 | 2026-12-22 | `3e464ec` | All documents checked again: SQL Server, staff administration, revocation, audit log, Vercel |
 | 2026-12-22 | `b408a72` | Bulk upload and preview (US-12): API design, ERD, ADR-0015, RTM, codemaps, plan |
+| 2026-12-22 | `46c0ed0` | Bulk import (US-13): API design, ADR-0016, architecture §6.4, ERD, RTM, codemaps, plan, test counts |

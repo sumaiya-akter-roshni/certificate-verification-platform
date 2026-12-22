@@ -187,8 +187,8 @@ The mobile app (`src/CertVerify.Mobile`) is added later; it needs the .NET MAUI 
 
 ## Status
 
-Built and tested: log in with 2FA, staff accounts by invitation, drafts, approval with signature, PDF and QR code, search, revoking with history, the audit log, the bulk upload of an Excel or CSV file with a preview of every row, the public check, and the nightly check of the ledger.
+Built and tested: log in with 2FA, staff accounts by invitation, drafts, approval with signature, PDF and QR code, search, revoking with history, the audit log, the bulk upload of an Excel or CSV file with a preview of every row and an import that makes the drafts in the background, the public check, and the nightly check of the ledger.
 
-Not built yet: the bulk import and batch approval, the mobile app, changing the signing key and the public page with one ledger value for each day. The platform is not online yet; it is prepared for MonsterASP.NET (API and database) and Vercel (pages). [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
+Not built yet: the approval of a whole batch, the mobile app, changing the signing key and the public page with one ledger value for each day. The platform is not online yet; it is prepared for MonsterASP.NET (API and database) and Vercel (pages). [Document 16](docs/16_Proposal_Traceability.md) lists every part and its status.
 
 Work is tracked on the [project board](https://github.com/users/sumaiya-akter-roshni/projects/1): 27 user stories and 4 setup tasks, split into 6 sprints. Each user story is an [issue](../../issues) with the same number (US-06 is issue #6).

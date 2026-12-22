@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit b408a72 -->
+<!-- Last updated: 2026-12-22, commit 46c0ed0 -->
 
 # Dependencies codemap
 

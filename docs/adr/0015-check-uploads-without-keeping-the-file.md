@@ -1,7 +1,7 @@
 # ADR-0015: Check an upload as it arrives, keep its rows, not the file
 
 **Date:** 2026-12-22. The team confirms it by merging the pull request
-**Status:** accepted and built for the upload and preview (US-12). The import (US-13) builds on it
+**Status:** accepted and built for the upload and preview (US-12). The import (US-13) builds on it: [ADR-0016](0016-import-in-a-background-service-inside-the-api.md)
 **Deciders:** project team
 
 ## Context
@@ -48,6 +48,6 @@ The demo host, MonsterASP.NET's free plan ([ADR-0011](0011-host-demo-on-monstera
 - `CsvShape` copies the CSV rules of ExcelDataReader 3.9 (tested in `UploadFileReaderTests`). After an update of ExcelDataReader, run those tests first.
 
 **Risks**
-- Uploads that are never imported stay in the database until a clean-up job exists (planned with US-13).
+- Uploads that are never imported stay in the database until a clean-up job exists (not built with US-13 either).
 - A workbook with a long note or comment (over 64 KB), or saved in UTF-16, is refused, although no real upload has one.
 - Vercel's limit for a body that it passes on is not documented. Real files are small (10,000 rows are about 1 to 3 MB), but a file near 10 MB must be tried on the real site.
