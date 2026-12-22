@@ -30,9 +30,9 @@ Who and what the platform exchanges data with.
 
 - **Inside:** drafts, approval, signing, revocation, QR and PDF, ledger and nightly check, audit log,
   public verification, staff login and staff accounts by invitation, exams and institutes, search and dashboard.
-- **Planned, not in the code:** the bulk import and batch approval (the template, the upload and its preview are built), key rotation, the daily ledger roots page, the mobile app
-  ([RTM](../05-rtm/README.md#gaps)).
-- **Decided, not built:** hosting the demo on MonsterASP.NET ([ADR-0011](../adr/0011-host-demo-on-monsterasp.md)).
+- **Not a separate app:** phones scan on the website, at `/scan/` ([ADR-0019](../adr/0019-scan-page-instead-of-a-phone-app.md)). What is still open is in the
+  [RTM](../05-rtm/README.md#gaps).
+- **Online:** the demo on MonsterASP.NET ([ADR-0011](../adr/0011-host-demo-on-monsterasp.md)) and the pages on Vercel ([ADR-0014](../adr/0014-pages-on-vercel.md)).
   The Vercel settings for the pages are in the repository, but nothing is deployed there.
 - **Outside:** blockchain, student accounts, payments, links to other boards' systems, the design of
   the paper certificate.

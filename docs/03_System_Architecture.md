@@ -63,7 +63,7 @@ flowchart LR
 flowchart TB
     subgraph clients["Clients"]
         browser["Browser<br/>staff and public pages"]
-        mobile["Mobile Verifier App<br/>.NET MAUI (planned)"]
+        mobile["Scan page /scan/<br/>in the phone browser"]
     end
 
     nginx["Nginx<br/>HTTPS, two addresses"]
@@ -98,7 +98,7 @@ flowchart TB
 |---|---|---|
 | Staff pages | Next.js, built to static files that the API sends | Staff screens: login, dashboard, certificates and drafts, approval queue, master data, staff accounts, audit log. They are served on the admin address. |
 | Public pages | Next.js, built to static files that the API sends | Landing page, verify by number, roll or QR link (`/v/<token>`). No login. QR image upload is *(planned)*. |
-| Mobile Verifier App *(planned)* | .NET MAUI, ZXing.Net.Maui | Scans the QR, verifies the signature offline, checks revocation when online. Not in the repository yet. |
+| Scan page `/scan/` | Next.js page, BarcodeDetector or jsQR, WebCrypto, a service worker | Scans the QR, checks revocation online, and checks the signature offline with the saved keys ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md); a .NET MAUI app was planned first). |
 | Nginx | Nginx 1.28 | HTTPS (TLS 1.2 and 1.3), two addresses, the request body limit of the admin address (11 MB), and the rule that the admin address is the only one for staff pages ([09](09_Security_Checklist.md)). |
 | Web API | ASP.NET Core 10 | All business rules, the staff and public endpoints ([05](05_API_Design.md)), the login, the nightly ledger check, and the static pages. Only the API reaches the database. |
 | Database | SQL Server 2025 (Express, in Docker) | All tables of the ERD ([02](02_Database_Design_ERD.md)). |
@@ -140,7 +140,7 @@ The arrows show "depends on". The rule: **inner layers never depend on outer lay
 
 **DTO mapping:** the API never sends a model. AutoMapper builds the DTOs from the profiles in `CertVerify.Application/Mapping` and `CertVerify.Api/Mapping`. Two things are written by hand on purpose: the signed payload, and the public certificate that is read back from it, because every signed field must be chosen one by one.
 
-**Why a separate Verification library:** the API and the mobile app must build the canonical JSON in exactly the same way, or the hashes will differ and real certificates will show as Tampered. Putting this code in one shared library, used by both, removes that risk.
+**Why a separate Verification library:** the API, its tests and every verifier must build the canonical JSON in exactly the same way, or the hashes will differ and real certificates will show as Tampered. Putting this code in one shared library, used by both, removes that risk.
 
 ### 4.1 The same code as a 3-Tier Architecture
 
@@ -244,7 +244,7 @@ certificate-verification-platform/
 │   ├── CertVerify.Domain/
 │   ├── CertVerify.Application/
 │   ├── CertVerify.Infrastructure/
-│   ├── CertVerify.Verification/           shared with the mobile app (planned)
+│   ├── CertVerify.Verification/           the signed format; the scan page checks it the same way in web/lib/qr-check.ts
 │   ├── CertVerify.Api/                    the API, and the nightly ledger check
 │   └── CertVerify.WebDefaults/            security headers and proxy settings
 ├── web/                                   Next.js: public pages and staff pages
@@ -267,7 +267,7 @@ certificate-verification-platform/
 └── README.md
 ```
 
-Planned: `src/CertVerify.Mobile/` (.NET MAUI).
+No `src/CertVerify.Mobile/`: phones scan on the website (ADR-0019).
 
 ---
 
@@ -342,34 +342,34 @@ sequenceDiagram
 
 The check order is always **Invalid → Tampered → Revoked → Authentic** (SRS section 5). Because the API re-checks the signature against the stored data on every request, even someone who edits the database directly will be caught: a changed name, GPA or other signed field shows as Tampered. The status is not signed, so it is compared with the ledger: a revoked certificate set back to Issued shows as Tampered too. If its ledger entry is also deleted, the nightly check of the whole chain finds the gap.
 
-### 6.3 Verify offline (mobile app, planned)
+### 6.3 Verify offline (the scan page)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor V as Verifier
-    participant M as Mobile App (planned)
+    participant M as Scan page
     participant API as Web API
 
-    Note over M: On first start (and daily when online)<br/>the app downloads the public keys
+    Note over M: Each time it opens online,<br/>the page saves the public keys
     M->>API: GET /.well-known/certificate-keys
     API-->>M: Public keys by key ID
 
-    V->>M: Scan QR
-    M->>M: Read payload: data + key ID + signature
-    M->>M: Find public key by key ID, check signature
-    alt Signature invalid or unknown key
-        M-->>V: Tampered / Invalid
-    else Signature valid and phone is offline
-        M-->>V: Authentic (offline). Revocation not checked.
-    else Signature valid and phone is online
-        M->>API: POST /api/v1/public/verify/qr (channel: mobile)
-        API-->>M: Authentic or Revoked
-        M-->>V: Authentic or Revoked
+    V->>M: Scan the QR, or read a photo of it
+    M->>M: Read the link: is it a certificate QR, is its signed data complete?
+    alt Not from the platform, or damaged
+        M-->>V: Its own message, and manual entry
+    else Online
+        M->>API: POST /api/v1/public/verify/qr
+        API-->>M: Authentic, Revoked, Tampered or Invalid
+        M-->>V: The server's answer
+    else No answer from the server
+        M->>M: Find the saved key by key ID, check the ES256 signature (WebCrypto)
+        M-->>V: Authentic (revocation not checked) or Tampered
     end
 ```
 
-The app must always tell the user when a result is offline, so they know revocation was not checked. The app is not in the repository yet; the public key list and the online check it uses are built.
+The page always says when a result was checked on the phone, so the verifier knows revocation was not checked ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)). A service worker keeps the page, so it also opens without internet after one visit.
 
 ### 6.4 Bulk upload (upload, preview, import and batch approval built)
 
@@ -527,6 +527,6 @@ The test levels (unit, integration, contract test vectors, end-to-end, tamper te
 | Architecture style | 3-Tier with Clean Architecture dependencies, in one modular monolith | Microservices | Small team, one database, modest load. Clean layers keep it testable and changeable. |
 | Database | SQL Server 2025 | PostgreSQL | Append-only ledger tables that refuse changes even from the owner, and free hosting. The first version used PostgreSQL: [ADR 0009](adr/0009-use-sql-server.md). |
 | Web UI | Next.js for all pages | Blazor | Named in the proposal, and static files need no server of their own: [ADR 0010](adr/0010-use-nextjs-static-files.md). The first version used Blazor. |
-| Mobile | .NET MAUI *(planned)* | Flutter / React Native | Shares the C# Verification library with the API, so offline verification uses exactly the same code. |
+| Phone scanning | A scan page on the website ([ADR-0019](adr/0019-scan-page-instead-of-a-phone-app.md)) | .NET MAUI (first choice), Flutter / React Native | No install; the page checks the same signed format offline with WebCrypto. |
 | Background jobs | Plain `BackgroundService` inside the API | Hangfire, or a separate worker program | One daily job does not need a job queue or a second program. The API is the only program that runs ([ADR 0008](adr/0008-plain-background-service.md)). The bulk import is a second `BackgroundService`, and the status of each upload is its job list ([ADR 0016](adr/0016-import-in-a-background-service-inside-the-api.md)). The approval of a whole batch is a third, on the same loop, with its runs in `BatchApprovals` ([ADR 0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)). |
-| QR content | Compact signed payload + link token | Link only | Works offline in the mobile app; the link still works for anyone using a normal phone camera. |
+| QR content | Compact signed payload + link token | Link only | Works offline on the scan page; the link still works for anyone using a normal phone camera. |

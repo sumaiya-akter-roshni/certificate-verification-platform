@@ -337,11 +337,12 @@ Each person builds the pages for their own models.
 
 ### Step 12: Extras
 
-- [ ] Change of the signing key (#25), with a rule for certificates of a stolen key (R-07). A key vault is only needed
-      for a real installation (R-06).
+- [x] Change of the signing key (#25, ADR-0018). The rule for certificates of a stolen key stays a risk (R-07). A key
+      vault is only needed for a real installation (R-06).
 - [x] Page of daily ledger roots (#26) and receipt (#21). The roots are built (S14): every healthy check publishes them at
       `GET /api/v1/public/ledger/roots`, and `/ledger/` shows them (T7, built from the `ALPHAMAN-0` account).
-- [ ] Phone scanning, also offline (#19, #20), as decided in Q2.
+- [x] Phone scanning, also offline (#19, #20), as proposed in Q2: the scan page `/scan/` ([ADR-0019](docs/adr/0019-scan-page-instead-of-a-phone-app.md)).
+      Still open: the test on three real phones.
 
 **Done when:** each story passes its acceptance criteria, or the team writes "not in this version" here.
 **Depends on:** 11. The assignment does not ask for these; the SRS calls #19 and #20 "Must".

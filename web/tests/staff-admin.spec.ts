@@ -40,7 +40,7 @@ test("the list is searched and filtered, and the status tabs keep the search", a
   await expect(page).toHaveURL("/staff/certificates/?status=Issued&search=Example&examId=e1&institutionId=i1");
   await expect(page.getByText("No certificates match.")).toBeVisible();
   await expect(page.getByLabel("Exam", { exact: true })).toHaveValue("e1");
-  expect(api.calls.at(-1)?.path).toBe("/certificates?page=1&pageSize=20&status=Issued&search=Example&examId=e1&institutionId=i1");
+  await expect.poll(() => api.calls.at(-1)?.path).toBe("/certificates?page=1&pageSize=20&status=Issued&search=Example&examId=e1&institutionId=i1");
   await page.getByRole("link", { name: "Clear" }).click();
   await expect(page).toHaveURL("/staff/certificates/?status=Issued");
   await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("");
@@ -62,7 +62,7 @@ test("an address with filters fills the form, also with slow choices and after B
   await page.goBack();
   await expect(page.getByLabel("Number, name, roll or registration")).toHaveValue("Rahim");
   await expect(page.getByLabel("Exam", { exact: true })).toHaveValue("e1");
-  expect(api.calls.at(-1)?.path).toContain("search=Rahim&examId=e1&institutionId=closed-one");
+  await expect.poll(() => api.calls.at(-1)?.path).toContain("search=Rahim&examId=e1&institutionId=closed-one");
 });
 
 test("certificates of one year, from every exam", async ({ page }) => {

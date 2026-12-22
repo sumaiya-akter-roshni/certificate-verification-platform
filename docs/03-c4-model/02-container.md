@@ -40,8 +40,9 @@ flowchart TB
 | Database | Container | SQL Server 2025, through EF Core 10 | All data, plus a trigger for issued certificates and SQL Server ledger tables that cannot be changed |
 | Email Service | External System | SMTP | Delivers alerts |
 
-Redis, MinIO, Hangfire, Seq, Azure Key Vault and the .NET MAUI app appear in
-`docs/03_System_Architecture.md` as the target design. None of them is in the code yet, so they are
+Redis, MinIO, Hangfire, Seq and Azure Key Vault appear in
+`docs/03_System_Architecture.md` as the target design. A .NET MAUI app was planned too; the scan page of the
+website replaced it ([ADR-0019](../adr/0019-scan-page-instead-of-a-phone-app.md)). None of them is in the code yet, so they are
 not drawn here. Nginx stands in front of the Web API when the platform runs in Docker; it is on the
 [deployment diagram](05-deployment.md).
 

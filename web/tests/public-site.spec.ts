@@ -125,10 +125,13 @@ test("a slow answer says that the server is waking up", async ({ page }) => {
     await answered;
     await route.fulfill({ json: authentic });
   });
+  const asked = page.waitForRequest("**/api/**");
   await page.goto("/v/AbC");
   await expect(page.getByText("Checking the certificate…")).toBeVisible();
   await expect(page.getByText(/waking up/)).toHaveCount(0);
 
+  // That text is in the stored page already. The 5 seconds start with the check itself.
+  await asked;
   await page.clock.runFor(5_000);
   await expect(page.getByText(/The server is waking up/)).toBeVisible();
   answer();

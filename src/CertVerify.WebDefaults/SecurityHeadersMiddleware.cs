@@ -21,7 +21,8 @@ internal sealed class SecurityHeadersMiddleware(
             headers.XFrameOptions = "DENY";
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "no-referrer";
-            headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=()";
+            // The camera only for our own pages: the scan page reads QR codes with it (US-19).
+            headers["Permissions-Policy"] = "camera=(self), geolocation=(), microphone=()";
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             // Staff answers hold personal data. An answer that may be kept says so itself.
             if (http.Request.Path.StartsWithSegments("/api") && headers.CacheControl.Count == 0)

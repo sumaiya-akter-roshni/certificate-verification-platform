@@ -71,7 +71,7 @@ test("an Approver approves every waiting certificate of a file and follows it to
   expect(uploadPosts(api.calls)).toEqual([APPROVE]);
   // Both lists are loaded again when the approval ends: the certificates of the file are no longer waiting.
   expect(reads(api.calls, BATCHES)).toHaveLength(2);
-  expect(reads(api.calls, "/certificates")).toHaveLength(2);
+  await expect.poll(() => reads(api.calls, "/certificates").length).toBe(2);
 });
 
 test("Cancel leaves the file as it is", async ({ page }) => {
@@ -184,7 +184,7 @@ test("the certificate list shows the rows of one file, and keeps to it in every 
   await expect(page.getByText("Only the certificates of one uploaded file.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Show all certificates" })).toHaveAttribute("href", "/staff/certificates/?status=PendingApproval");
   await expect(page.getByRole("link", { name: "Issued", exact: true })).toHaveAttribute("href", `/staff/certificates/?status=Issued&bulkUploadId=${UPLOAD}`);
-  expect(reads(api.calls, "/certificates").at(-1)?.path).toContain(`bulkUploadId=${UPLOAD}`);
+  await expect.poll(() => reads(api.calls, "/certificates").at(-1)?.path).toContain(`bulkUploadId=${UPLOAD}`);
 
   await page.getByLabel("Number, name, roll or registration").fill("Example");
   await page.getByRole("button", { name: "Search" }).click();
@@ -270,7 +270,7 @@ test("an approval that has ended by the time the API answers is reported at once
 
   await expect(news(page)).toHaveText("class 10.csv: 3 certificates approved and signed.");
   await expect(page.getByRole("region", { name: "Batches" })).toBeFocused();
-  expect(reads(api.calls, BATCHES)).toHaveLength(2);
+  await expect.poll(() => reads(api.calls, BATCHES).length).toBe(2);
 });
 
 test("an approval that ends elsewhere on the page leaves the focus where the person is", async ({ page }) => {

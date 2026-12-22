@@ -84,7 +84,7 @@
 
   /* Words in a menu rest bare; a line draws under them from the left. */
   .nav-link {
-    @apply inline-flex min-h-11 items-center rounded-md bg-[linear-gradient(currentColor,currentColor)] bg-size-[0_1px] bg-position-[0.75rem_calc(100%-0.6rem)] bg-no-repeat px-3 transition-[background-size] duration-150 ease-ui hover:bg-size-[calc(100%-1.5rem)_1px];
+    @apply inline-flex min-h-11 items-center rounded-md whitespace-nowrap bg-[linear-gradient(currentColor,currentColor)] bg-size-[0_1px] bg-position-[0.75rem_calc(100%-0.6rem)] bg-no-repeat px-3 transition-[background-size] duration-150 ease-ui hover:bg-size-[calc(100%-1.5rem)_1px];
   }
 
   .card {

@@ -1,7 +1,7 @@
 # ADR-0006: .NET MAUI for the mobile app
 
 **Date:** 2026-12-17 (written down on 2026-12-21)
-**Status:** accepted, not built yet ([US-19](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/19), [US-20](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/20))
+**Status:** superseded by [ADR-0019](0019-scan-page-instead-of-a-phone-app.md), never built ([US-19](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/19), [US-20](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/issues/20))
 **Deciders:** project team
 
 ## Context
