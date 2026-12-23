@@ -3,7 +3,7 @@
 The REST API of the Secure Digital Certificate Verification Platform of the Dhaka Education Board: staff log in to issue, approve and revoke certificates; anyone can verify one without login.
 
 - **Live:** the API runs on Render (`deb-certverify-api.onrender.com`), and the website on Vercel (`certificate-verification-iota.vercel.app`) passes its calls on.
-- **Swagger:** every endpoint, field and error, with examples to try. It is at `/swagger` when the API runs on your own computer, and in the file `docs/openapi.json` of the repository. It is off on the public host.
+- **Swagger:** every endpoint, field and error, with examples to try: https://deb-certverify-api.onrender.com/swagger. It is also at `/swagger` when the API runs on your own computer, and in the file `docs/openapi.json` of the repository.
 - **Postman:** `postman/CertVerify.postman_collection.json` in the repository. Each page below is one folder of it, with the request, an example answer and what its test checks.
 
 Values in `{{…}}` are Postman variables. `{{baseUrl}}` is the address of the API.

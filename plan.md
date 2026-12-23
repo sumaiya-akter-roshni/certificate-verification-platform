@@ -293,7 +293,7 @@ Still to do, with the accounts of the owner:
 address and stays logged in after a reload, and a phone shows Authentic for a printed QR code.
 **Depends on:** 7. The rest can be online before step 6 is finished.
 
-Swagger is off on a real host unless `Swagger__Enabled` is `true`, so show the staff part with the pages or with Postman.
+Swagger is off on a server unless `Swagger__Enabled` is `true`. On the live API it is on: https://deb-certverify-api.onrender.com/swagger.
 
 > **Checkpoint: with step 6, every required point of the assignment is met.**
 

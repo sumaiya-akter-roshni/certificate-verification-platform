@@ -2,13 +2,15 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 18 — The platform on one page: what it does, where it runs, what was checked
-**State:** 22 December 2026
+**State:** 23 December 2026
 
 ---
 
 ## 1. In short
 
 The platform is online: **https://certificate-verification-iota.vercel.app**
+
+Its API explains every endpoint on the Swagger page: **https://deb-certverify-api.onrender.com/swagger**
 
 It lets the Dhaka Education Board issue digitally signed SSC and HSC certificates, and lets anyone check one for free, without an account. It is a course project. Every student in it is made up, and the site says so at the top of each page.
 
@@ -67,7 +69,7 @@ The automatic tests run on GitHub for every change. For the version that is onli
 
 | Tests | Result |
 |---|---|
-| API and unit tests, with a real SQL Server | 635 passed |
+| API and unit tests, with a real SQL Server | 654 passed |
 | Pages, in Chromium, Firefox and WebKit | 442 passed; the offline test runs only in Chromium |
 | Search for secrets in the history | none found |
 
@@ -102,7 +104,7 @@ Automatic deploys are off, so nothing changes during a demo.
 
 | Host | Settings |
 |---|---|
-| Render | `ConnectionStrings__CertVerify`, `Signing__PrivateKeyPem`, `Signing__Kid`, `Jwt__SigningKey`, `Verification__IpHashKey`, `Verification__PublicBaseUrl`, `ReverseProxy__Secret`, `AllowedHosts`, `NEXT_PUBLIC_DEMO` (1: the demo banner), `PORT` (8080: where Render sends the requests) |
+| Render | `ConnectionStrings__CertVerify`, `Signing__PrivateKeyPem`, `Signing__Kid`, `Jwt__SigningKey`, `Verification__IpHashKey`, `Verification__PublicBaseUrl`, `ReverseProxy__Secret`, `AllowedHosts`, `NEXT_PUBLIC_DEMO` (1: the demo banner), `PORT` (8080: where Render sends the requests), `Swagger__Enabled` (true: everyone can open the Swagger page) |
 | Vercel | `API_ORIGIN` (the API's address), `ORIGIN_SECRET` (the same value as `ReverseProxy__Secret`) |
 | GitHub | The repository variable `API_URL` (the API's address), for the nightly copy of the ledger's end |
 
@@ -115,5 +117,5 @@ Automatic deploys are off, so nothing changes during a demo.
 - **The nightly ledger check** runs only while the API is awake. If it slept through the night, the check runs at the next start.
 - **After a change of the signing key,** a phone that is offline and still has the old keys calls a newer genuine certificate "Tampered". Opening the scan page once online fixes it.
 - **Before any real use:** give the API its own database account that may only read and write rows ([15, section 8.2](15_Three_Tier_Architecture_Plan.md#82-first-set-up-on-monsteraspnet)).
-- **Swagger is off here.** The API documentation is in [openapi.json](openapi.json), or at `/swagger` on your own computer. To show it on the live API, add the setting `Swagger__Enabled` with the value `true` in Render.
+- **Everyone can open Swagger.** It shows which staff endpoints exist, but not their data: the password, the 6-digit code and the roles still protect them. To close the page, set `Swagger__Enabled` to `false` in Render.
 - **To do:** set `API_URL` on GitHub to the address of the API, so that the nightly copy of the ledger's end runs ([ADR-0012](adr/0012-publish-ledger-head.md)).

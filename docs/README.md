@@ -13,7 +13,7 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 | How does it fit together, and how is it hosted? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
 | Why was it decided this way? | [Decision records](adr/README.md) |
 | Where is it online, and how do I try it? | [18 Live site summary](18_Live_Site_Summary.md) |
-| How do I call the API? | Swagger, at `/swagger` on your own computer or as the file [openapi.json](openapi.json). The rules behind it: [05 API design](05_API_Design.md) |
+| How do I call the API? | Swagger, on the [live API](https://deb-certverify-api.onrender.com/swagger), at `/swagger` on your own computer, or as the file [openapi.json](openapi.json). The rules behind it: [05 API design](05_API_Design.md) |
 | How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
 
 **Two ways to run it.** With Docker everything runs on one computer or server; this works today. The course demo is online: the pages on Vercel, the API on Render, and the database on MonsterASP.NET. [Document 18](18_Live_Site_Summary.md) gives the present state. Each page says which one it describes.

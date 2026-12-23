@@ -161,7 +161,7 @@ npm run dev
 
 The public site is http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there), the admin portal http://localhost:7171/staff/.
 
-**API documentation.** Swagger opens at http://localhost:5283/swagger when the API runs in development. It explains every endpoint, field and error, and says at the top how to log in. To read it without starting the API, open [docs/openapi.json](docs/openapi.json) in the [Swagger Editor](https://editor.swagger.io) (**File → Import File**). On a server the page is off, unless `Swagger__Enabled` is `true`.
+**API documentation.** Swagger explains every endpoint, field and error, and says at the top how to log in. The live API has it at https://deb-certverify-api.onrender.com/swagger (the free server sleeps, so the first answer can take half a minute). On your own computer it opens at http://localhost:5283/swagger when the API runs in development. To read it without starting the API, open [docs/openapi.json](docs/openapi.json) in the [Swagger Editor](https://editor.swagger.io) (**File → Import File**). On any other server the page is off, unless `Swagger__Enabled` is `true`.
 
 The examples in Swagger use the demo certificates. Add them to your database once (12 made-up certificates; this needs the `Seed:DemoPassword` from above). Without them, a public check answers `Invalid`:
 

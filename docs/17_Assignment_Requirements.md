@@ -202,7 +202,7 @@ The assignment allows any frontend framework, so TypeScript is fine. The older r
 
 About ten minutes, in this order:
 
-1. **Start:** open Swagger on your own computer (it is off on the public host), or Postman. "This is a Web API with 56 endpoints." In Swagger, open **Public verify**, `POST /api/v1/public/verify/search`: it works without a login. Press **Try it out**, then **Execute**. Add the demo certificates the day before ([README](../README.md#run-locally-for-development)), or the answer is `Invalid`.
+1. **Start:** open Swagger on the live API, https://deb-certverify-api.onrender.com/swagger, a few minutes before: the free server sleeps, and its first answer can take half a minute. "This is a Web API with 56 endpoints." Open **Public verify**, `POST /api/v1/public/verify/search`: it works without a login. Press **Try it out**, then **Execute**: the answer is `Authentic`. Swagger on your own computer shows the same; add the demo certificates the day before ([README](../README.md#run-locally-for-development)), or the answer is `Invalid`.
 2. **Login:** send the wrong password (`401`), then the right one and the code. "Two steps, then a token."
 3. **Roles:** send a request with the wrong role (`403`).
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."

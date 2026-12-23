@@ -10,9 +10,10 @@ The REST API is the only way the staff pages, the public pages and the scan page
 
 | Where | How to read it |
 |---|---|
+| On the live demo | Open https://deb-certverify-api.onrender.com/swagger. The free server sleeps, so the first answer can take half a minute. |
 | On your own computer | Start the API and add the demo certificates once ([README](../README.md#run-locally-for-development)), then open `/swagger`. **Try it out** sends real requests, and the top of the page says how to sign in. |
 | Without starting anything | [openapi.json](openapi.json) is the same description as a file. Open the [Swagger Editor](https://editor.swagger.io) and choose **File → Import File**. |
-| On a server | It is off, until someone sets `Swagger__Enabled` to `true`. |
+| On another server | It is off, until someone sets `Swagger__Enabled` to `true`. |
 
 This document says what the page does not: the rules behind the endpoints, and what happens after a request. If the two ever differ, fix this document in the same pull request. How the page is made: [ADR-0021](adr/0021-describe-the-api-in-the-code.md).
 

@@ -16,7 +16,7 @@ The words live in the code, next to what they describe. .NET 10 copies them into
 - **From the program:** who may call an endpoint comes from its role policy, and the request limits come from the settings. An error answer and its description come from one object (`ProblemType`). The examples are objects of the real types. So these cannot say something else than the API does.
 - **Tests:** everything has an explanation and an example. The API tests compare every answer that they get with the description: status, headers, error code and fields. The examples are sent as they are and must work.
 - **A file:** [openapi.json](../openapi.json) holds the whole description. A test writes it again when it changed, so a pull request shows what changes for the callers.
-- **On a server** the page is off. The setting `Swagger:Enabled` switches it on.
+- **On a server** the page is off. The setting `Swagger:Enabled` switches it on. On the live demo it is on, because every student there is made up.
 
 ## Alternatives considered
 
