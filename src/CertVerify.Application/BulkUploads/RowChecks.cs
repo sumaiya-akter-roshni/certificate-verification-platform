@@ -6,7 +6,10 @@ namespace CertVerify.Application.BulkUploads;
 /// <summary>One row of an uploaded file: its row number in the sheet (the headings are row 1) and its cells by column name.</summary>
 public sealed record UploadRow(int RowNumber, IReadOnlyDictionary<string, string> Cells);
 
-/// <summary>One mistake in one cell. <see cref="Column"/> is a name from <see cref="UploadColumns"/>.</summary>
+/// <summary>A wrong cell of the file.</summary>
+/// <param name="RowNumber">The number of the row in the sheet. The headings are row 1.</param>
+/// <param name="Column">The heading of the column, for example `GPA`.</param>
+/// <param name="Message">What is wrong with it.</param>
 public sealed record RowError(int RowNumber, string Column, string Message);
 
 /// <summary>A row that passed every check: the draft it becomes.</summary>

@@ -8,10 +8,19 @@ using FluentValidation.Results;
 
 namespace CertVerify.Application.MasterData;
 
+/// <summary>A new exam.</summary>
+/// <param name="Type">`SSC` or `HSC`.</param>
+/// <param name="Year">The year of the exam, from 1990 to next year.</param>
 public sealed record ExamFields(string? Type, int? Year);
 
+/// <summary>A new school or college.</summary>
+/// <param name="Eiin">Its number, 6 digits. Each institute has its own.</param>
+/// <param name="Name">Its name as it is printed on certificates, up to 200 characters.</param>
+/// <param name="District">The district it is in, up to 50 characters.</param>
 public sealed record InstitutionFields(string? Eiin, string? Name, string? District);
 
+/// <summary>What to change about an institute.</summary>
+/// <param name="IsActive">False closes the institute, true opens it again.</param>
 public sealed record InstitutionChange(bool? IsActive);
 
 public enum MasterDataStatus

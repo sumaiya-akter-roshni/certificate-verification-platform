@@ -1,6 +1,10 @@
 namespace CertVerify.Domain.VerificationLogs;
 
-/// <summary>The result shown to the verifier, in the order it is checked: Invalid, Tampered, Revoked, Authentic.</summary>
+/// <summary>
+/// The result of a check. `Authentic`: genuine and valid. `Revoked`: genuine, but the Board has cancelled it.
+/// `Invalid`: the Board has no such certificate, or a number was typed wrong. `Tampered`: something was changed after signing.
+/// </summary>
+/// <remarks>They are checked in this order: Invalid, Tampered, Revoked, Authentic.</remarks>
 public enum VerificationResult : short
 {
     Authentic = 1,

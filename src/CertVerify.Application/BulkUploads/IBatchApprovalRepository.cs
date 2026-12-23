@@ -32,14 +32,29 @@ public interface IBatchApprovalRepository
     Task SaveAsync(CancellationToken cancellationToken = default);
 }
 
-/// <summary>One "approve all": how far it is.</summary>
+/// <summary>The approval of a whole file, and how far it is.</summary>
+/// <param name="Id">The id of this approval.</param>
+/// <param name="BulkUploadId">The id of the upload.</param>
+/// <param name="Status">Whether it is still running.</param>
+/// <param name="TotalRows">How many certificates it approves.</param>
+/// <param name="ApprovedRows">How many are approved so far.</param>
+/// <param name="SkippedRows">How many were left for another Approver, because this one created them.</param>
+/// <param name="StartedAt">When it started.</param>
+/// <param name="CompletedAt">When it ended. Null while it is running.</param>
+/// <param name="ApproverId">The account that started it.</param>
+/// <param name="Approver">The name of that person.</param>
 public sealed record BatchApprovalSummary(
     Guid Id, Guid BulkUploadId, BatchApprovalStatus Status, int TotalRows, int ApprovedRows, int SkippedRows,
     DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, Guid ApproverId, string? Approver);
 
-/// <summary>An upload with certificates waiting for approval, as the approval queue shows it.</summary>
-/// <param name="OwnRows">The waiting certificates that the reader created, which they may not approve.</param>
-/// <param name="Approval">The newest "approve all" of the upload, if there was one.</param>
+/// <summary>A file with certificates that wait for approval.</summary>
+/// <param name="Id">The id of the upload.</param>
+/// <param name="FileName">The name of the file.</param>
+/// <param name="UploadedBy">The name of the person who uploaded it.</param>
+/// <param name="UploadedAt">When it was uploaded.</param>
+/// <param name="PendingRows">How many of its certificates wait for approval.</param>
+/// <param name="OwnRows">How many of those you created, so you cannot approve them.</param>
+/// <param name="Approval">The newest approval of the whole file. Null when there was none.</param>
 public sealed record BatchSummary(
     Guid Id, string FileName, string? UploadedBy, DateTimeOffset UploadedAt, int PendingRows, int OwnRows, BatchApprovalSummary? Approval);
 

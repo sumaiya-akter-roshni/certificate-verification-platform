@@ -1,3 +1,6 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using CertVerify.Api.Documentation;
 using CertVerify.Api.IntegrationTests.Support;
 using CertVerify.Api.Setup;
 using CertVerify.Domain.Certificates;
@@ -40,6 +43,10 @@ public class DemoCertificatesTests(ApiFactory api) : IClassFixture<ApiFactory>
         }
 
         Assert.Equal("Revoked", await anyone.VerifyAsync(api, added.Single(c => c.Status == CertificateStatus.Revoked).Id));
+
+        // The Swagger page asks its reader to try this one first.
+        var example = await anyone.PostAsJsonAsync("/api/v1/public/verify/search", Examples.ByExam);
+        Assert.Equal("Authentic", (await example.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("result").GetString());
 
         var made = await api.QueryAsync(db => db.Certificates.Select(c => new { c.CreatedById, c.ApprovedById }).ToListAsync());
         Assert.All(made, c => Assert.Equal(issuer, c.CreatedById));

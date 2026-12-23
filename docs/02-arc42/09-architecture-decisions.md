@@ -24,6 +24,7 @@ The significant decisions, each with its options and consequences.
 | [0018](../adr/0018-rotate-to-the-key-the-server-holds.md) | Rotate the signing key to the key the server holds | accepted and built | 2026-12-22 |
 | [0019](../adr/0019-scan-page-instead-of-a-phone-app.md) | A scan page on the website instead of a phone app | accepted and built | 2026-12-22 |
 | [0020](../adr/0020-api-on-render.md) | The API runs on Render, not on MonsterASP.NET | accepted and online | 2026-12-22 |
+| [0021](../adr/0021-describe-the-api-in-the-code.md) | Describe the API in the code, next to what it describes | accepted and built | 2026-12-23 |
 
 0006 was never built; 0019 replaced it. 0011, 0014 and 0020 are online: the API runs on Render, the database stays on MonsterASP.NET, and the pages are on Vercel. The nightly GitHub Action of 0012
 (`.github/workflows/ledger-copy.yml`) runs in a repository whose variable `API_URL` holds the address of the API. The steps are in

@@ -1,6 +1,10 @@
 namespace CertVerify.Domain.Ledger;
 
-/// <summary>Why a ledger check failed.</summary>
+/// <summary>
+/// Why a check of the ledger failed. `MissingEntry`: an entry is missing. `BrokenLink`: an entry does not point to the one before it.
+/// `ChangedEntry`: an entry was changed. `CertificateMismatch`: an entry and its certificate do not agree.
+/// `HistoryRewritten`: the chain fits together, but it is not the one that an earlier check saw.
+/// </summary>
 public enum LedgerProblem : short
 {
     /// <summary>A sequence number is missing, or an issued or revoked certificate has no ledger entry.</summary>

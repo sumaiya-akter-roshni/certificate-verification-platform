@@ -3,7 +3,7 @@
 The REST API of the Secure Digital Certificate Verification Platform of the Dhaka Education Board: staff log in to issue, approve and revoke certificates; anyone can verify one without login.
 
 - **Live:** the API runs on Render (`deb-certverify-api.onrender.com`), and the website on Vercel (`certificate-verification-iota.vercel.app`) passes its calls on.
-- **Swagger:** `/swagger` when the API runs on your own computer (Development). It is off on the public host.
+- **Swagger:** every endpoint, field and error, with examples to try: https://deb-certverify-api.onrender.com/swagger. It is also at `/swagger` when the API runs on your own computer, and in the file `docs/openapi.json` of the repository.
 - **Postman:** `postman/CertVerify.postman_collection.json` in the repository. Each page below is one folder of it, with the request, an example answer and what its test checks.
 
 Values in `{{…}}` are Postman variables. `{{baseUrl}}` is the address of the API.
@@ -19,7 +19,7 @@ Values in `{{…}}` are Postman variables. `{{baseUrl}}` is the address of the A
 | Staff login | `Authorization: Bearer <access token>`. The access token is a JWT that lasts **15 minutes** (`expiresIn` = 900). |
 | Session | The refresh token lasts **7 days**. It is kept only in the cookie `__Host-refreshToken` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`). Each refresh gives a new refresh token, and the old one stops working. If an old one is used again, **every session of that person ends**. One exception: within 30 seconds of being replaced, the old token gets the newest token of its session (or nothing, if the session was signed out). That is a reload while the first answer was on its way. |
 | Login steps | The step after the password (the 2FA code, or the first set-up) must be finished within **5 minutes**. The invitation link lasts **3 days**. |
-| Lockout | 5 wrong passwords or codes in a row lock the account for **15 minutes** (`423`). |
+| Lockout | 5 wrong passwords or codes lock the account for **15 minutes** (`423`). A complete sign-in starts the count again. |
 | Roles | `SuperAdmin`, `Issuer`, `Approver`, `Auditor`. The Super Admin also passes every other role check. **All** means any signed-in staff member. Public endpoints need no login. |
 | Roles are checked live | Each request reads the roles from the database. A switched-off account or a removed role stops working at once. |
 | Paging | `?page=1&pageSize=20`. Default page 1 and size 20; the largest size is 100. Answer: `{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 48 }`. |
@@ -45,14 +45,17 @@ A visitor's IPv6 address counts as its `/64` block, so one home is one visitor.
 
 | Code | When |
 |---|---|
-| 200 / 201 / 204 | Success. `201` comes with a `Location` header after a create. `204` has no body. |
-| 400 | The body cannot be read (bad JSON, for example). |
+| 200 / 201 / 202 / 204 | Success. `201` comes with a `Location` header after a create. `202` means that the work goes on in the background. `204` has no body. |
+| 400 | The body cannot be read (bad JSON, for example), or a value in the address has the wrong type. |
 | 401 | Not signed in, token expired, or a wrong code or step token. |
 | 403 | Signed in, but not allowed: wrong role, the maker–checker rule, another site. |
 | 404 | The item does not exist. Public verify never uses 404. |
+| 405 | The address exists, but not with this method. |
+| 408 | An upload took more than a minute to arrive. |
 | 409 | Conflict: duplicate roll, wrong status for the action, email or EIIN already used. |
 | 412 | `If-Match` does not match, or a draft was changed by someone else. |
 | 413 | JSON body over 1 MB, or an upload over 10 MB. |
+| 415 | The body came without `Content-Type: application/json`, or an upload is neither CSV nor Excel. |
 | 422 | Validation failed. Each field is in `errors`. |
 | 423 | Account locked. |
 | 428 | `PUT` without `If-Match`. |
@@ -60,58 +63,20 @@ A visitor's IPv6 address counts as its `/64` block, so one home is one visitor.
 | 500 | Unexpected error. The answer shows no details; the cause is in the server log. |
 | 503 | A dependency is not ready: the signing key or the ledger lock. Safe to retry later. |
 
-## 6. Error format
-
-```json
-{
-  "type": ".../errors/duplicate-roll",
-  "title": "SSC 2025 roll 104520 already exists.",
-  "status": 409
-}
-```
-
-`type` is a stable code. The `.../errors/` part is the base address set in the code (an example address for now). `title` is a message that can be shown to the user as it is. For `422`, `errors` has one list per field.
-
-**All problem codes** (from `ApiProblems.cs` and the endpoint files):
-
-| Code | Status | Meaning |
-|---|---|---|
-| `invalid-credentials` | 401 | Wrong email or password. |
-| `account-locked` | 423 | 5 failures; 15 minutes. |
-| `invalid-code` | 401 | The 2FA code is wrong. |
-| `used-code` | 401 | The 2FA code was used already. |
-| `session-expired` | 401 | The step or refresh token is not valid any more; sign in again. |
-| `invite-invalid` | 401 | The invitation was used or is too old. |
-| `cross-site` | 403 | The request came from another site. |
-| `validation` | 422 | Some fields are not valid (`errors`). |
-| `not-found` | 404 | The item does not exist. |
-| `not-creator` | 403 | Only the creator may change this draft. |
-| `maker-checker` | 403 | You may not approve or reject your own draft. |
-| `invalid-status` | 409 | The item is in the wrong state for this action. |
-| `duplicate-roll` | 409 | Same exam and roll number already exist. |
-| `record-mismatch` | 409 | The stored data does not match what was signed. |
-| `version-mismatch` | 412 | The draft was changed since it was opened. |
-| `if-match-required` | 428 | `PUT` without `If-Match`. |
-| `signing-unavailable` | 503 | The server cannot sign now. Nothing was saved. |
-| `ledger-busy` | 503 | The ledger is busy. Nothing was saved. |
-| `email-taken` | 409 | The email already has an account. |
-| `own-account` | 409 | You may not change your own account. |
-| `not-allowed` | 403 | You are no Super Admin any more. |
-| `already-exists` | 409 | The exam year or the EIIN already exists. |
-
 ## Error format
 
 ```json
 {
   "type": ".../errors/duplicate-roll",
   "title": "SSC 2025 roll 104520 already exists.",
-  "status": 409
+  "status": 409,
+  "traceId": "00-4b06e2219098ba2b9405b9594b5d83c2-6f726340218858bc-00"
 }
 ```
 
-`type` is a stable code. The `.../errors/` part is the base address set in the code (an example address for now). `title` is a message that can be shown to the user as it is. For `422`, `errors` has one list per field.
+`type` is a stable code. The `.../errors/` part is the base address set in the code (an example address for now). `title` is a message that can be shown to the user as it is. For `422`, `errors` has one list per field. `traceId` finds the request in the log of the server. An error that the framework answers itself, such as a wrong role, has the general `type` of its status and no code.
 
-**All problem codes** (from `ApiProblems.cs` and the endpoint files):
+**All problem codes** (from `src/CertVerify.Api/Auth/ProblemType.cs`; Swagger shows which endpoint can answer which):
 
 | Code | Status | Meaning |
 |---|---|---|
@@ -131,12 +96,20 @@ A visitor's IPv6 address counts as its `/64` block, so one home is one visitor.
 | `record-mismatch` | 409 | The stored data does not match what was signed. |
 | `version-mismatch` | 412 | The draft was changed since it was opened. |
 | `if-match-required` | 428 | `PUT` without `If-Match`. |
+| `file-too-large` | 413 | The uploaded file is over 10 MB. |
+| `upload-timeout` | 408 | The file took more than a minute to arrive. |
+| `files-being-checked` | 429 | Two other files are being checked at this moment. |
+| `too-many-uploads` | 429 | This person uploaded 30 files in the last hour. |
 | `signing-unavailable` | 503 | The server cannot sign now. Nothing was saved. |
 | `ledger-busy` | 503 | The ledger is busy. Nothing was saved. |
 | `email-taken` | 409 | The email already has an account. |
 | `own-account` | 409 | You may not change your own account. |
 | `not-allowed` | 403 | You are no Super Admin any more. |
 | `already-exists` | 409 | The exam year or the EIIN already exists. |
+| `kid-mismatch` | 409 | The typed key ID is not the one of the key this server holds. |
+| `already-active` | 409 | The key of this server is the active key already. |
+| `key-used-before` | 409 | The key of this server was retired or compromised before. |
+| `old-key-not-trusted` | 409 | This server does not trust the key that is active now. |
 
 ## Every request
 

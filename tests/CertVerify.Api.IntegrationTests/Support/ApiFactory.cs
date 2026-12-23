@@ -5,6 +5,7 @@ using CertVerify.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,14 +41,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimits:TotalPerMinute", "100000");
         builder.UseSetting("Signing:Kid", CertificateKid);
         builder.UseSetting("Signing:PrivateKeyPem", CertificateKey.ExportPkcs8PrivateKeyPem());
+
+        // While developing, .NET adds the exception to a 400. The tests want the answer of a real server.
+        builder.ConfigureServices(services => services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false));
     }
 
-    public HttpClient CreateHttpsClient(WebApplicationFactory<Program>? factory = null) =>
-        (factory ?? this).CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri("https://localhost"),
-            HandleCookies = false,
-        });
+    /// <summary>A client without cookies. It also checks that every answer is as the API description says.</summary>
+    public HttpClient CreateHttpsClient(WebApplicationFactory<Program>? factory = null)
+    {
+        var app = factory ?? this;
+        return app.CreateDefaultClient(new Uri("https://localhost"), new DescribedAnswers(app.Services));
+    }
 
     /// <summary>Creates a staff user. With 2FA on, returns the authenticator key so tests can make codes.</summary>
     public async Task<TestUser> CreateUserAsync(bool twoFactor = true, bool active = true, string role = StaffRoles.Issuer)

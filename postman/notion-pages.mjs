@@ -16,12 +16,12 @@ const fence = "```";
 /** A section of document 05, without its heading. Links to files of the repository become plain text: Notion cannot open them. */
 function designSection(number) {
   const start = design.indexOf(`\n## ${number}. `);
-  const end = design.indexOf("\n---", start);
-  if (start < 0 || end < 0) {
+  const length = design.slice(start + 1).search(/\n(---|## )/); // up to the next line across the page, or the next heading
+  if (start < 0 || length < 0) {
     throw new Error(`docs/05_API_Design.md has no section ${number}.`);
   }
   return design
-    .slice(design.indexOf("\n", start + 1) + 1, end)
+    .slice(design.indexOf("\n", start + 1) + 1, start + 1 + length)
     .replace(/\[([^\]]+)\]\((?!https?:)[^)]*\)/g, "$1")
     .trim();
 }
@@ -102,7 +102,7 @@ const overview = [
   "The REST API of the Secure Digital Certificate Verification Platform of the Dhaka Education Board: staff log in to issue, approve and revoke certificates; anyone can verify one without login.",
   "",
   "- **Live:** the API runs on Render (`deb-certverify-api.onrender.com`), and the website on Vercel (`certificate-verification-iota.vercel.app`) passes its calls on.",
-  "- **Swagger:** `/swagger` when the API runs on your own computer (Development). It is off on the public host.",
+  "- **Swagger:** every endpoint, field and error, with examples to try: https://deb-certverify-api.onrender.com/swagger. It is also at `/swagger` when the API runs on your own computer, and in the file `docs/openapi.json` of the repository.",
   "- **Postman:** `postman/CertVerify.postman_collection.json` in the repository. Each page below is one folder of it, with the request, an example answer and what its test checks.",
   "",
   "Values in `{{…}}` are Postman variables. `{{baseUrl}}` is the address of the API.",

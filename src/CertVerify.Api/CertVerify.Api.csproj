@@ -4,6 +4,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The comments on the API's types are the words of the Swagger page (ADR-0021). CS1591, CS1573: a type that is not part of the API needs none. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <UserSecretsId>a6d4ea98-8ab9-49e8-9784-0d937ae496a4</UserSecretsId>
     <!-- The free host gives 256 MB. The server collector keeps a heap per processor core; this one keeps one. -->
     <ServerGarbageCollection>false</ServerGarbageCollection>

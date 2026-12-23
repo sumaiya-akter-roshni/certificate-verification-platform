@@ -5,6 +5,12 @@ namespace CertVerify.Application.MasterData;
 
 public sealed record ExamItem(Guid Id, ExamType Type, short Year, string DisplayName);
 
+/// <summary>A school or college.</summary>
+/// <param name="Id">The id of the institute. A draft names it in `institutionId`.</param>
+/// <param name="Eiin">Its number, 6 digits.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="District">The district it is in.</param>
+/// <param name="IsActive">False when it is closed. New drafts cannot name it then.</param>
 public sealed record InstitutionItem(Guid Id, string Eiin, string Name, string District, bool IsActive);
 
 /// <summary>Exams and institutions for dropdowns and checks.</summary>

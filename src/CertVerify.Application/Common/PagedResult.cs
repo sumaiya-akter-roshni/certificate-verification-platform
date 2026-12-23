@@ -1,6 +1,10 @@
 namespace CertVerify.Application.Common;
 
-/// <summary>One page of a list (docs/05_API_Design.md section 1: paging).</summary>
+/// <summary>One page of a list.</summary>
+/// <param name="Items">The entries of this page. Empty after the last page.</param>
+/// <param name="Page">Which page this is, from 1.</param>
+/// <param name="PageSize">How many entries a full page has.</param>
+/// <param name="TotalCount">How many entries there are on all pages together.</param>
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
     public const int MaxPageSize = 100;

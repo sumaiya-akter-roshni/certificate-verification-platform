@@ -19,14 +19,14 @@ Nothing else: no cloud storage, cache, queue, outside login or payment. The sign
 | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | 10.0.16 | Infrastructure | accounts, lockout, 2FA |
 | `Microsoft.IdentityModel.JsonWebTokens` | 8.19.2 | Infrastructure | login tokens |
 | `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.16 | Api | checks the access token |
-| `Microsoft.AspNetCore.OpenApi` | 10.0.12 | Api | the OpenAPI page in Development |
+| `Microsoft.AspNetCore.OpenApi` | 10.0.12 | Api | describes the API (`/openapi/v1.json`), with the comments in the code |
 | `QuestPDF` | 2026.9.2 | Infrastructure | certificate PDF |
 | `QRCoder` | 1.9.0 | Infrastructure | QR images |
 | `ExcelDataReader` | 3.9.0 | Infrastructure | reads an uploaded .xlsx or .csv file. MIT. Its CSV rules are copied in `CsvShape`: check them again when it is updated |
 | `MailKit` | 5.1.1 | Infrastructure | email |
 | `AutoMapper` | 16.3.0 | Application | entity to DTO |
 | `FluentValidation` | 12.2.0 | Application | input rules |
-| `Swashbuckle.AspNetCore.SwaggerUI` | 11.0.1 | Api | `/swagger` in Development |
+| `Swashbuckle.AspNetCore.SwaggerUI` | 11.0.1 | Api | the page `/swagger`; off on a server unless `Swagger:Enabled` is true |
 | `next` | ^16.5.3 | web | the staff and public pages, built to static files |
 | `react` | ^19.3.1 | web | page components |
 | `tailwindcss` | ^4.3.5 | web | styles in `web/app/globals.css` |

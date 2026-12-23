@@ -68,7 +68,7 @@
 </pre></div>
 <h2>4. Inside the API: Clean Architecture</h2>
 <div class="wrap"><pre class="mermaid">flowchart TB
-    api["&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;endpoints, login, rate limit,&lt;br/&gt;error handling, Swagger in development"]
+    api["&lt;b&gt;Api&lt;/b&gt;&lt;br/&gt;endpoints, login, rate limit,&lt;br/&gt;error handling, Swagger"]
     infra["&lt;b&gt;Infrastructure&lt;/b&gt;&lt;br/&gt;EF Core, SQL Server, login (Identity),&lt;br/&gt;local signing key, QR, PDF, email"]
     app["&lt;b&gt;Application&lt;/b&gt;&lt;br/&gt;use cases (one handler each),&lt;br/&gt;validation, interfaces"]
     domain["&lt;b&gt;Domain&lt;/b&gt;&lt;br/&gt;Certificate entity, status rules,&lt;br/&gt;maker-checker rule, ledger chain"]

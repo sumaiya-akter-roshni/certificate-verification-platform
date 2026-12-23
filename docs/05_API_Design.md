@@ -6,7 +6,16 @@
 
 The REST API is the only way the staff pages, the public pages and the scan page reach the data. This document lists every endpoint the API has today, who may call it, what it takes and what it answers. Parts that are **not built** are marked *(planned)* and are kept at the end (section 7), so nobody mistakes them for working features.
 
-In development the API also publishes its contract as OpenAPI, shown by Swagger at `/swagger`. Swagger is off in production. If this document and the code ever differ, fix this document in the same pull request.
+**Every field, example and error is on the Swagger page.** The page is made from the code, and the tests compare it with the real answers, so look there for the details:
+
+| Where | How to read it |
+|---|---|
+| On the live demo | Open https://deb-certverify-api.onrender.com/swagger. The free server sleeps, so the first answer can take half a minute. |
+| On your own computer | Start the API and add the demo certificates once ([README](../README.md#run-locally-for-development)), then open `/swagger`. **Try it out** sends real requests, and the top of the page says how to sign in. |
+| Without starting anything | [openapi.json](openapi.json) is the same description as a file. Open the [Swagger Editor](https://editor.swagger.io) and choose **File → Import File**. |
+| On another server | It is off, until someone sets `Swagger__Enabled` to `true`. |
+
+This document says what the page does not: the rules behind the endpoints, and what happens after a request. If the two ever differ, fix this document in the same pull request. How the page is made: [ADR-0021](adr/0021-describe-the-api-in-the-code.md).
 
 ---
 
@@ -21,7 +30,7 @@ In development the API also publishes its contract as OpenAPI, shown by Swagger 
 | Staff login | `Authorization: Bearer <access token>`. The access token is a JWT that lasts **15 minutes** (`expiresIn` = 900). |
 | Session | The refresh token lasts **7 days**. It is kept only in the cookie `__Host-refreshToken` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`). Each refresh gives a new refresh token, and the old one stops working. If an old one is used again, **every session of that person ends**. One exception: within 30 seconds of being replaced, the old token gets the newest token of its session (or nothing, if the session was signed out). That is a reload while the first answer was on its way. |
 | Login steps | The step after the password (the 2FA code, or the first set-up) must be finished within **5 minutes**. The invitation link lasts **3 days**. |
-| Lockout | 5 wrong passwords or codes in a row lock the account for **15 minutes** (`423`). |
+| Lockout | 5 wrong passwords or codes lock the account for **15 minutes** (`423`). A complete sign-in starts the count again. |
 | Roles | `SuperAdmin`, `Issuer`, `Approver`, `Auditor`. The Super Admin also passes every other role check. **All** means any signed-in staff member. Public endpoints need no login. |
 | Roles are checked live | Each request reads the roles from the database. A switched-off account or a removed role stops working at once. |
 | Paging | `?page=1&pageSize=20`. Default page 1 and size 20; the largest size is 100. Answer: `{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 48 }`. |
@@ -199,7 +208,7 @@ The answers of the status changes are small: `{ "id", "status" }` for submit, re
 
 The QR text is `{PublicBaseUrl}/v/{token}#{JWS}`. Section 4 explains the parts.
 
-**Who can read a full record.** `GET /certificates/{id}` and the history answer to any signed-in staff member, including an Auditor. They show the private fields (father's name, mother's name, date of birth). See the note in section 8.
+**Who can read a full record.** `GET /certificates/{id}` and the history answer to any signed-in staff member, including an Auditor. They show the private fields too: father's name, mother's name and date of birth.
 
 ### 2.5 Ledger (`/api/v1/ledger`)
 
@@ -221,7 +230,7 @@ Each entry is `{ id, occurredAt, userId, userName, userEmail, action, entityType
 
 The CSV file starts with a UTF-8 mark, so Bangla names show correctly in Excel. Its name is `audit-log-<date>.csv`. Its columns are: Time (Bangladesh), Name, Email, Action, About, Record, Certificate, Details, IP address.
 
-Action names that the filter accepts: `Login`, `LoginFailed`, `Logout`, `Create`, `Update`, `Delete`, `Submit`, `Approve`, `Reject`, `Revoke`, `BulkUpload`, `KeyRotation`, `LedgerCheck`, `TwoFactorEnabled`, `RefreshTokenReused`, `Download`, `Export`. `BulkUpload` and `KeyRotation` are names in the list, but no code writes them yet.
+Action names that the filter accepts: `Login`, `LoginFailed`, `Logout`, `Create`, `Update`, `Delete`, `Submit`, `Approve`, `Reject`, `Revoke`, `BulkUpload`, `Import`, `ImportCompleted`, `ApproveBatch`, `ApproveBatchCompleted`, `ApproveBatchFailed`, `KeyRotation`, `LedgerCheck`, `TwoFactorEnabled`, `RefreshTokenReused`, `Download`, `Export`.
 
 Errors: `422 validation` for a wrong filter, for example a first day before 2000, or a last day before the first day.
 
@@ -253,9 +262,9 @@ One answer with the state of the system:
 | GET | `/bulk-uploads/{id}/errors.csv` | I, SA | Every reason of the preview and of the import as a CSV file for Excel (UTF-8 with a BOM): `Row,Column,Reason`. Named after the upload, as `results-errors.csv`; `Cache-Control: no-store`. |
 | POST | `/bulk-uploads/{id}/import` | I, SA (the uploader) | Make a draft of each valid row (US-13). `202 Accepted` with the upload (`status: Importing`) and `Location`; the drafts are made in the background. |
 | POST | `/bulk-uploads/{id}/submit` | I, SA (the uploader) | Send every draft of a finished import for approval: `{ "submitted": 2 }`. A draft sent already, by hand or before, is left as it is, so a second call gives `0`. |
-| GET | `/bulk-uploads/batches?page=&pageSize=` | A, SA | The uploads with certificates waiting for approval, or with an approval running, newest first: `{ id, fileName, uploadedBy, uploadedAt, pendingRows, ownRows, approval }`. `ownRows` are the waiting certificates the reader created; `approval` is the newest approval of the whole batch, or `null`. |
-| POST | `/bulk-uploads/{id}/approve` | A, SA | Approve every waiting certificate of the upload that the caller did not create (US-14). `202 Accepted` with the approval (`status: Approving`) and `Location: /bulk-uploads/{id}/approval`; the certificates are approved in the background. |
-| GET | `/bulk-uploads/{id}/approval` | A, SA | The newest approval of the whole batch: `{ id, bulkUploadId, status, totalRows, approvedRows, skippedRows, startedAt, completedAt, approverId, approver }`. `status` is `Approving`, `Completed` or `Failed`. |
+| GET | `/bulk-uploads/batches?page=&pageSize=` | Ap, SA | The uploads with certificates waiting for approval, or with an approval running, newest first: `{ id, fileName, uploadedBy, uploadedAt, pendingRows, ownRows, approval }`. `ownRows` are the waiting certificates the reader created; `approval` is the newest approval of the whole batch, or `null`. |
+| POST | `/bulk-uploads/{id}/approve` | Ap, SA | Approve every waiting certificate of the upload that the caller did not create (US-14). `202 Accepted` with the approval (`status: Approving`) and `Location: /bulk-uploads/{id}/approval`; the certificates are approved in the background. |
+| GET | `/bulk-uploads/{id}/approval` | Ap, SA | The newest approval of the whole batch: `{ id, bulkUploadId, status, totalRows, approvedRows, skippedRows, startedAt, completedAt, approverId, approver }`. `status` is `Approving`, `Completed` or `Failed`. |
 
 The template has three sheets. **Certificates** has only the headings: it is the sheet to fill in, and an upload reads only the first sheet. **Example** has the headings and one filled-in row. **Help** says what to enter in each column. The columns, in this order:
 
@@ -279,13 +288,13 @@ Errors of the upload, all with `errors.file` for `422`:
 | `413 file-too-large` | Over 10 MB, by `Content-Length` before reading, or counted as a chunked body arrives. |
 | `408 upload-timeout` | The body took more than a minute to arrive. |
 | `429 files-being-checked` | Two files are being checked at that moment (`Retry-After: 60`). The host has 256 MB of memory. |
-| `429 too-many-uploads` | The person uploaded 30 files in the last hour (`RateLimits:UploadsPerHour`), with `Retry-After`. |
+| `429 too-many-uploads` | The person uploaded 30 files in the last hour (`RateLimits:UploadsPerHour`), with `Retry-After`. Files that were refused count too. |
 
 Limits that protect the host, checked before ExcelDataReader reads the file, because it builds a whole cell, tag or list of rows first (a quoted CSV cell of 10 MB cost it 363 MB):
 
 - **Workbook:** it may unpack to 24 MB in all, 16 MB a part and 8 MB of shared strings, in at most 200 parts. No XML part may hold more than 64 KB from one `<` to the next (a tag and its text, or a comment), and every part must be UTF-8, as Excel, Google Sheets and LibreOffice write it.
 - **CSV:** no cell over 8,192 characters as written, no row over 16,384 cells (the most Excel has), and the 100,000 rows above. The check follows ExcelDataReader's quote rules and gives it the separator it found (`,` `;` tab `|` `#`: the one that splits the headings into the most cells).
-- At most 10,000 reasons are kept for one upload; the counts stay exact.
+- The check keeps the first 10,000 reasons of an upload; the counts stay exact.
 
 A real file of 10,000 rows is far below all of them: 5 to 10 MB of sheet unpacked, read in under a second.
 
@@ -307,7 +316,7 @@ Errors of the import and of sending:
 | Answer | When |
 |---|---|
 | `404 not-found` | No upload with that id ("This upload does not exist."), also for `errors.csv`. |
-| `403 not-creator` | Another person uploaded the file: "Only the person who uploaded this file can import it." or "…can send its drafts." An Approver gets `403` with no body (the role is wrong). |
+| `403 not-creator` | Another person uploaded the file: "Only the person who uploaded this file can import it." or "…can send its drafts." An Approver gets a `403` without a code: the role is wrong. |
 | `409 invalid-status` | Import: "This file is being imported already.", "This file was imported already.", "No row of this file can become a draft." Send: "The import of this file has not finished." |
 
 **Approving a whole batch (US-14).** `POST /{id}/approve` locks the upload, counts its certificates that wait for approval, and adds a `BatchApprovals` row with status `Approving`: `totalRows` are the ones the caller may approve, `skippedRows` the ones the caller created, which another Approver must approve (FR-BULK-07). It writes an `ApproveBatch` audit entry `{ fileName, rows, skipped }`, wakes the approval worker and answers `202` at once. The worker is a background service inside the API, on the same loop as the import ([ADR-0017](adr/0017-approve-a-batch-one-certificate-at-a-time.md)). Each certificate is one transaction:
@@ -326,7 +335,7 @@ Errors of approving a whole batch:
 | Answer | When |
 |---|---|
 | `404 not-found` | No upload with that id ("This upload does not exist."), also for `GET /{id}/approval`, which says "This batch has not been approved yet." for an upload without a run. |
-| `403` | The role is not Approver or Super Admin (no body). |
+| `403` | The role is not Approver or Super Admin. This answer has no code of its own. |
 | `409 invalid-status` | "This batch is being approved already.", "No certificate of this batch is waiting for approval.", "You created every certificate of this batch that waits for approval, so another Approver must approve them." |
 
 ### 2.9 Signing keys (`/api/v1/signing-keys`, Super Admin)
@@ -345,7 +354,7 @@ The private key comes from the host's settings, never from the database, so a ro
 | `409 already-active` | This server's key is the active key already. |
 | `409 key-used-before` | This server's key was used before and is `Retired` or `Compromised`: a key is never made active again. |
 | `409 old-key-not-trusted` | This server does not trust the active key, so all its certificates would show Tampered. Nothing changes until its fingerprint is in `Signing:TrustedFingerprints`. |
-| `403` | The role is not Super Admin (no body). |
+| `403` | The role is not Super Admin. This answer has no code of its own. |
 
 ---
 
@@ -460,14 +469,17 @@ For a QR payload, a bad signature is Tampered and an unreadable payload is Inval
 
 | Code | When |
 |---|---|
-| 200 / 201 / 204 | Success. `201` comes with a `Location` header after a create. `204` has no body. |
-| 400 | The body cannot be read (bad JSON, for example). |
+| 200 / 201 / 202 / 204 | Success. `201` comes with a `Location` header after a create. `202` means that the work goes on in the background. `204` has no body. |
+| 400 | The body cannot be read (bad JSON, for example), or a value in the address has the wrong type. |
 | 401 | Not signed in, token expired, or a wrong code or step token. |
 | 403 | Signed in, but not allowed: wrong role, the maker–checker rule, another site. |
 | 404 | The item does not exist. Public verify never uses 404. |
+| 405 | The address exists, but not with this method. |
+| 408 | An upload took more than a minute to arrive. |
 | 409 | Conflict: duplicate roll, wrong status for the action, email or EIIN already used. |
 | 412 | `If-Match` does not match, or a draft was changed by someone else. |
 | 413 | JSON body over 1 MB, or an upload over 10 MB. |
+| 415 | The body came without `Content-Type: application/json`, or an upload is neither CSV nor Excel. |
 | 422 | Validation failed. Each field is in `errors`. |
 | 423 | Account locked. |
 | 428 | `PUT` without `If-Match`. |
@@ -481,13 +493,14 @@ For a QR payload, a bad signature is Tampered and an unreadable payload is Inval
 {
   "type": ".../errors/duplicate-roll",
   "title": "SSC 2025 roll 104520 already exists.",
-  "status": 409
+  "status": 409,
+  "traceId": "00-4b06e2219098ba2b9405b9594b5d83c2-6f726340218858bc-00"
 }
 ```
 
-`type` is a stable code. The `.../errors/` part is the base address set in the code (an example address for now). `title` is a message that can be shown to the user as it is. For `422`, `errors` has one list per field.
+`type` is a stable code. The `.../errors/` part is the base address set in the code (an example address for now). `title` is a message that can be shown to the user as it is. For `422`, `errors` has one list per field. `traceId` finds the request in the log of the server. An error that the framework answers itself, such as a wrong role, has the general `type` of its status and no code.
 
-**All problem codes** (from `ApiProblems.cs` and the endpoint files):
+**All problem codes** (from `src/CertVerify.Api/Auth/ProblemType.cs`; Swagger shows which endpoint can answer which):
 
 | Code | Status | Meaning |
 |---|---|---|
@@ -507,12 +520,20 @@ For a QR payload, a bad signature is Tampered and an unreadable payload is Inval
 | `record-mismatch` | 409 | The stored data does not match what was signed. |
 | `version-mismatch` | 412 | The draft was changed since it was opened. |
 | `if-match-required` | 428 | `PUT` without `If-Match`. |
+| `file-too-large` | 413 | The uploaded file is over 10 MB. |
+| `upload-timeout` | 408 | The file took more than a minute to arrive. |
+| `files-being-checked` | 429 | Two other files are being checked at this moment. |
+| `too-many-uploads` | 429 | This person uploaded 30 files in the last hour. |
 | `signing-unavailable` | 503 | The server cannot sign now. Nothing was saved. |
 | `ledger-busy` | 503 | The ledger is busy. Nothing was saved. |
 | `email-taken` | 409 | The email already has an account. |
 | `own-account` | 409 | You may not change your own account. |
 | `not-allowed` | 403 | You are no Super Admin any more. |
 | `already-exists` | 409 | The exam year or the EIIN already exists. |
+| `kid-mismatch` | 409 | The typed key ID is not the one of the key this server holds. |
+| `already-active` | 409 | The key of this server is the active key already. |
+| `key-used-before` | 409 | The key of this server was retired or compromised before. |
+| `old-key-not-trusted` | 409 | This server does not trust the key that is active now. |
 
 ---
 
@@ -522,8 +543,6 @@ These were in the first design. They are **not in the code**: no route exists, s
 
 | Planned | Was in the first design as | Status |
 |---|---|---|
-| The approval of a whole batch | `/bulk-uploads/{id}/approve` (section 2.5 of the first design) | *(planned)*, US-14. The template, the upload, the preview, the import and sending the drafts are built (section 2.8). |
-| Signing keys list and key rotation | `GET /signing-keys`, `POST /signing-keys/rotate` | *(planned)*. Not built. The key is changed by hand (runbook, section 6). |
 | Forgot password and reset | `POST /auth/password/forgot`, `/auth/password/reset` | *(planned)*. Not built. A lost phone needs a new invitation. |
 | Verify by number in the URL | `GET /public/verify?certificateNo=…` | Not built. Use `POST /public/verify/number`. |
 | Short status for a phone app | `GET /public/certificates/{no}/status` | Not built: the scan page uses `POST /public/verify/qr` (ADR-0019). |

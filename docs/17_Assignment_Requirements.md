@@ -19,7 +19,7 @@
 | R3 | API documentation in Notion (optional) | **Ready to import** | 11 pages in [`docs/notion/`](notion/README.md), made from the Postman collection and document 05. Importing them into Notion is a step for a person (section 8) |
 | R4 | A frontend with any framework that uses the API (optional) | **Met** | Public and staff pages in Next.js, `web/`, online on Vercel (section 8) |
 
-All 635 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and the 148 browser tests of the pages, each in Chromium, Firefox and WebKit (one offline test runs only in Chromium). GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
+All 654 .NET tests passed on 23 December 2026 (`dotnet test CertVerify.sln`, Docker must run), and the 148 browser tests of the pages, each in Chromium, Firefox and WebKit (one offline test runs only in Chromium). GitHub runs all of them on every pull request. What is left, and who does it, is in [plan.md](../plan.md).
 
 ---
 
@@ -40,7 +40,7 @@ All 635 .NET tests passed (`dotnet test CertVerify.sln`, Docker must run), and t
 | `/api/v1/bulk-uploads` | 12 | The template; upload a file and check every row; list the uploads, one upload, its mistakes and its valid rows; import the rows as drafts, download the reasons, send the drafts for approval; list the files waiting for approval, approve a whole file and follow its approval |
 | `/api/v1/signing-keys` | 2 | The signing keys and whether this server trusts each; rotate to the key this server holds |
 
-In development, Swagger shows all of them at `/swagger`. Every endpoint is explained in [document 05](05_API_Design.md).
+Swagger explains all of them at `/swagger`: who may call it, every field, a working example, and every error. The same is in the file [openapi.json](openapi.json), which the [Swagger Editor](https://editor.swagger.io) opens (**File → Import File**). The rules behind the endpoints are in [document 05](05_API_Design.md).
 
 ---
 
@@ -202,7 +202,7 @@ The assignment allows any frontend framework, so TypeScript is fine. The older r
 
 About ten minutes, in this order:
 
-1. **Start:** open Postman, or Swagger on your own computer (it is off on the public host). "This is a Web API with 56 endpoints."
+1. **Start:** open Swagger on the live API, https://deb-certverify-api.onrender.com/swagger, a few minutes before: the free server sleeps, and its first answer can take half a minute. "This is a Web API with 56 endpoints." Open **Public verify**, `POST /api/v1/public/verify/search`: it works without a login. Press **Try it out**, then **Execute**: the answer is `Authentic`. Swagger on your own computer shows the same; add the demo certificates the day before ([README](../README.md#run-locally-for-development)), or the answer is `Invalid`.
 2. **Login:** send the wrong password (`401`), then the right one and the code. "Two steps, then a token."
 3. **Roles:** send a request with the wrong role (`403`).
 4. **Create a draft** as Issuer, and open the three files of section 5. "One request, three tiers."

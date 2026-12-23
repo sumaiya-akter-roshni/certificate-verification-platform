@@ -4,6 +4,7 @@ using CertVerify.Api.Auth;
 using CertVerify.Api.BulkUploads;
 using CertVerify.Api.Certificates;
 using CertVerify.Api.Dashboard;
+using CertVerify.Api.Documentation;
 using CertVerify.Api.Ledger;
 using CertVerify.Api.Mapping;
 using CertVerify.Api.MasterData;
@@ -69,20 +70,21 @@ if (DatabaseSetup.IsRequested(args))
     return;
 }
 
-Func<HttpContext, string> apiPolicy = app.Environment.IsDevelopment() ? ApiDocumentation.ContentPolicy : ContentPolicies.Api;
+Func<HttpContext, string> apiPolicy = app.IsDocumented() ? ApiDocumentation.ContentPolicy : ContentPolicies.Api;
 app.UseWebSecurity(http => StaticSite.PagePolicy(http) ?? apiPolicy(http));
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseApiDocumentation();
-}
-else
+if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler();
 }
 
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
+if (app.IsDocumented())
+{
+    app.UseApiDocumentation();
+}
+
 app.UseStaticSite();
 app.UseRateLimiter();
 app.UseAuthentication();

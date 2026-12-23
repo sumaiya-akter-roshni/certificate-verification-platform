@@ -92,11 +92,13 @@ On a server, use environment variables with two underscores: `Section__Key`. A v
 | `Email:Username`, `Email:Password` | no, **secret** | none | Mail login |
 | `Seed:AdminEmail`, `Seed:AdminPassword` | first start, **secret** | none | First Super Admin |
 | `Seed:DemoPassword` | no, **secret** | none | Also makes a demo Issuer, Approver and Auditor |
+| `Seed:DemoCertificates` | no | false | The command `setup-database` also adds 12 made-up certificates; it needs `Seed:DemoPassword` |
 | `RateLimits:LoginPerMinute` | no | 10 | Login requests per address |
 | `RateLimits:PublicPerMinute` | no | 30 | Public checks per address |
 | `RateLimits:SessionPerMinute` | no | 60 | Refresh and logout requests per address |
 | `RateLimits:TotalPerMinute` | no | 600 | All requests per address |
 | `Ledger:CheckEveryNight` | no | true | Run the nightly ledger check inside the API |
+| `Swagger:Enabled` | no | true in Development, else false | Shows the API documentation at `/swagger` and `/openapi/v1.json` |
 | `Database:StartupRetries` | no | 3 | How often the start tries the database again, after 2, 4 and 8 seconds, before it goes on without it |
 | `ReverseProxy:KnownNetworks` | behind a proxy on another machine | only this machine | Networks whose `X-Forwarded-For` is believed |
 | `ReverseProxy:Secret` | behind Vercel, **secret** | none | The visitor's address is believed from a proxy that sends this text along |
@@ -156,8 +158,10 @@ The files are written with Windows line ends (`\r\n`); the copies in the reposit
 1. Write a handler in `src/CertVerify.Application/<Feature>/`. It returns a result record with a status, not an exception.
 2. Register it in `src/CertVerify.Application/DependencyInjection.cs`.
 3. If it needs new data, put the interface in `Application` and the class in `Infrastructure`.
-4. Add the route in `src/CertVerify.Api/<Feature>/`, with its role and a summary.
-5. Write an integration test. Update [05_API_Design.md](05_API_Design.md) and the collection in `postman/`; `PostmanCollectionTests` fails when the collection and the API differ.
+4. Add the route in `src/CertVerify.Api/<Feature>/`, with its role.
+5. Describe it for Swagger ([ADR-0021](adr/0021-describe-the-api-in-the-code.md)): a `///` comment on its method and on each new field, an example from `Documentation/Examples.cs` (`Takes`, `Answers`), and its errors (`MayAnswer`). `SwaggerTests` names everything that is missing. Write for people outside the project.
+6. Write an integration test. Each answer in it is compared with the description.
+7. Update [05_API_Design.md](05_API_Design.md) and the collection in `postman/`; `PostmanCollectionTests` fails when the collection and the API differ. `SwaggerTests` writes `docs/openapi.json` again: commit it too.
 
 **Change a table**
 
