@@ -13,6 +13,7 @@ lets anyone check one by QR code or by typing details. It is an ASP.NET Core 10 
 | How does it fit together, and how is it hosted? | [15 Three-tier architecture](15_Three_Tier_Architecture_Plan.md) |
 | Why was it decided this way? | [Decision records](adr/README.md) |
 | Where is it online, and how do I try it? | [18 Live site summary](18_Live_Site_Summary.md) |
+| How do I call the API? | Swagger, at `/swagger` on your own computer or as the file [openapi.json](openapi.json). The rules behind it: [05 API design](05_API_Design.md) |
 | How do I start it on my computer? | [Contributing](CONTRIBUTING.md) or [12 Deployment with Docker](12_Deployment.md) |
 
 **Two ways to run it.** With Docker everything runs on one computer or server; this works today. The course demo is online: the pages on Vercel, the API on Render, and the database on MonsterASP.NET. [Document 18](18_Live_Site_Summary.md) gives the present state. Each page says which one it describes.
@@ -62,3 +63,4 @@ For daily work: [Contributing](CONTRIBUTING.md), [Runbook](RUNBOOK.md) and the s
 | 2026-12-22 | `46c0ed0` | Bulk import (US-13): API design, ADR-0016, architecture §6.4, ERD, RTM, codemaps, plan, test counts |
 | 2026-12-22 | `4eca3d9` | Batch approval (US-14): API design, ADR-0017, architecture §6.4 and §6.5, ERD, RTM, codemaps, plan, test counts |
 | 2026-12-22 | `6751995` | The live site: document 18, ADR-0020 and every page about hosting; proposal traceability, plan, test counts |
+| 2026-12-23 | `efd5ad3` | The API in Swagger: every endpoint, field, example and error; openapi.json, ADR-0021, API design, risk R-14 closed, Notion pages, test counts |

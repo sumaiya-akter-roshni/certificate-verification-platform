@@ -161,7 +161,14 @@ npm run dev
 
 The public site is http://localhost:7171 (a QR link opens http://localhost:7171/v/{token} there), the admin portal http://localhost:7171/staff/.
 
-Swagger opens at http://localhost:5283/swagger when the API runs in development; it is off in production. The steps to log in there are at the top of the page.
+**API documentation.** Swagger opens at http://localhost:5283/swagger when the API runs in development. It explains every endpoint, field and error, and says at the top how to log in. To read it without starting the API, open [docs/openapi.json](docs/openapi.json) in the [Swagger Editor](https://editor.swagger.io) (**File → Import File**). On a server the page is off, unless `Swagger__Enabled` is `true`.
+
+The examples in Swagger use the demo certificates. Add them to your database once (12 made-up certificates; this needs the `Seed:DemoPassword` from above). Without them, a public check answers `Invalid`:
+
+```bash
+dotnet user-secrets set "Seed:DemoCertificates" "true" --project src/CertVerify.Api
+dotnet run --project src/CertVerify.Api --launch-profile http -- setup-database
+```
 
 The API checks the whole ledger every night at 02:00 Dhaka time, or at start-up if a night was missed. If the ledger is broken, it emails every active Super Admin; without `Email:Host` it only writes a critical log. The settings are `Email:Host`, `Email:Port` (587), `Email:From`, `Email:Username` and `Email:Password` (a secret). TLS is required unless `Email:RequireTls` is `false`, which is only for a local test mail server.
 

@@ -28,6 +28,7 @@ Diagram and component table: [C4 Level 3, Web API](../03-c4-model/03-component.m
 | Building block | Responsibility | Source path |
 |----------------|----------------|-------------|
 | Endpoints | Routes for each area, with the role each one needs | `src/CertVerify.Api/` (one folder for each area) |
+| API description | The Swagger page: introduction, examples, roles, limits and errors of each endpoint | `src/CertVerify.Api/Documentation/` |
 | Certificate use cases | Create, edit, delete, submit, approve, reject, revoke, documents | `src/CertVerify.Application/Certificates/` |
 | Verify use case | Decides the one result and logs the attempt | `src/CertVerify.Application/PublicVerify/` |
 | Staff accounts | Invitation, roles, switching accounts on and off | `src/CertVerify.Application/Users/`, `src/CertVerify.Infrastructure/Identity/StaffAccounts.cs` |
@@ -53,7 +54,7 @@ Diagram: [C4 Level 3, Staff and public site](../03-c4-model/03-component.md#staf
 
 | Interface | Between | Contract |
 |-----------|---------|----------|
-| REST API `/api/v1` | Pages and Web API | `docs/05_API_Design.md`, and the OpenAPI page in Development; the Postman collection in `postman/` is checked by a test |
+| REST API `/api/v1` | Pages and Web API | `docs/openapi.json`, which is also the Swagger page. The rules behind it are in `docs/05_API_Design.md`. Tests check both this file and the Postman collection in `postman/` |
 | `/.well-known/certificate-keys` | Anyone and Web API | A JWK Set with the trusted public keys |
 | `ISigningService` | Application and signing | Signs a digest; the key holder can be replaced |
 | Certificate payload v1 | API, QR code and any offline verifier | `docs/05_API_Design.md` section 4 |

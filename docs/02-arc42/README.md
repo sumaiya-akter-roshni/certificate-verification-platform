@@ -17,7 +17,7 @@ SQL Server 2025. What is planned next is in [plan.md](../../plan.md).
 | 6 | [Runtime view](06-runtime-view.md) | Approval, revocation, verification, login and refresh, nightly check |
 | 7 | [Deployment view](07-deployment-view.md) | Docker Compose on one machine; the demo is online on Render, MonsterASP.NET and Vercel |
 | 8 | [Crosscutting concepts](08-crosscutting-concepts.md) | Auth, transactions, errors, headers, testing |
-| 9 | [Architecture decisions](09-architecture-decisions.md) | Twenty records; three are superseded |
+| 9 | [Architecture decisions](09-architecture-decisions.md) | Twenty-one records; three are superseded |
 | 10 | [Quality requirements](10-quality-requirements.md) | Eight scenarios with their measures |
 | 11 | [Risks and technical debt](11-risks-and-technical-debt.md) | Fixed faults, open risks and accepted risks |
 | 12 | [Glossary](12-glossary.md) | Domain and technical terms |

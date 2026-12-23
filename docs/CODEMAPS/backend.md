@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 4eca3d9 -->
+<!-- Last updated: 2026-12-23, commit efd5ad3 -->
 
 # Backend codemap
 
@@ -45,7 +45,7 @@ security headers (`UseWebSecurity`) -> exception handler (not in Development) ->
 | GET `/.well-known/certificate-keys` (no prefix) | anyone, 30/min per IP | `IPublicKeys` (JWK Set) |
 | GET `/health` (no prefix) | anyone | health checks, including the database |
 
-Super Admin passes every role check. `/swagger` and `/openapi` exist in Development only. The
+Super Admin passes every role check. `/swagger` and `/openapi` exist in Development, and elsewhere only with `Swagger:Enabled`. The
 rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 60/min, all together 600/min.
 
 ## Interfaces and classes
@@ -81,7 +81,9 @@ rate limits are per visitor IP: login 10/min, public 30/min, refresh and logout 
 - `src/CertVerify.Application/BulkUploads/ImportBatchHandler.cs` (one batch of the import in one transaction) and `src/CertVerify.Api/BulkUploads/UploadWorker.cs` (the background service that runs the batches, [ADR-0016](../adr/0016-import-in-a-background-service-inside-the-api.md))
 - `src/CertVerify.Application/Certificates/CertificateIssuer.cs` (numbers, signs and records one certificate; used by one approval and by each step of a batch approval) and `src/CertVerify.Application/BulkUploads/BatchApprovalStepHandler.cs` (one certificate of a batch approval in one transaction, [ADR-0017](../adr/0017-approve-a-batch-one-certificate-at-a-time.md))
 - `src/CertVerify.Api/Setup/ApiAuthentication.cs` (role policies; roles read from the database per request)
+- `src/CertVerify.Api/Documentation/` (the API description: the introduction, the examples, and what is added to the comments of the endpoints, [ADR-0021](../adr/0021-describe-the-api-in-the-code.md))
+- `src/CertVerify.Api/Auth/ProblemType.cs` (every error code, with its status and its words)
 - `src/CertVerify.Verification/CertificateJws.cs` (signature format)
 - `src/CertVerify.Domain/Ledger/LedgerChainVerifier.cs` (the chain check)
 
-Request and response details: [document 05](../05_API_Design.md). It may describe endpoints that are not built yet; the table above has only those that exist.
+Request and response details: Swagger or [openapi.json](../openapi.json). The rules behind them: [document 05](../05_API_Design.md).

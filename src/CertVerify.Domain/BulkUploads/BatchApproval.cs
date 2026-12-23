@@ -24,6 +24,10 @@ public class BatchApproval
     public DateTimeOffset? CompletedAt { get; set; }
 }
 
+/// <summary>
+/// `Approving`: it is running. `Completed`: no certificate is left to approve. `Failed`: it stopped, and the file can be approved again
+/// for the rest.
+/// </summary>
 public enum BatchApprovalStatus : short
 {
     Approving = 0,

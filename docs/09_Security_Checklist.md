@@ -43,7 +43,7 @@ Set in one place, `src/CertVerify.WebDefaults`, for the API and the pages, on ev
 
 | Header | Value | Protects against |
 |---|---|---|
-| `Content-Security-Policy` | Pages: only our own files, and the inline scripts that Next.js made, allowed by their hash (`StaticSite`). API: nothing may load, except the Swagger page, which exists only in development. | Injected scripts (XSS) |
+| `Content-Security-Policy` | Pages: only our own files, and the inline scripts that Next.js made, allowed by their hash (`StaticSite`). API: nothing may load, except the Swagger page, which may use its own files. That page is off outside development, unless `Swagger:Enabled` is true. | Injected scripts (XSS) |
 | `Strict-Transport-Security` | One year. Not sent in development or on `localhost` | Downgrade to HTTP |
 | `Cache-Control` | `no-store` on every API answer that does not set its own. Public verification answers and the QR image and PDF also use `no-store` | Old answers (for example a revoked certificate shown as valid) and private data kept in caches |
 | `X-Frame-Options` and `frame-ancestors` | Never in a frame | Clickjacking |

@@ -60,9 +60,17 @@ Source: `src/CertVerify.Application/Mapping/`, `src/CertVerify.Api/Mapping/ApiPr
 ## Error handling
 
 Handlers return result objects instead of throwing for expected cases. The API turns them into
-Problem Details with a stable `type`. Each endpoint says which error answers it can give, and those are
-shown in the OpenAPI page. Unexpected errors return no internal detail.
-Source: `src/CertVerify.Api/Auth/ApiProblems.cs`, `src/CertVerify.Api/Setup/ErrorAnswers.cs`.
+Problem Details with a stable `type`. Every error is one `ProblemType`: the answer is made from it, and the
+description of the endpoint names the same one. Unexpected errors return no internal detail.
+Source: `src/CertVerify.Api/Auth/ProblemType.cs`, `src/CertVerify.Api/Auth/ApiProblems.cs`.
+
+## API description
+
+The code describes the API itself ([ADR-0021](../adr/0021-describe-the-api-in-the-code.md)). .NET copies the
+comments of the endpoints and of their types into an OpenAPI description, and the program adds the roles, the
+limits, the examples and the errors. Swagger shows it at `/swagger`. The tests compare every answer that they get
+with this description. The same description is kept in `docs/openapi.json`.
+Source: `src/CertVerify.Api/Documentation/`, `tests/CertVerify.Api.IntegrationTests/Support/DescribedAnswers.cs`.
 
 ## Privacy
 

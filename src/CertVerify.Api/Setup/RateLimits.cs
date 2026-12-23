@@ -21,12 +21,22 @@ internal static class RateLimits
     private const int DefaultSessionPerMinute = 60; // every page load of a staff member asks once, and an office shares one address
     private const int DefaultTotalPerMinute = 600;
 
+    /// <param name="policy">Null for all requests together.</param>
+    public static int PerMinute(IConfiguration configuration, string? policy) => policy switch
+    {
+        LoginPolicy => configuration.GetValue("RateLimits:LoginPerMinute", DefaultLoginPerMinute),
+        PublicPolicy => configuration.GetValue("RateLimits:PublicPerMinute", DefaultPublicPerMinute),
+        SessionPolicy => configuration.GetValue("RateLimits:SessionPerMinute", DefaultSessionPerMinute),
+        null => configuration.GetValue("RateLimits:TotalPerMinute", DefaultTotalPerMinute),
+        _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, "This API has no such limit."),
+    };
+
     public static IServiceCollection AddApiRateLimits(this IServiceCollection services, IConfiguration configuration)
     {
-        var loginPerMinute = configuration.GetValue("RateLimits:LoginPerMinute", DefaultLoginPerMinute);
-        var publicPerMinute = configuration.GetValue("RateLimits:PublicPerMinute", DefaultPublicPerMinute);
-        var sessionPerMinute = configuration.GetValue("RateLimits:SessionPerMinute", DefaultSessionPerMinute);
-        var totalPerMinute = configuration.GetValue("RateLimits:TotalPerMinute", DefaultTotalPerMinute);
+        var loginPerMinute = PerMinute(configuration, LoginPolicy);
+        var publicPerMinute = PerMinute(configuration, PublicPolicy);
+        var sessionPerMinute = PerMinute(configuration, SessionPolicy);
+        var totalPerMinute = PerMinute(configuration, policy: null);
 
         return services.AddRateLimiter(limiter =>
         {

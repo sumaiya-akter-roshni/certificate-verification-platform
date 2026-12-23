@@ -113,7 +113,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    api["<b>Api</b><br/>endpoints, login, rate limit,<br/>error handling, Swagger in development"]
+    api["<b>Api</b><br/>endpoints, login, rate limit,<br/>error handling, Swagger"]
     infra["<b>Infrastructure</b><br/>EF Core, SQL Server, login (Identity),<br/>local signing key, QR, PDF, email"]
     app["<b>Application</b><br/>use cases (one handler each),<br/>validation, interfaces"]
     domain["<b>Domain</b><br/>Certificate entity, status rules,<br/>maker-checker rule, ledger chain"]

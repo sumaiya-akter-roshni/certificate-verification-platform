@@ -115,4 +115,5 @@ Automatic deploys are off, so nothing changes during a demo.
 - **The nightly ledger check** runs only while the API is awake. If it slept through the night, the check runs at the next start.
 - **After a change of the signing key,** a phone that is offline and still has the old keys calls a newer genuine certificate "Tampered". Opening the scan page once online fixes it.
 - **Before any real use:** give the API its own database account that may only read and write rows ([15, section 8.2](15_Three_Tier_Architecture_Plan.md#82-first-set-up-on-monsteraspnet)).
+- **Swagger is off here.** The API documentation is in [openapi.json](openapi.json), or at `/swagger` on your own computer. To show it on the live API, add the setting `Swagger__Enabled` with the value `true` in Render.
 - **To do:** set `API_URL` on GitHub to the address of the API, so that the nightly copy of the ledger's end runs ([ADR-0012](adr/0012-publish-ledger-head.md)).

@@ -293,7 +293,7 @@ Still to do, with the accounts of the owner:
 address and stays logged in after a reload, and a phone shows Authentic for a printed QR code.
 **Depends on:** 7. The rest can be online before step 6 is finished.
 
-Swagger is off on a real host, so show the staff part with the pages or with Postman.
+Swagger is off on a real host unless `Swagger__Enabled` is `true`, so show the staff part with the pages or with Postman.
 
 > **Checkpoint: with step 6, every required point of the assignment is met.**
 
@@ -307,7 +307,7 @@ pages. The page sends the whole QR link, so a changed QR code shows Tampered (cl
 
 - [x] Home page: introduction, "How it works" and a link to the staff login (FR-28).
 - [x] Delete the old Blazor `PublicPortal` and its tests.
-- [x] The OpenAPI description also lists the error answers (R-14).
+- [x] Swagger explains every endpoint, field, example and error, and the same is kept in [openapi.json](docs/openapi.json) (R-14, [ADR-0021](docs/adr/0021-describe-the-api-in-the-code.md)).
 - [x] The pages are tested in Chromium, Firefox and WebKit, the engine of Safari, on every pull request.
 - [ ] Try them by hand on a real iPhone and a real Android phone.
 
@@ -353,7 +353,7 @@ Each person builds the pages for their own models.
 ### Step 13: Handover
 
 - [ ] Copy the API documentation to Notion (optional in the assignment). Source:
-      [document 05](docs/05_API_Design.md) and the summaries in Swagger.
+      the pages in [docs/notion](docs/notion/README.md).
 - [ ] Short guides for issuing, bulk upload, verifying and running the system.
 - [ ] Restore an export into an empty database, once, and write down how long it took.
 - [ ] Practise the demo in [document 17, section 9](docs/17_Assignment_Requirements.md#9-show-it-to-the-teacher).

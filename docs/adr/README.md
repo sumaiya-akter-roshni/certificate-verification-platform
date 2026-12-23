@@ -24,10 +24,11 @@ One page for each big choice: what was decided, what else was possible, and what
 | [0018](0018-rotate-to-the-key-the-server-holds.md) | Rotate the signing key to the key the server holds | accepted | 2026-12-22 |
 | [0019](0019-scan-page-instead-of-a-phone-app.md) | A scan page on the website instead of a phone app | accepted | 2026-12-22 |
 | [0020](0020-api-on-render.md) | The API runs on Render, not on MonsterASP.NET | accepted and online | 2026-12-22 |
+| [0021](0021-describe-the-api-in-the-code.md) | Describe the API in the code, next to what it describes | accepted | 2026-12-23 |
 
 **0001 to 0008 and 0013 were written down later,** on 21 December 2026. Their dates come from the git history, and their reasons from documents [00](../00_Changes_From_Proposal.md) and [03](../03_System_Architecture.md) and from [pull request #43](https://github.com/sumaiya-akter-roshni/certificate-verification-platform/pull/43).
 
-**0009, 0010, 0012, 0015, 0016, 0017, 0018 and 0019 are built. 0011, 0014 and 0020 are online: the API runs on Render, the database stays on MonsterASP.NET, and the pages are on Vercel.** How they fit together is in [document 15](../15_Three_Tier_Architecture_Plan.md), and the steps are in the [plan](../../plan.md).
+**0009, 0010, 0012, 0015, 0016, 0017, 0018, 0019 and 0021 are built. 0011, 0014 and 0020 are online: the API runs on Render, the database stays on MonsterASP.NET, and the pages are on Vercel.** How they fit together is in [document 15](../15_Three_Tier_Architecture_Plan.md), and the steps are in the [plan](../../plan.md).
 
 ## Add a record
 
