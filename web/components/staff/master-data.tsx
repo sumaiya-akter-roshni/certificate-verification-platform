@@ -7,10 +7,12 @@ import type { Problem } from "@/lib/problem";
 import { addExam, addInstitution, listExams, listInstitutions, setInstitutionActive, type Institution, type Result } from "@/lib/staff-api";
 import { useFilters, withQuery } from "@/lib/use-filters";
 import { useLoad } from "@/lib/use-load";
+import { INSTITUTES } from "./columns";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message, type MessageKind } from "./message";
 import { Pager, readPage } from "./pager";
+import { ExamsSkeleton, InstitutesSkeleton } from "./skeletons";
 
 const PAGE = "/staff/master-data/";
 const FILTERS = ["search"];
@@ -60,7 +62,7 @@ function Exams() {
     <section aria-labelledby="exams" className="mt-8">
       <h2 id="exams" className="mb-3 text-2xl">Exams</h2>
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><ExamsSkeleton /></Loading>}
       {data && (
         <ul className="flex flex-wrap gap-2">
           {data.map(({ id, displayName }) => <li key={id} className="rounded-md border border-line px-3 py-1">{displayName}</li>)}
@@ -133,14 +135,14 @@ function Institutes() {
 
       {change && <Message kind={change.kind}>{change.text}</Message>}
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><InstitutesSkeleton /></Loading>}
       {data?.items.length === 0 && <p role="status" className="text-muted">No institutes match.</p>}
       {data && data.items.length > 0 && (
         <div role="region" aria-label="List of institutes" tabIndex={0} className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-line-strong">
-                {["EIIN", "Name", "District", "For new drafts"].map((heading) => (
+                {Object.keys(INSTITUTES).map((heading) => (
                   <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
                 ))}
                 <th><span className="sr-only">Close or open</span></th>

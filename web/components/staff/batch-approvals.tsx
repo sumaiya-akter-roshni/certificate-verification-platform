@@ -9,6 +9,7 @@ import { useLoad } from "@/lib/use-load";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
 import { Pager } from "./pager";
+import { BatchesSkeleton } from "./skeletons";
 import { useStaff } from "./staff-frame";
 
 /** How often a card asks how far its approval is. */
@@ -73,7 +74,7 @@ export function Batches({ page, pageLink, onEnded }: Props) {
       {result && <Message kind="success" isLive={false}>{result}</Message>}
       {error && <Message kind="error">{error}</Message>}
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><BatchesSkeleton /></Loading>}
       {data && (data.items.length === 0 ? (
         <p className="text-muted">{page > 1 ? "There is nothing on this page." : "No uploaded file is waiting for approval."}</p>
       ) : (

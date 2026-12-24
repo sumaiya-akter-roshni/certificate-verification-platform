@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, type ReactNode } from "react";
 import { onSignOutElsewhere, signOut } from "@/lib/session";
 import { getProfile, type Role, type StaffProfile } from "@/lib/staff-api";
 import { hasRole, MENU, roleName } from "@/lib/staff-roles";
 import { useLoad } from "@/lib/use-load";
 import { BrandMark } from "../brand-mark";
+import { Skeleton } from "../skeleton";
 import { LoadProblem, Loading } from "./load-state";
+import { MenuSkeleton, PageSkeleton, PersonSkeleton } from "./skeletons";
 
 const StaffContext = createContext<StaffProfile | null>(null);
 
@@ -37,7 +39,13 @@ function KeepFocus() {
 
 const toLogin = () => window.location.replace("/staff/login/");
 
-/** The menu and the top bar. The page itself is shown only after the API said who is signed in. */
+const MENU_PLACE = "flex flex-wrap gap-1 px-3 pb-4 md:mt-4 md:flex-col";
+const BAR = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-line bg-white px-4 py-2 md:px-8";
+
+/**
+ * The menu and the top bar. The page itself is shown only after the API said who is signed in. Until then, all three show
+ * their shape, also in the stored page, so there is something to see before a script runs.
+ */
 export function StaffFrame({ children }: { children: ReactNode }) {
   const { data: staff, problem, reload } = useLoad("me", getProfile);
   const pathname = usePathname();
@@ -51,12 +59,8 @@ export function StaffFrame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  if (!staff) {
-    return <main className="mx-auto w-full max-w-[80rem] px-4 py-10 md:px-8">{problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />}</main>;
-  }
-
   return (
-    <StaffContext value={staff}>
+    <StaffContext value={staff ?? null}>
       <div className="flex flex-1 flex-col md:flex-row">
         <aside className="on-dark bg-brand-deep text-white md:w-64 md:shrink-0">
           <div className="md:sticky md:top-0 md:max-h-svh md:overflow-y-auto">
@@ -64,36 +68,47 @@ export function StaffFrame({ children }: { children: ReactNode }) {
               <BrandMark light className="size-8" />
               <span className="text-lg font-medium">DEB Admin</span>
             </Link>
-            <nav aria-label="Main menu" className="flex flex-wrap gap-1 px-3 pb-4 md:mt-4 md:flex-col">
-              {MENU.filter((item) => !item.role || hasRole(staff, item.role)).map(({ href, title }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={pathname === href ? "page" : undefined}
-                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/15 aria-[current=page]:font-medium aria-[current=page]:text-white"
-                >
-                  <MenuIcon href={href} />
-                  {title}
-                </Link>
-              ))}
-            </nav>
+            {staff && (
+              <nav aria-label="Main menu" className={MENU_PLACE}>
+                {MENU.filter((item) => !item.role || hasRole(staff, item.role)).map(({ href, title }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={pathname === href ? "page" : undefined}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/15 aria-[current=page]:font-medium aria-[current=page]:text-white"
+                  >
+                    <MenuIcon href={href} />
+                    {title}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {!staff && !problem && <Skeleton className={MENU_PLACE}><MenuSkeleton /></Skeleton>}
           </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-line bg-white px-4 py-2 md:px-8">
-            <span className="flex items-center gap-3">
-              <span aria-hidden="true" className="inline-flex size-9 items-center justify-center rounded-full bg-tint font-medium text-brand">
-                {initials(staff.fullName)}
+          {staff && (
+            <header className={BAR}>
+              <span className="flex items-center gap-3">
+                <span aria-hidden="true" className="inline-flex size-9 items-center justify-center rounded-full bg-tint font-medium text-brand">
+                  {initials(staff.fullName)}
+                </span>
+                <span className="leading-tight">
+                  <span className="block font-medium">{staff.fullName}</span>
+                  <span className="block text-sm text-muted">{staff.roles.map(roleName).join(", ")}</span>
+                </span>
               </span>
-              <span className="leading-tight">
-                <span className="block font-medium">{staff.fullName}</span>
-                <span className="block text-sm text-muted">{staff.roles.map(roleName).join(", ")}</span>
-              </span>
-            </span>
-            <button type="button" onClick={() => void signOut().then(toLogin)} className="button-outline">Sign out</button>
-          </header>
-          <main tabIndex={-1} className="mx-auto max-w-[80rem] px-4 py-6 outline-none md:px-8 md:py-10">{children}</main>
-          <KeepFocus />
+              <button type="button" onClick={() => void signOut().then(toLogin)} className="button-outline">Sign out</button>
+            </header>
+          )}
+          {!staff && !problem && <Skeleton className={BAR}><PersonSkeleton /></Skeleton>}
+          <main tabIndex={-1} className="mx-auto max-w-[80rem] px-4 py-6 outline-none md:px-8 md:py-10">
+            {/* The key: a page whose script is not here yet shows its own shape at once, and not the page before it. */}
+            {staff && <Suspense key={pathname} fallback={<Loading isQuiet><PageSkeleton /></Loading>}>{children}</Suspense>}
+            {!staff && !problem && <Loading><PageSkeleton /></Loading>}
+            {!staff && problem && <LoadProblem problem={problem} onRetry={reload} />}
+          </main>
+          {staff && <KeepFocus />}
         </div>
       </div>
     </StaffContext>

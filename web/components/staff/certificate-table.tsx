@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { dhakaTime } from "@/lib/format";
 import type { CertificateRow, PagedList } from "@/lib/staff-api";
+import { CERTIFICATES, WAITING } from "./columns";
 import { Pager } from "./pager";
 import { StatusBadge } from "./status-badge";
 
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export function CertificateTable({ rows, pageLink, emptyText, showSubmitted = false, pagerLabel }: Props) {
-  const headings = ["Exam", "Roll", "Student", "Institute", "GPA", "Status", "Created by", showSubmitted ? "Submitted" : "Created"];
+  const headings = Object.keys(showSubmitted ? WAITING : CERTIFICATES);
 
   return (
     <>

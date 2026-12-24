@@ -7,11 +7,13 @@ import type { Problem } from "@/lib/problem";
 import { changeStaff, inviteStaff, inviteStaffAgain, listStaff, type Invite, type Result, type Role, type StaffMember } from "@/lib/staff-api";
 import { roleName, ROLES } from "@/lib/staff-roles";
 import { useLoad } from "@/lib/use-load";
+import { ACCOUNTS } from "./columns";
 import { Dialog } from "./dialog";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
 import { Pager, readPage } from "./pager";
+import { TableSkeleton } from "./skeletons";
 import { useStaff } from "./staff-frame";
 
 /** US-01: a Super Admin invites staff, changes their roles and switches accounts off. */
@@ -30,13 +32,13 @@ export function StaffAccounts() {
       <p className="mb-4 max-w-3xl text-muted">Nobody can change their own account, so there is always a Super Admin. An account is never deleted, because the audit log names it.</p>
 
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><TableSkeleton columns={ACCOUNTS} twoLines="Name" hasButtons /></Loading>}
       {data && (
         <div role="region" aria-label="Accounts" tabIndex={0} className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-line-strong">
-                {["Name", "Roles", "State", "Last sign-in"].map((heading) => (
+                {Object.keys(ACCOUNTS).map((heading) => (
                   <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
                 ))}
                 <th><span className="sr-only">Change</span></th>

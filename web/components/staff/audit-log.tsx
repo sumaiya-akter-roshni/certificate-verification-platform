@@ -8,10 +8,12 @@ import { getAuditCsv, listAuditEntries, type AuditEntry, type PagedList } from "
 import { useDownload } from "@/lib/use-download";
 import { useFilters, withQuery } from "@/lib/use-filters";
 import { useLoad } from "@/lib/use-load";
+import { AUDIT } from "./columns";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
 import { Pager, readPage } from "./pager";
+import { TableSkeleton } from "./skeletons";
 
 const PAGE = "/staff/audit-log/";
 const FILTERS = ["user", "action", "from", "to", "certificateNo"];
@@ -66,7 +68,7 @@ export function AuditLog() {
       </form>
 
       {problem && !isAboutFields && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><TableSkeleton columns={AUDIT} twoLines="Person" /></Loading>}
       {data && <Entries list={data} />}
       {data && <Pager list={data} pageLink={(target) => `${PAGE}?${new URLSearchParams([...filters, ["page", String(target)]])}`} />}
     </>
@@ -82,7 +84,7 @@ function Entries({ list }: { list: PagedList<AuditEntry> }) {
       <table className="w-full border-collapse text-left align-top">
         <thead>
           <tr className="border-b border-line-strong">
-            {["Time", "Person", "What was done", "About", "Details", "IP address"].map((heading) => (
+            {Object.keys(AUDIT).map((heading) => (
               <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
             ))}
           </tr>

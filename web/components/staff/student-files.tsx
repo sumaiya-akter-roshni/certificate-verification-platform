@@ -3,6 +3,7 @@
 import { getPdf, getQrImage, type Result } from "@/lib/staff-api";
 import { useDownload } from "@/lib/use-download";
 import { useLoad } from "@/lib/use-load";
+import { Bone, Skeleton } from "../skeleton";
 import { Message } from "./message";
 
 const PREVIEW_PIXELS = 300;
@@ -10,11 +11,12 @@ const DOWNLOAD_PIXELS = 1000;
 
 /** The QR and the PDF. They need the access token, so they are fetched and not linked. */
 export function StudentFiles({ id, certificateNo }: { id: string; certificateNo: string }) {
-  const { data: preview } = useLoad(id, () => loadPreview(id));
+  const { data: preview, problem } = useLoad(id, () => loadPreview(id));
   const { download, error, isBusy } = useDownload();
 
   return (
     <section aria-labelledby="files-heading" className="mb-6 flex max-w-4xl flex-wrap items-center gap-6 rounded-xl border border-line p-4">
+      {!preview && !problem && <Skeleton><Bone className="size-40" /></Skeleton>}
       {preview && <img src={preview} width={160} height={160} alt={`QR code of certificate ${certificateNo}`} />}
       <div className="flex-1 basis-64">
         <h2 id="files-heading" className="text-2xl">For the student</h2>

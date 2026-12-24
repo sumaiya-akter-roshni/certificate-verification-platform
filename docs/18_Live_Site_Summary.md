@@ -2,7 +2,7 @@
 
 **Project:** Secure Digital Certificate Verification Platform
 **Document:** 18 — The platform on one page: what it does, where it runs, what was checked
-**State:** 23 December 2026
+**State:** 24 December 2026
 
 ---
 
@@ -70,7 +70,7 @@ The automatic tests run on GitHub for every change. For the version that is onli
 | Tests | Result |
 |---|---|
 | API and unit tests, with a real SQL Server | 654 passed |
-| Pages, in Chromium, Firefox and WebKit | 442 passed; the offline test runs only in Chromium |
+| Pages, in Chromium, Firefox and WebKit | 505 passed; the offline test runs only in Chromium |
 | Search for secrets in the history | none found |
 
 The staff pages were not part of the checks on the live site. The automatic tests check them against a stand-in API, and test the real API on its own.
@@ -86,7 +86,7 @@ The staff pages were not part of the checks on the live site. The automatic test
 
 Staff sign in at `/staff/login/`. The first time, the site asks to set up an authenticator app. Five wrong passwords lock the account for 15 minutes. The passwords are not in this repository.
 
-**Before a demo,** open the site two minutes early. The API sleeps after 15 minutes without a visitor, and its first answer then takes half a minute to a minute. The pages wait for it and say that the server is waking up.
+**Before a demo,** open the site two minutes early. The API sleeps after 15 minutes without a visitor, and its first answer then takes half a minute to a minute. The pages wait for it: they show grey shapes where the content will come, and after 5 seconds they say that the server is waking up.
 
 ---
 

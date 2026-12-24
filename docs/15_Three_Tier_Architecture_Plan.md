@@ -450,7 +450,7 @@ Then upload the folder `publish`. `PublishReadyToRun` makes the start faster, bu
 - **Memory:** `CertVerify.Api.csproj` turns off the server garbage collector, which keeps a heap for each processor core. The free plan gives 256 MB.
 - **Logs:** `web.config` writes start-up errors, warnings and `LEDGER BROKEN` to `logs\stdout_*.log` in the site's folder, because the host keeps no other logs. Request logs are off, so the file grows slowly; delete old files now and then.
 - **A slow database at the start:** the API tries again three times (`Database:StartupRetries`), then starts anyway and answers 503 on `/health` until the database is back. A key that does not match the registered one still stops it.
-- **Waking up:** the pages wait up to 100 seconds for a check and say after 5 seconds that the server is waking up. A reload while it wakes up does not sign anyone out.
+- **Waking up:** the pages wait up to 100 seconds for a check. They show the shape of what is coming, and after 5 seconds they say that the server is waking up. A reload while it wakes up does not sign anyone out.
 
 - **Request limit:** `Program.cs` sets it for IIS too. Without it, IIS accepted a request of 2 MB.
 - **Server names:** `src/CertVerify.Api/web.config` removes the headers `Server` and `X-Powered-By`.

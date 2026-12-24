@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { listLedgerRoots, MAX_ROOTS_PAGE, type DailyRoot, type RootsPage } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
 import { saveFile } from "@/lib/save-file";
+import { useIsSlow, WAKING_UP } from "@/lib/use-is-slow";
+import { Line, Skeleton, times } from "./skeleton";
 import { readPage } from "./staff/pager";
 
 const PAGE_SIZE = 20;
@@ -38,6 +40,7 @@ export function LedgerRoots() {
   }, [key, page, size]);
 
   const current = loaded?.key === key ? loaded : undefined;
+  const isSlow = useIsSlow(!current);
   const list = current?.list;
   const pageCount = list ? Math.max(1, Math.ceil(list.totalCount / list.pageSize)) : 1;
   const link = (to: number) => `/ledger/?page=${to}${size === PAGE_SIZE ? "" : `&size=${size}`}`;
@@ -67,25 +70,23 @@ export function LedgerRoots() {
   };
 
   return (
-    <div className="wrap max-w-[64rem] py-10 md:py-16">
-      <h1 className="text-4xl md:text-5xl">Daily ledger roots</h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted">
-        Each day&apos;s issue and revoke events are summarised in one hash, its Merkle root. If the Board ever changed an old
-        record, that day&apos;s hash would no longer match. Keep a copy, and compare it later. Days are in Bangladesh time.
-      </p>
-
-      <div className="mt-6 flex flex-wrap gap-3">
-        {list && list.totalCount > 0 && (
-          <button type="button" onClick={downloadAll} disabled={isSaving} className="button">
-            {isSaving ? "Preparing…" : "Download all (CSV)"}
+    <>
+      <Actions>
+        {(!current || (list && list.totalCount > 0)) && (
+          <button type="button" onClick={downloadAll} disabled={!list || isSaving} className="button">
+            {isSaving ? "Preparing…" : DOWNLOAD}
           </button>
         )}
-        {/* A plain link: the list is served by the API, not by these pages. */}
-        <a href="/.well-known/certificate-keys" className="button-outline">Public keys (JSON)</a>
-      </div>
+      </Actions>
 
       <div aria-live="polite" className="mt-8">
-        {!current && <p className="text-muted">Loading the ledger roots…</p>}
+        {!current && (
+          <>
+            <p className="sr-only">Loading the ledger roots…</p>
+            {isSlow && <p className="mb-4 text-muted">{WAKING_UP}</p>}
+            <TableSkeleton />
+          </>
+        )}
         {current && !list && (
           <p role="alert" className="rounded-xl border border-amber-400 bg-amber-50 p-5 text-amber-950">
             The list could not be loaded. Please try again in a minute.
@@ -99,13 +100,7 @@ export function LedgerRoots() {
             <div className="overflow-x-auto rounded-xl border border-line bg-white">
               <table className="w-full text-left">
                 <caption className="sr-only">Merkle root of each finished day, newest first</caption>
-                <thead className="border-b border-line text-sm text-muted">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">Date</th>
-                    <th scope="col" className="px-4 py-3 text-right font-medium">Events</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Merkle root (SHA-256)</th>
-                  </tr>
-                </thead>
+                <Headings />
                 <tbody>
                   {list.items.map((d) => (
                     <tr key={d.day} className="border-t border-line first:border-t-0">
@@ -127,6 +122,55 @@ export function LedgerRoots() {
           </>
         )}
       </div>
-    </div>
+    </>
   );
 }
+
+const DOWNLOAD = "Download all (CSV)";
+
+const Actions = ({ children }: { children: ReactNode }) => (
+  <div className="mt-6 flex flex-wrap gap-3">
+    {children}
+    {/* A plain link: the list is served by the API, not by these pages. */}
+    <a href="/.well-known/certificate-keys" className="button-outline">Public keys (JSON)</a>
+  </div>
+);
+
+const Headings = () => (
+  <thead className="border-b border-line text-sm text-muted">
+    <tr>
+      <th scope="col" className="px-4 py-3 font-medium">Date</th>
+      <th scope="col" className="px-4 py-3 text-right font-medium">Events</th>
+      <th scope="col" className="px-4 py-3 font-medium">Merkle root (SHA-256)</th>
+    </tr>
+  </thead>
+);
+
+/** On a phone, a hash takes several lines. */
+const TableSkeleton = () => (
+  <Skeleton className="rounded-xl border border-line bg-white">
+    <table className="w-full text-left">
+      <Headings />
+      <tbody>
+        {times(8, (day) => (
+          <tr key={day} className="border-t border-line first:border-t-0">
+            <td className="px-4 py-3"><Line className="w-24" /></td>
+            <td className="px-4 py-3"><Line className="ml-auto w-6" /></td>
+            <td className="w-full px-4 py-3">
+              <Line className="w-full max-w-[33.5rem]" />
+              {times(7, (line) => <Line key={line} className="w-full sm:hidden" />)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </Skeleton>
+);
+
+/** The list before its address is read, as the stored page has it. */
+export const LedgerRootsSkeleton = () => (
+  <>
+    <Actions><button type="button" disabled className="button">{DOWNLOAD}</button></Actions>
+    <div className="mt-8"><p className="sr-only">Loading the ledger roots…</p><TableSkeleton /></div>
+  </>
+);

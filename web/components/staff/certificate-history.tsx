@@ -5,6 +5,7 @@ import { dhakaTime } from "@/lib/format";
 import { getHistory } from "@/lib/staff-api";
 import { useLoad } from "@/lib/use-load";
 import { LoadProblem, Loading } from "./load-state";
+import { HistorySkeleton } from "./skeletons";
 
 /** US-09: who did what to this certificate, oldest first. `version` changes when something was done to it. */
 export function CertificateHistory({ id, version }: { id: string; version: string }) {
@@ -13,7 +14,7 @@ export function CertificateHistory({ id, version }: { id: string; version: strin
     <section aria-labelledby="history-heading" className="mt-8 max-w-3xl">
       <h2 id="history-heading" className="mb-3 text-2xl">History</h2>
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><HistorySkeleton /></Loading>}
       {data?.length === 0 && <p className="text-muted">Nothing is recorded yet.</p>}
       <ol className="ml-1.5 border-l-2 border-line">
         {data?.map(({ occurredAt, userName, action, details }, index) => (

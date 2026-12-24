@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Problem } from "@/lib/problem";
 import { acceptInvite } from "@/lib/session";
+import { Bone, FieldSkeleton, Line } from "../skeleton";
 import { Field } from "./field";
 import { Loading } from "./load-state";
 import { Message } from "./message";
@@ -47,7 +48,13 @@ export function InviteForm() {
           <Link ref={(link) => link?.focus()} href="/staff/login/" className="button block text-center">Sign in</Link>
         </>
       )}
-      {!isDone && token === undefined && <Loading />}
+      {!isDone && token === undefined && (
+        <Loading>
+          <FieldSkeleton />
+          <div className="mt-2"><Line className="h-5 w-full" /><Line className="h-5 w-1/2" /></div>
+          <Bone className="mt-4 h-11 w-full rounded-lg" />
+        </Loading>
+      )}
       {!isDone && token === "" && <Message kind="error">This link is not complete. Open the whole link that you got, or ask a Super Admin for a new one.</Message>}
       {!isDone && token && (
         <form onSubmit={submit} noValidate>

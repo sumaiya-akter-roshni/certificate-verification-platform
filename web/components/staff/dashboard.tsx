@@ -8,10 +8,13 @@ import { dhakaTime, formatNumber } from "@/lib/format";
 import { getDashboard, listCertificates, type CertificateStatus, type DashboardSummary, type VerificationMethod } from "@/lib/staff-api";
 import { hasRole } from "@/lib/staff-roles";
 import { useLoad } from "@/lib/use-load";
+import { Skeleton } from "../skeleton";
 import { CertificateTable } from "./certificate-table";
+import { CERTIFICATES } from "./columns";
 import { LedgerPanel } from "./ledger-panel";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
+import { ChecksSkeleton, LedgerSkeleton, TableSkeleton, TilesSkeleton } from "./skeletons";
 import { useStaff } from "./staff-frame";
 import { STATUS_LOOKS } from "./status-badge";
 
@@ -48,27 +51,34 @@ export function Dashboard() {
         </div>
       </div>
 
-      {hasRole(staff, "Auditor") ? <LedgerPanel canCheck={hasRole(staff, "SuperAdmin")} /> : summary && <LedgerLine status={summary.ledger.status} />}
+      {hasRole(staff, "Auditor") && <LedgerPanel canCheck={hasRole(staff, "SuperAdmin")} />}
+      {!hasRole(staff, "Auditor") && summary && <LedgerLine status={summary.ledger.status} />}
+      {!hasRole(staff, "Auditor") && !summary && !problem && <Skeleton><LedgerSkeleton /></Skeleton>}
 
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!summary && !problem && <Loading />}
-      {summary && (
+      {(summary || !problem) && (
         <>
           <Section title="Certificates by status">
-            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatusTile status="Draft" count={summary.certificates.draft} />
-              <StatusTile status="PendingApproval" count={summary.certificates.pendingApproval} />
-              <StatusTile status="Issued" count={summary.certificates.issued} />
-              <StatusTile status="Revoked" count={summary.certificates.revoked} />
-            </ul>
+            {summary ? (
+              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatusTile status="Draft" count={summary.certificates.draft} />
+                <StatusTile status="PendingApproval" count={summary.certificates.pendingApproval} />
+                <StatusTile status="Issued" count={summary.certificates.issued} />
+                <StatusTile status="Revoked" count={summary.certificates.revoked} />
+              </ul>
+            ) : (
+              <Loading><TilesSkeleton /></Loading>
+            )}
           </Section>
-          <Checks {...summary} />
+          <Section title="Public checks, last 7 days">
+            {summary ? <Checks {...summary} /> : <Skeleton><ChecksSkeleton /></Skeleton>}
+          </Section>
         </>
       )}
 
       <Section title="Newest certificates">
         {newest.problem && <LoadProblem problem={newest.problem} onRetry={newest.reload} />}
-        {!newest.data && !newest.problem && <Loading />}
+        {!newest.data && !newest.problem && <Loading><TableSkeleton columns={CERTIFICATES} rows={NEWEST} /></Loading>}
         {newest.data && <CertificateTable rows={newest.data} emptyText="No certificates yet." />}
       </Section>
     </>
@@ -114,31 +124,29 @@ function Checks({ verifications, recentVerifications }: DashboardSummary) {
     ["Invalid", verifications.invalid],
   ];
   return (
-    <Section title="Public checks, last 7 days">
-      <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
-        <dl className="grid content-start gap-2 rounded-xl border border-line p-4">
-          {counts.map(([result, count]) => (
-            <div key={result} className="flex items-center justify-between gap-4">
-              <dt><ResultLabel result={result} /></dt>
-              <dd className="display text-2xl tabular-nums">{formatNumber(count)}</dd>
-            </div>
+    <div className="grid gap-3 lg:grid-cols-[1fr_2fr]">
+      <dl className="grid content-start gap-2 rounded-xl border border-line p-4">
+        {counts.map(([result, count]) => (
+          <div key={result} className="flex items-center justify-between gap-4">
+            <dt><ResultLabel result={result} /></dt>
+            <dd className="display text-2xl tabular-nums">{formatNumber(count)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="rounded-xl border border-line p-4">
+        <h3 className="mb-2 font-medium">Last checks</h3>
+        {recentVerifications.length === 0 && <p className="text-muted">Nobody has checked a certificate yet.</p>}
+        <ul className="divide-y divide-line">
+          {recentVerifications.map(({ verifiedAt, result, method, certificateNo }, index) => (
+            <li key={`${verifiedAt}-${index}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+              <ResultLabel result={result} />
+              <span className="flex-1">{METHODS[method]} · {certificateNo ?? "no match"}</span>
+              <span className="text-sm text-muted">{dhakaTime(verifiedAt)}</span>
+            </li>
           ))}
-        </dl>
-        <div className="rounded-xl border border-line p-4">
-          <h3 className="mb-2 font-medium">Last checks</h3>
-          {recentVerifications.length === 0 && <p className="text-muted">Nobody has checked a certificate yet.</p>}
-          <ul className="divide-y divide-line">
-            {recentVerifications.map(({ verifiedAt, result, method, certificateNo }, index) => (
-              <li key={`${verifiedAt}-${index}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-                <ResultLabel result={result} />
-                <span className="flex-1">{METHODS[method]} · {certificateNo ?? "no match"}</span>
-                <span className="text-sm text-muted">{dhakaTime(verifiedAt)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        </ul>
       </div>
-    </Section>
+    </div>
   );
 }
 
