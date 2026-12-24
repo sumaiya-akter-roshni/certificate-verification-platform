@@ -5,11 +5,11 @@ import { formatDate, formatNumber } from "@/lib/format";
 import type { Problem } from "@/lib/problem";
 import { listSigningKeys, rotateSigningKey, type SigningKeys as KeyList } from "@/lib/staff-api";
 import { useLoad } from "@/lib/use-load";
+import { KEYS } from "./columns";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
-
-const HEADINGS = ["Key ID", "Algorithm", "Status", "Created", "Retired", "Certificates signed", "Trusted here"];
+import { KeysSkeleton } from "./skeletons";
 
 /** US-25: the Board's signing keys, and the rotation to the key this server holds (wireframe A11). */
 export function SigningKeys() {
@@ -38,7 +38,7 @@ export function SigningKeys() {
       <p role="status" className="sr-only">{result}</p>
       {result && <Message kind="success" isLive={false}>{result}</Message>}
       {problem && !keys && <LoadProblem problem={problem} onRetry={reload} />}
-      {!keys && !problem && <Loading />}
+      {!keys && !problem && <Loading><KeysSkeleton /></Loading>}
       {keys && (
         <>
           <ServerKey list={keys} />
@@ -46,7 +46,7 @@ export function SigningKeys() {
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-line-strong">
-                  {HEADINGS.map((heading) => (
+                  {Object.keys(KEYS).map((heading) => (
                     <th key={heading} scope="col" className="px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted">{heading}</th>
                   ))}
                 </tr>

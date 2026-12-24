@@ -1,4 +1,4 @@
-<!-- Last updated: 2026-12-22, commit 4eca3d9 -->
+<!-- Last updated: 2026-12-24, commit 4d4d7d2 -->
 
 # Frontend codemap
 
@@ -20,7 +20,7 @@ All pages are in one Next.js app, `web/`, built to static files (`output: "expor
 | `/staff/master-data/` | `master-data.tsx` (exams and institutes) | Super Admin |
 | `/staff/bulk-uploads/`, `?id={id}` | `bulk-uploads.tsx`: the template, the upload form with a drop zone, the list of uploads; one upload with its counts, the reasons by row and column, and the valid rows; the uploader makes the drafts, follows the import with a progress bar, downloads the reasons as CSV and sends the drafts for approval | Issuer, Super Admin |
 
-`staff-frame.tsx` is around every staff page except the login and the invitation: it loads who is signed in (`useStaff()`), and shows the menu (`lib/staff-roles.ts`) and "Sign out". The menu shows only the pages that exist and that the person may use.
+`staff-frame.tsx` is around every staff page except the login and the invitation: it loads who is signed in (`useStaff()`), and shows the menu (`lib/staff-roles.ts`) and "Sign out". The menu shows only the pages that exist and that the person may use. Until it knows the person, it shows the shape of the menu, the top bar and the page.
 
 ### Session (`web/lib/session.ts`)
 
@@ -33,6 +33,22 @@ sign out -> every open tab goes to the login page
 ```
 
 `lib/staff-api.ts` has one function per endpoint. Each gives the value, or the API's problem with its messages per field. Files that need the access token (PDF, QR, audit CSV, upload template) go through `lib/use-download.ts`, which saves them with `lib/save-file.ts`.
+
+## While a page loads
+
+A page that waits shows its own shape: titles and headings are printed, and a grey bar stands where a value will come. After 5 seconds it also says that the server is waking up (`lib/use-is-slow.ts`).
+
+| File | What it is |
+|---|---|
+| `components/skeleton.tsx` | The parts: `Line` (a line of text), `Bone` (a box), `ButtonSkeleton`, `FieldSkeleton`, and `Skeleton` around them, which hides them from screen readers |
+| `components/staff/skeletons.tsx` | The shape of each part of the staff pages and, in `PAGES`, of each whole page by its address |
+| `components/staff/columns.ts` | The columns of every staff table, for the table and for its shape |
+| `components/staff/load-state.tsx` | `Loading`: a shape, with "Loading…" for screen readers and the text about waking up. When several parts of a page wait, only the first one shows that text (`app/globals.css`) |
+| `components/result-skeleton.tsx` | The place of a result while a certificate is checked. It has none of the four result colours |
+
+- The stored files have the shapes too, so there is something to see before a script runs. Next.js does not support `loading.js` for static files, so `staff-frame.tsx` chooses the shape with `usePathname()`.
+- A new staff page also needs an entry in `PAGES`, and a new table column also needs a line in `columns.ts`.
+- Sizes are classes, because the security policy allows no `style` attributes.
 
 ## Public site, for everyone (`web/`)
 
@@ -50,4 +66,4 @@ Both show `components/verify-result.tsx` with one of the four answers. `lib/api.
 - State: in the address, the form or the memory of the page. The access token is only in memory; nothing is kept in browser storage.
 - Style: Tailwind CSS. One design in `app/globals.css`: teal ink on paper, one radius scale, the button, field, link and card classes, focus rings, and motion that stops when the system asks for reduced motion. Green, amber, red and grey mean the four results only.
 - Fonts: Newsreader (headings) and Hanken Grotesk (text), stored in `app/fonts/` with their SIL Open Font License files and loaded with `next/font/local`, so the pages load nothing from other sites. `components/brand-mark.tsx` draws the seal.
-- Tests: `web/tests/*.spec.ts` (Playwright, Chromium, with made-up API answers in `fake-staff-api.ts`): `public-site.spec.ts`, `staff-session.spec.ts`, `staff-pages.spec.ts`, `staff-admin.spec.ts`, `staff-audit.spec.ts`, `slow-loading.spec.ts`. Server side: `tests/CertVerify.Api.IntegrationTests/Site/StaticSiteTests.cs` and `tests/CertVerify.Api.IntegrationTests/Auth/SessionTests.cs`.
+- Tests: `web/tests/*.spec.ts` (Playwright, in Chromium, Firefox and WebKit, with made-up API answers in `fake-staff-api.ts`): one file for each part of the site, `slow-loading.spec.ts` (forms before the scripts are there) and `skeleton.spec.ts` (what every page shows while it loads). Server side: `tests/CertVerify.Api.IntegrationTests/Site/StaticSiteTests.cs` and `tests/CertVerify.Api.IntegrationTests/Auth/SessionTests.cs`.

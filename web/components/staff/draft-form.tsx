@@ -7,6 +7,7 @@ import { useLoad } from "@/lib/use-load";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
+import { DraftFormSkeleton } from "./skeletons";
 
 const GROUPS = [
   { value: "Science", label: "Science" },
@@ -44,7 +45,7 @@ export function DraftForm({ draft, onSave }: Props) {
     return <LoadProblem problem={problem} onRetry={reload} />;
   }
   if (!options) {
-    return <Loading />;
+    return <Loading><DraftFormSkeleton /></Loading>;
   }
 
   const errors: Record<string, string[] | undefined> =

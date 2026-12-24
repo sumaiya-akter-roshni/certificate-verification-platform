@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeviceResultView, type NoServer } from "@/components/device-result";
+import { ResultSkeleton } from "@/components/result-skeleton";
 import { headingFor, VerifyResultView } from "@/components/verify-result";
 import { verifyByLink, type VerifyOutcome } from "@/lib/api";
 import { refreshBoardKeys } from "@/lib/board-keys";
 import { keepPagesOffline } from "@/lib/offline-pages";
 import { checkOnDevice, type DeviceCheck } from "@/lib/qr-check";
 import { useDocumentTitle } from "@/lib/use-document-title";
-import { useIsSlow, WAKING_UP } from "@/lib/use-is-slow";
 
 /** The page a QR code opens: /v/{token}. The API sends this one file for every token. */
 export default function QrResultPage() {
   const [outcome, setOutcome] = useState<VerifyOutcome>();
   const [device, setDevice] = useState<{ check: Exclude<DeviceCheck, string>; noServer: NoServer }>();
-  const isSlow = useIsSlow(!outcome);
   useDocumentTitle(outcome && `${device ? device.check.result : headingFor(outcome)} · Dhaka Education Board`);
 
   useEffect(() => {
@@ -58,10 +57,7 @@ export default function QrResultPage() {
         ) : outcome ? (
           <VerifyResultView outcome={outcome} invalidHint="Check that the QR code or link is complete." />
         ) : (
-          <div className="card px-6 py-10 text-center text-muted sm:px-8">
-            <p className="text-lg">Checking the certificate…</p>
-            {isSlow && <p className="mt-2">{WAKING_UP}</p>}
-          </div>
+          <ResultSkeleton text="Checking the certificate…" />
         )}
       </div>
       <div className="no-print mt-6 flex flex-wrap gap-3">

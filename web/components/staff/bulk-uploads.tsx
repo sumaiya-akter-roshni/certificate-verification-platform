@@ -11,14 +11,14 @@ import {
 import type { Problem } from "@/lib/problem";
 import { useDownload } from "@/lib/use-download";
 import { useLoad } from "@/lib/use-load";
+import { NUMBER, PROBLEMS, UPLOADS, VALID_ROWS, type Columns } from "./columns";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
 import { Pager, readPage } from "./pager";
+import { TableSkeleton, UploadSkeleton } from "./skeletons";
 import { useStaff } from "./staff-frame";
 
 const PAGE = "/staff/bulk-uploads/";
-/** Columns of numbers, right-aligned under their headings. */
-const NUMBERS = new Set(["Row", "Rows", "Valid", "With problems", "Drafts", "GPA"]);
 const CHOOSE = "Choose an .xlsx or .csv file.";
 const TOO_LARGE = "The file is larger than 10 MB. Split it into smaller files.";
 /** An address with a page past the end of its list. */
@@ -73,7 +73,7 @@ function UploadDesk() {
 
       <h2 className="mt-8 mb-3 text-2xl">Uploaded files</h2>
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><TableSkeleton columns={UPLOADS} /></Loading>}
       {data && <UploadList list={data} />}
       {data && <Pager list={data} pageLink={(target) => `${PAGE}?page=${target}`} />}
     </>
@@ -202,7 +202,7 @@ function UploadList({ list }: { list: PagedList<BulkUpload> }) {
     return <p role="status" className="text-muted">{list.totalCount === 0 ? "No files uploaded yet." : NOTHING_HERE}</p>;
   }
   return (
-    <Table label="Uploads" headings={["File", "Uploaded", "By", "Rows", "Valid", "With problems", "Drafts", "Status"]}>
+    <Table label="Uploads" columns={UPLOADS}>
       {list.items.map((upload) => (
         <tr key={upload.id} className="border-b border-line align-top hover:bg-paper">
           <td className="px-3 py-2"><Link href={`${PAGE}?id=${encodeURIComponent(upload.id)}`} className="link break-all"><bdi>{upload.fileName}</bdi></Link></td>
@@ -259,7 +259,7 @@ function OneUpload({ id }: { id: string }) {
     return <NotFound />;
   }
   if (!upload) {
-    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />;
+    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading><UploadSkeleton /></Loading>;
   }
 
   const problems = upload.invalidRows + upload.skippedRows;
@@ -517,14 +517,14 @@ function Imported({ upload, isMine, onSent }: { upload: BulkUpload; isMine: bool
 function Problems({ id, page, pageLink }: { id: string; page: number; pageLink: (page: number) => string }) {
   const { data, problem, reload } = useLoad(`${id}/errors/${page}`, () => listUploadProblems(id, page));
   if (!data) {
-    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />;
+    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading><TableSkeleton columns={PROBLEMS} /></Loading>;
   }
   return (
     <>
       {data.items.length === 0 ? (
         <p role="status" className="text-muted">{NOTHING_HERE}</p>
       ) : (
-        <Table label="Problems" headings={["Row", "Column", "Problem"]}>
+        <Table label="Problems" columns={PROBLEMS}>
           {data.items.map((mistake: RowProblem, index) => (
             <tr key={`${mistake.rowNumber}-${mistake.column}-${index}`} className="border-b border-line align-top hover:bg-paper">
               <td className="px-3 py-2 text-right">{mistake.rowNumber}</td>
@@ -542,7 +542,7 @@ function Problems({ id, page, pageLink }: { id: string; page: number; pageLink: 
 function Rows({ id, page, upload, pageLink }: { id: string; page: number; upload: BulkUpload; pageLink: (page: number) => string }) {
   const { data, problem, reload } = useLoad(`${id}/rows/${page}`, () => listUploadRows(id, page));
   if (!data) {
-    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />;
+    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading><TableSkeleton columns={VALID_ROWS} /></Loading>;
   }
   if (data.totalCount === 0) {
     const imported = upload.status === "Completed" && upload.skippedRows === 0
@@ -560,7 +560,7 @@ function Rows({ id, page, upload, pageLink }: { id: string; page: number; upload
   }
   return (
     <>
-      <Table label="Valid rows" headings={["Row", "Exam", "Institute", "Roll", "Registration no.", "Group", "GPA", "Student", "Date of birth"]}>
+      <Table label="Valid rows" columns={VALID_ROWS}>
         {data.items.map((row: UploadRow) => (
           <tr key={row.rowNumber} className="border-b border-line align-top hover:bg-paper">
             <td className="px-3 py-2 text-right">{row.rowNumber}</td>
@@ -587,14 +587,14 @@ const Count = ({ label, value }: { label: string; value: number }) => (
   </div>
 );
 
-function Table({ label, headings, children }: { label: string; headings: string[]; children: ReactNode }) {
+function Table({ label, columns, children }: { label: string; columns: Columns; children: ReactNode }) {
   return (
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto">
       <table className="w-full border-collapse text-left align-top">
         <thead>
           <tr className="border-b border-line-strong">
-            {headings.map((heading) => (
-              <th key={heading} scope="col" className={`px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted ${NUMBERS.has(heading) ? "text-right" : ""}`}>{heading}</th>
+            {Object.entries(columns).map(([heading, bar]) => (
+              <th key={heading} scope="col" className={`px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted ${bar === NUMBER ? "text-right" : ""}`}>{heading}</th>
             ))}
           </tr>
         </thead>

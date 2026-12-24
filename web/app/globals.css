@@ -91,6 +91,47 @@
     @apply rounded-xl border border-line bg-white;
   }
 
+  /*
+   * A page that loads looks like its own form before it is filled in: what is always the same is printed, and a pale bar
+   * stands where a value will come. One light passes over all of it; it stands still when motion is turned off.
+   */
+  .bone,
+  .bone-line::before {
+    @apply block rounded-md bg-line;
+  }
+  .bone-line {
+    @apply flex h-6 origin-left items-center;
+  }
+  .bone-line::before {
+    width: 100%;
+    height: 62%; /* of the line: about as high as its letters */
+    content: "";
+  }
+  .skeleton {
+    @apply relative isolate overflow-hidden;
+  }
+  .skeleton::after {
+    @apply pointer-events-none absolute inset-0;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.7) 50%, transparent 70%);
+    transform: translateX(-100%);
+    content: "";
+  }
+  /* The light passes behind the words: they stay readable all the time. */
+  .skeleton :is(p, th) {
+    @apply relative z-1;
+  }
+  /* Several parts of a page can wait for the same server. The first of them says so. */
+  section:has(.waking-up) ~ section .waking-up {
+    display: none;
+  }
+  .on-dark .bone,
+  .on-dark .bone-line::before {
+    @apply bg-white/15;
+  }
+  .on-dark .skeleton::after {
+    opacity: 0.15;
+  }
+
   a:focus-visible,
   button:focus-visible,
   summary:focus-visible,
@@ -155,6 +196,16 @@
   .enter-settle {
     animation: settle 900ms var(--ease-enter) both;
   }
+  .skeleton::after {
+    animation: light 2s ease-in-out infinite;
+  }
+}
+/* With the system's high-contrast colours a background is not drawn, so the bars get a border. */
+@media (forced-colors: active) {
+  .bone,
+  .bone-line::before {
+    border: 1px solid GrayText;
+  }
 }
 @keyframes rise {
   from {
@@ -172,6 +223,13 @@
   from {
     opacity: 0.4;
     transform: scale(0.98);
+  }
+}
+/* It passes, then rests a moment. */
+@keyframes light {
+  70%,
+  100% {
+    transform: translateX(100%);
   }
 }
 

@@ -6,6 +6,7 @@ import { checkLedger, getLedgerHealth, type LedgerHealth } from "@/lib/staff-api
 import { useLoad } from "@/lib/use-load";
 import { LoadProblem, Loading } from "./load-state";
 import { Message, type MessageKind } from "./message";
+import { LedgerSkeleton } from "./skeletons";
 
 // The job runs every 24 hours; two more hours allow for a slow check or a server that was asleep.
 const LATE_AFTER_MS = 26 * 60 * 60 * 1000;
@@ -39,7 +40,7 @@ export function LedgerPanel({ canCheck }: { canCheck: boolean }) {
   return (
     <section aria-label="Ledger health" className="max-w-3xl">
       {problem && <LoadProblem problem={problem} onRetry={reload} />}
-      {!health && !problem && <Loading />}
+      {!health && !problem && <Loading><LedgerSkeleton hasDetails hasButton={canCheck} /></Loading>}
       {checkError && <Message kind="error">{checkError}</Message>}
       {health && <Health health={health} />}
       {health && canCheck && (

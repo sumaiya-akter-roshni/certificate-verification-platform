@@ -8,10 +8,12 @@ import { useDownload } from "@/lib/use-download";
 import { useFilters, withQuery } from "@/lib/use-filters";
 import { useLoad } from "@/lib/use-load";
 import { CertificateTable } from "./certificate-table";
+import { CERTIFICATES } from "./columns";
 import { Field, invalid } from "./field";
 import { LoadProblem, Loading } from "./load-state";
 import { Message } from "./message";
 import { readPage } from "./pager";
+import { TableSkeleton } from "./skeletons";
 import { useStaff } from "./staff-frame";
 
 const LIST = "/staff/certificates/";
@@ -119,7 +121,7 @@ export function CertificateList() {
         ))}
       </nav>
       {problem && !errors.search && <LoadProblem problem={problem} onRetry={reload} />}
-      {!data && !problem && <Loading />}
+      {!data && !problem && <Loading><TableSkeleton columns={CERTIFICATES} /></Loading>}
       {data && (
         <CertificateTable
           rows={data}

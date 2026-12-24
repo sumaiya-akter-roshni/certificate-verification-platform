@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { verifyByNumber, verifyBySearch, type VerifyOutcome } from "@/lib/api";
 import { useIsReady } from "@/lib/use-is-ready";
-import { useIsSlow, WAKING_UP } from "@/lib/use-is-slow";
+import { ResultSkeleton } from "./result-skeleton";
 import { VerifyResultView } from "./verify-result";
 
 const WAYS = {
@@ -18,7 +18,6 @@ export function VerifyForms() {
   const [outcome, setOutcome] = useState<VerifyOutcome>();
   const [isChecking, setIsChecking] = useState(false);
   const isReady = useIsReady();
-  const isSlow = useIsSlow(isChecking);
 
   const choose = (next: Way) => {
     setWay(next);
@@ -68,7 +67,7 @@ export function VerifyForms() {
       </div>
 
       <div aria-live="polite" className="mt-6">
-        {isSlow && <p className="text-muted">{WAKING_UP}</p>}
+        {isChecking && <ResultSkeleton text="Checking the certificate…" />}
         {outcome && <VerifyResultView outcome={outcome} invalidHint={WAYS[way].invalidHint} />}
       </div>
     </>

@@ -15,6 +15,7 @@ import { LoadProblem, Loading } from "./load-state";
 import { Message, type MessageKind } from "./message";
 import { ReviewPanel } from "./review-panel";
 import { RevokePanel } from "./revoke-panel";
+import { CertificateSkeleton } from "./skeletons";
 import { focusPage, useStaff } from "./staff-frame";
 import { StatusBadge } from "./status-badge";
 import { StudentFiles } from "./student-files";
@@ -35,7 +36,7 @@ function OneCertificate({ id }: { id: string }) {
     return <NotFound />;
   }
   if (!data) {
-    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading />;
+    return problem ? <LoadProblem problem={problem} onRetry={reload} /> : <Loading><CertificateSkeleton /></Loading>;
   }
 
   const { certificate, etag } = data;

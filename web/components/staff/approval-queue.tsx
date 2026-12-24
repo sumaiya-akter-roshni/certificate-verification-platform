@@ -5,8 +5,10 @@ import { listCertificates } from "@/lib/staff-api";
 import { useLoad } from "@/lib/use-load";
 import { Batches } from "./batch-approvals";
 import { CertificateTable } from "./certificate-table";
+import { WAITING } from "./columns";
 import { LoadProblem, Loading } from "./load-state";
 import { readPage } from "./pager";
+import { TableSkeleton } from "./skeletons";
 
 const PAGE = "/staff/approvals/";
 
@@ -35,7 +37,7 @@ export function ApprovalQueue() {
         <h2 id="singles" className="mb-1 text-2xl">One at a time</h2>
         <p className="mb-4 text-muted">Every waiting certificate, oldest first, also those of uploaded files.</p>
         {problem && <LoadProblem problem={problem} onRetry={reload} />}
-        {!data && !problem && <Loading />}
+        {!data && !problem && <Loading><TableSkeleton columns={WAITING} /></Loading>}
         {data && <CertificateTable rows={data} pageLink={(to) => link("page", to)} emptyText="Nothing is waiting for approval." showSubmitted pagerLabel="Pages of certificates" />}
       </section>
     </>
